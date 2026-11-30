@@ -582,17 +582,34 @@ def api_dieta_etykieta():
     return jsonify(zadanie("etykieta", dieta.z_etykiety, jpg))
 
 
+def _jpgi(pole="zdjecie", maks=6):
+    """kilka zdjęć z formularza (to samo pole powtórzone); łącznie do 20 MB"""
+    out, razem = [], 0
+    for f in request.files.getlist(pole)[:maks]:
+        dane = f.read(6_000_001)
+        if len(dane) > 6_000_000:
+            raise ValueError("zdjęcie za duże")
+        if not dane.startswith(b"\xff\xd8"):
+            raise ValueError("to nie jest JPG")
+        razem += len(dane)
+        if razem > 20_000_000:
+            raise ValueError("zdjęcia razem za duże")
+        out.append(dane)
+    return out
+
+
 @app.route("/api/dieta/posilek", methods=["POST"])
 def api_dieta_posilek():
     from . import dieta
     try:
-        jpg = _jpg()
+        jpgi = _jpgi()
+        czesc = float(request.form.get("czesc") or 1)
     except ValueError as ex:
         return jsonify({"blad": str(ex)}), 400
     opis = (request.form.get("opis") or "").strip()
-    if not jpg and not opis:
+    if not jpgi and not opis:
         return jsonify({"blad": "dodaj zdjęcie albo opis"}), 400
-    return jsonify(zadanie("posilek", dieta.szacuj_posilek, jpg, opis))
+    return jsonify(zadanie("posilek", dieta.szacuj_posilek, jpgi, opis, czesc))
 
 
 @app.route("/api/produkty")

@@ -272,36 +272,55 @@ POSILEK = {"type": "object", "additionalProperties": False, "required": ["pozycj
                "pewnosc": {"type": "string", "enum": ["niska", "srednia", "wysoka"]}}}
 
 
-def szacuj_posilek(jpg, opis):
-    """zdjęcie gotowego posiłku i/lub opis -> lista składników z gramami i makro; AI sprawdza opis ze zdjęciem"""
+def szacuj_posilek(jpg, opis, czesc=1.0):
+    """zdjęcia (posiłek, przepis, składniki, opakowania) i/lub opis -> lista składników z gramami i makro.
+    jpg: bajty albo lista bajtów (do 6 zdjęć). czesc < 1: zdjęcia/opis to cały przepis/garnek, Antek zjadł tę część
+    (AI liczy całość, przeskalowanie robi kod, żeby nie liczyć dwa razy)."""
     from . import ai
-    opis = (opis or "").strip()[:800]
-    if not jpg and not opis:
+    jpgi = [j for j in (jpg if isinstance(jpg, (list, tuple)) else [jpg]) if j][:6]
+    opis = (opis or "").strip()[:1500]
+    czesc = min(max(float(czesc or 1), 0.05), 1.0)
+    if not jpgi and not opis:
         raise ValueError("dodaj zdjęcie albo opis")
     d = polacz()
     moje = [f"{r['nazwa']}: {r['kcal']:g} kcal, B {r['b']:g}, W {r['w']:g}, T {r['t']:g} /100 g"
             for r in d.execute("SELECT * FROM produkty ORDER BY ile DESC LIMIT 40")]
+    nazwy = [f"posilek{i + 1}.jpg" for i in range(len(jpgi))]
+    if len(jpgi) == 1:
+        o_zdj = "Plik posilek1.jpg to zdjęcie od Antka (gotowy posiłek, przepis albo składniki). Przeczytaj go. "
+    elif jpgi:
+        o_zdj = (f"Pliki {', '.join(nazwy)} to zdjęcia od Antka tego samego posiłku: mogą być wśród nich gotowe danie, "
+                 "przepis (kartka, ekran, książka), składniki, opakowania z gramaturą albo tabelą wartości, waga kuchenna. "
+                 "Przeczytaj wszystkie i połącz informacje; nie licz tego samego składnika dwa razy, jeśli jest na kilku zdjęciach. ")
+    else:
+        o_zdj = "Nie ma zdjęcia, tylko opis. "
+    o_calosc = ("To jest CAŁY przepis / cały garnek. Podaj składniki i makro dla CAŁOŚCI (wszystkie porcje razem), "
+                "nie dziel na porcje: aplikacja sama przeliczy część, którą Antek zjadł. Gdy przepis podaje gramatury "
+                "albo liczby sztuk/łyżek, użyj ich zamiast szacowania z wyglądu. " if czesc < 1 else
+                "Jeśli to przepis albo składniki na całość, policz całość (chyba że opis mówi, ile z tego zjadł). ")
     prompt = (
-        ("Plik posilek.jpg to zdjęcie gotowego posiłku Antka. Przeczytaj go. " if jpg else "Nie ma zdjęcia, tylko opis. ")
-        + f"Opis od Antka (wie tylko mniej więcej, co tam jest): «{opis or 'brak opisu'}».\n\n"
-        "Oszacuj, z czego składa się posiłek: rozbij na składniki (z tłuszczem do smażenia, sosami, dodatkami), "
-        "dla każdego gramaturę porcji i kcal, białko b, węgle w, tłuszcz t w gramach DLA TEJ PORCJI (nie na 100 g). "
-        "Gramaturę oceniaj po wielkości talerza, sztućców, dłoni i typowych porcji. Liczby mają się zgadzać: "
-        "kcal ≈ 4·b + 4·w + 9·t.\n"
-        + ("SPRAWDŹ opis ze zdjęciem: jeśli coś z opisu nie pasuje do zdjęcia (inna ilość, czegoś nie widać, widać "
-           "coś, czego nie wymienił, np. sos, olej, panierka), oprzyj się na zdjęciu i napisz to wprost w komentarzu. "
-           if jpg else "")
+        o_zdj
+        + f"Opis od Antka: «{opis or 'brak opisu'}».\n\n"
+        + o_calosc
+        + "Rozbij na składniki (z tłuszczem do smażenia, sosami, dodatkami), dla każdego gramaturę i kcal, białko b, "
+        "węgle w, tłuszcz t w gramach DLA TEJ ILOŚCI (nie na 100 g). Gramaturę z wyglądu oceniaj po wielkości talerza, "
+        "sztućców, dłoni i typowych porcji. Liczby mają się zgadzać: kcal ≈ 4·b + 4·w + 9·t.\n"
+        + ("SPRAWDŹ opis ze zdjęciami: jeśli coś nie pasuje (inna ilość, czegoś nie widać, widać coś, czego nie "
+           "wymienił, np. sos, olej, panierka), oprzyj się na zdjęciach i napisz to wprost w komentarzu. " if jpgi else "")
         + "komentarz: 1–3 krótkie zdania po polsku: co jest najmniej pewne i co sprawdzić/zważyć; bez oceniania "
         "jedzenia. pewnosc: jak dokładne jest oszacowanie.\n"
         + ("Produkty, które Antek ma w bazie (wartości na 100 g, użyj ich, gdy pasują):\n" + "\n".join(moje) if moje else ""))
-    w = ai.zapytaj(prompt, schemat=POSILEK, ciezki=True, effort="medium", limit_s=240,
-                   pliki={"posilek.jpg": jpg} if jpg else None)
-    poz = []
+    w = ai.zapytaj(prompt, schemat=POSILEK, ciezki=True, effort="medium", limit_s=300,
+                   pliki=dict(zip(nazwy, jpgi)) or None)
+    poz, cale = [], {"kcal": 0, "b": 0, "w": 0, "t": 0, "gram": 0}
     for p in w.get("pozycje") or []:
-        x = {k: round(float(p.get(k) or 0), 1) for k in ("gram", "kcal", "b", "w", "t")}
-        if str(p.get("nazwa") or "").strip() and x["kcal"] <= 5000:
-            poz.append({"nazwa": str(p["nazwa"]).strip()[:120], **x})
-    return {"pozycje": poz, "komentarz": (w.get("komentarz") or "")[:600], "pewnosc": w.get("pewnosc") or "srednia"}
+        x = {k: float(p.get(k) or 0) for k in ("gram", "kcal", "b", "w", "t")}
+        if str(p.get("nazwa") or "").strip() and x["kcal"] <= 20000:
+            for k in cale:
+                cale[k] += x[k]
+            poz.append({"nazwa": str(p["nazwa"]).strip()[:120], **{k: round(v * czesc, 1) for k, v in x.items()}})
+    return {"pozycje": poz, "komentarz": (w.get("komentarz") or "")[:600], "pewnosc": w.get("pewnosc") or "srednia",
+            "czesc": czesc, "calosc": {k: round(v) for k, v in cale.items()} if czesc < 1 else None}
 
 
 def suma(d, dzien):

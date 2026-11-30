@@ -1427,15 +1427,16 @@ function edytujWpis(id) {
 }
 
 // ---- zdjęcia: tabelka wartości odżywczych i gotowy posiłek (czyta Claude na Pi)
-function wybierzZdjecie(fn, aparat = false) {        // wywołuj prosto z kliknięcia (iOS wymaga gestu); aparat albo galeria
+function wybierzZdjecie(fn, aparat = false, wiele = false) {   // wywołuj prosto z kliknięcia (iOS wymaga gestu); aparat albo galeria
   const i = document.createElement("input"); i.type = "file"; i.accept = "image/*";
+  if (wiele) i.multiple = true;                                      // galeria: kilka zdjęć naraz, fn dostaje tablicę
   if (aparat) i.setAttribute("capture", "environment");              // od razu aparat (bez pytania o galerię)
   // iOS gubi zdarzenie change, gdy pole nie jest w dokumencie — wpinamy je niewidoczne i sprzątamy po wyborze
   i.style.cssText = "position:fixed;left:-1000px;top:0;width:1px;height:1px;opacity:0";
   document.querySelectorAll("input[data-zdj]").forEach(x => x.remove());
   i.dataset.zdj = 1; document.body.appendChild(i);
   let raz = false;
-  const wez = () => { if (raz || !i.files || !i.files[0]) return; raz = true; const f = i.files[0]; setTimeout(() => i.remove(), 1000); fn(f); };
+  const wez = () => { if (raz || !i.files || !i.files[0]) return; raz = true; const f = wiele ? [...i.files] : i.files[0]; setTimeout(() => i.remove(), 1000); fn(f); };
   i.addEventListener("change", wez); i.addEventListener("input", wez);
   i.click();
 }
@@ -1446,9 +1447,9 @@ async function naJpg(f, max = 1600) {
     return await zmniejsz(img, max, .85);
   } finally { URL.revokeObjectURL(url); }
 }
-async function wyslijDoAI(sciezka, f, pola = {}) {
+async function wyslijDoAI(sciezka, f, pola = {}) {   // f: plik, tablica plików albo null
   const fd = new FormData();
-  if (f) fd.append("zdjecie", await naJpg(f), "z.jpg");
+  for (const [n, x] of (Array.isArray(f) ? f : f ? [f] : []).entries()) fd.append("zdjecie", await naJpg(x), `z${n + 1}.jpg`);
   Object.entries(pola).forEach(([k, v]) => fd.append(k, v));
   const r = await fetch("/api/" + sciezka, { method: "POST", body: fd });
   const j = await r.json().catch(() => ({}));
@@ -1500,25 +1501,44 @@ async function poprawProdukt(kod, wroc) {
   };
 }
 
-let posZdj = null;
+let posZdj = [];
+const MAX_ZDJ = 6;
 function posilekZdjecie() {
-  posZdj = null;
-  const a = arkusz(`<div class="kt">Zdjęcie posiłku</div><div class="szary">Zrób zdjęcie talerza z góry (najlepiej ze sztućcem obok) i napisz, co mniej więcej jest w środku. Trener oszacuje gramy i makro i sprawdzi opis ze zdjęciem.</div>
-    <div class="wiersz" style="margin-top:10px"><button class="drugi" id="p-zdj">📷 Dodaj zdjęcie</button><img id="p-min" class="p-min" hidden></div>
+  posZdj = [];
+  const a = arkusz(`<div class="kt">Zdjęcie posiłku</div><div class="szary">Zrób zdjęcie talerza z góry (najlepiej ze sztućcem obok) i napisz, co mniej więcej jest w środku. Możesz dodać kilka zdjęć: przepis, składniki, opakowania, garnek. Trener połączy wszystko i policzy.</div>
+    <div class="p-zdjecia" id="p-zdjecia"></div>
+    <div class="wiersz" style="margin-top:10px"><button class="drugi" id="p-aparat">📷 Aparat</button><button class="drugi" id="p-galeria">🖼️ Galeria</button><span class="szary" id="p-ile"></span></div>
     <label>Co tam jest</label><textarea id="p-opis" rows="3" placeholder="np. kurczak smażony, ryż ok. 1 woreczek, surówka z marchewki"></textarea>
+    <label>Ile z tego zjadłem</label><select id="p-czesc">
+      <option value="1">Całość (to moja porcja)</option><option value="0.5">½ całego przepisu</option><option value="0.3333">⅓</option>
+      <option value="0.25">¼</option><option value="0.2">⅕</option><option value="0.1667">⅙</option><option value="0.125">⅛</option></select>
+    <div class="szary" id="p-czesc-info" hidden style="margin-top:4px">Trener policzy cały przepis i przeliczy na Twoją część.</div>
     <div class="wiersz" style="margin-top:14px"><button id="p-ok">Oszacuj</button><button class="drugi" onclick="dodajJedzenie(posilekDod)">Wróć</button></div>
     <div id="p-wynik"></div>`);
-  a.querySelector("#p-zdj").onclick = () => wybierzZdjecie(f => {
-    posZdj = f; const m = a.querySelector("#p-min"); m.src = URL.createObjectURL(f); m.hidden = false;
-    a.querySelector("#p-zdj").textContent = "📷 Zmień zdjęcie";
-  });
+  const rysuj = () => {
+    a.querySelector("#p-zdjecia").innerHTML = posZdj.map((f, i) => `<div class="p-zd"><img class="p-min" src="${f._url}"><button class="p-x" data-i="${i}" aria-label="usuń">✕</button></div>`).join("");
+    a.querySelector("#p-ile").textContent = posZdj.length ? `${posZdj.length}/${MAX_ZDJ}` : "";
+    const pelne = posZdj.length >= MAX_ZDJ;
+    a.querySelector("#p-aparat").disabled = pelne; a.querySelector("#p-galeria").disabled = pelne;
+  };
+  const dodaj = fs => {
+    for (const f of [].concat(fs)) { if (posZdj.length >= MAX_ZDJ) break; f._url = URL.createObjectURL(f); posZdj.push(f); }
+    rysuj();
+  };
+  a.querySelector("#p-zdjecia").onclick = e => {
+    const x = e.target.closest(".p-x"); if (!x) return;
+    URL.revokeObjectURL(posZdj[+x.dataset.i]._url); posZdj.splice(+x.dataset.i, 1); rysuj();
+  };
+  a.querySelector("#p-aparat").onclick = () => wybierzZdjecie(dodaj, true);
+  a.querySelector("#p-galeria").onclick = () => wybierzZdjecie(dodaj, false, true);
+  a.querySelector("#p-czesc").onchange = e => { a.querySelector("#p-czesc-info").hidden = e.target.value === "1"; };
   a.querySelector("#p-ok").onclick = async () => {
-    const opis = a.querySelector("#p-opis").value.trim(), wy = a.querySelector("#p-wynik"), b = a.querySelector("#p-ok");
-    if (!posZdj && !opis) { alert("Dodaj zdjęcie albo opis"); return; }
+    const opis = a.querySelector("#p-opis").value.trim(), czesc = a.querySelector("#p-czesc").value, wy = a.querySelector("#p-wynik"), b = a.querySelector("#p-ok");
+    if (!posZdj.length && !opis) { alert("Dodaj zdjęcie albo opis"); return; }
     b.disabled = true;
-    wy.innerHTML = `<div class="szary" style="margin-top:12px"><span class="mysli">Trener ogląda posiłek</span></div>`;
+    wy.innerHTML = `<div class="szary" style="margin-top:12px"><span class="mysli">${posZdj.length > 1 ? "Trener czyta zdjęcia" : "Trener ogląda posiłek"}</span></div>`;
     try {
-      const w = await wyslijDoAI("dieta/posilek", posZdj, { opis });
+      const w = await wyslijDoAI("dieta/posilek", posZdj, { opis, czesc });
       if (a.isConnected) listaSzacunku(a, w);
     } catch (e) { if (a.isConnected) wy.innerHTML = `<div class="szary" style="margin-top:12px">Błąd: ${esc(e.message)}</div>`; }
     b.disabled = false;
@@ -1532,6 +1552,7 @@ function listaSzacunku(a, w) {
       <div class="pola4">${POLA.map(([k, n]) => `<div><label>${n}</label><input type="number" inputmode="decimal" class="s-${k}" value="${+(+p[k] || 0).toFixed(k === "kcal" ? 0 : 1)}"></div>`).join("")}</div></div>`;
   wy.innerHTML = `<div class="kt" style="margin-top:16px">Szacunek <span class="szary">· pewność ${{ niska: "niska", srednia: "średnia", wysoka: "wysoka" }[w.pewnosc] || w.pewnosc}</span></div>
     ${w.komentarz ? `<div class="karta-info">${esc(w.komentarz)}</div>` : ""}
+    ${w.calosc ? `<div class="szary" style="margin:6px 0">Cały przepis: ${lb(w.calosc.kcal)} kcal · B ${lb(w.calosc.b)} · W ${lb(w.calosc.w)} · T ${lb(w.calosc.t)} g${w.calosc.gram ? ` · ok. ${lb(w.calosc.gram)} g` : ""}. Niżej Twoja część (${Math.round(w.czesc * 100)}%).</div>` : ""}
     <div id="s-lista">${w.pozycje.map(wiersz).join("")}</div>
     <button class="drugi" id="s-plus" style="margin-top:8px">+ składnik</button>
     <div class="podglad" id="s-suma"></div>
