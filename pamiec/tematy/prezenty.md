@@ -38,6 +38,7 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 - Prezent nr 2: karta „Wkrótce” czeka na pomysł.
 
 ## Dziennik
+- 2026-12-01 (14): Gra startuje z normalnym napisem i pełnym rozmiarem (maleje dopiero przy 1. stuknięciu), webapka bez zoomu (viewport user-scalable=no, touch-action, gesture*). Kopia ~/kopie/2026-12-01-zoom.
 - 2026-12-01 (13): Zaznaczanie zablokowane wszędzie (CSS * + selectstart/contextmenu w JS), kluczyk z grubością (warstwa boku, obrót przez zwężenie), bez ząbków. Reset (reset_nr=3). Kopia ~/kopie/2026-12-01-klucz3d.
 - 2026-12-01 (12): Bez zaznaczania tekstu (user-select: none, poza polami). Liczenie i push do Antka potwierdzone (05:47, Apple przyjął). Reset postępów (reset_nr=2).
 - 2026-12-01 (11): Druga naprawa liczenia: admin rozpoznawany po adresie, nie tylko po ciasteczku. Kopia ~/kopie/2026-12-01-licznik2.

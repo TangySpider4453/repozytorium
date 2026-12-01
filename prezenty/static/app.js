@@ -264,7 +264,7 @@ function rozpakuj(nr, gra = "", o = null) {   // kłódka → kluczyk → mechan
     else { await kluczyk(o).catch(() => o.querySelector(".klodka-miejsce")?.remove()); if (!S.test) localStorage.setItem(idKlucza, "1"); }
     if (o.dataset.pomin) return otworz();
     if (gra) o.classList.add("gra-" + gra);
-    o.querySelector(".otw-napis span").textContent = gra === "ucieka" ? "Złap prezent!" : "Stuknij w prezent, żeby go otworzyć";
+    o.querySelector(".otw-napis span").textContent = "Stuknij w prezent, żeby go otworzyć";   // gra to niespodzianka
     if (gra === "ucieka") return graUcieka(o, otworz);
     o.addEventListener("click", otworz);
   });
@@ -501,6 +501,10 @@ function konfetti() {
 // ---------------------------------------------------------------- start
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
 // nic na jej stronie nie da się zaznaczyć ani przytrzymać do menu
+// bez powiększania (szczypanie, podwójne stuknięcie przy szybkim klikaniu)
+["gesturestart", "gesturechange", "gestureend"].forEach(e => document.addEventListener(e, ev => ev.preventDefault(), { passive: false }));
+document.addEventListener("touchmove", ev => { if (ev.touches.length > 1) ev.preventDefault(); }, { passive: false });
+document.addEventListener("dblclick", ev => ev.preventDefault(), { passive: false });
 ["selectstart", "contextmenu", "dragstart"].forEach(e => document.addEventListener(e, ev => ev.preventDefault()));
 document.addEventListener("selectionchange", () => { const s = getSelection(); if (s && s.rangeCount && !s.isCollapsed) s.removeAllRanges(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) wczytaj(); });
