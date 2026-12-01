@@ -211,8 +211,11 @@ def sw():
 def manifest():
     p = prezenty()
     kl = klucze()
-    start = f"/?a={kl['admin']}" if jest_admin() else (f"/?k={kl['klucz']}" if ma_dostep() else "/")
-    m = {"name": p.get("tytul") or "Dla Ciebie", "short_name": p.get("tytul") or "Dla Ciebie",
+    panel = jest_admin() and request.args.get("panel") == "1"     # panel admina jako osobna apka
+    start = f"/admin?a={kl['admin']}" if panel else (
+        f"/?a={kl['admin']}" if jest_admin() else (f"/?k={kl['klucz']}" if ma_dostep() else "/"))
+    nazwa = "Panel prezentów" if panel else (p.get("tytul") or "Dla Ciebie")
+    m = {"name": nazwa, "short_name": "Panel" if panel else nazwa,
          "start_url": start, "scope": "/", "display": "standalone", "background_color": "#140c22",
          "theme_color": "#140c22", "lang": "pl",
          "icons": [{"src": "/static/ikona-192.png", "sizes": "192x192", "type": "image/png"},
@@ -294,7 +297,7 @@ def zapisz_otwarcie(nr, emoji):
         tytul = f"Otworzyła okienko nr {nr} {emoji}" if ile == 1 else f"Znowu otworzyła okienko nr {nr} {emoji}"
         tresc = "Pierwszy raz 💗" if ile == 1 else f"To już {ile}. raz"
         threading.Thread(target=wyslij, args=(tytul, tresc), daemon=True,
-                         kwargs={"url": "/admin", "tylko_admin": True, "plakietka": None}).start()
+                         kwargs={"url": "/admin#otwarcia", "tylko_admin": True, "plakietka": None}).start()
 
 
 @app.post("/api/push")
@@ -318,7 +321,7 @@ def admin_dane():
         abort(404)
     s = stan()
     return jsonify({"prezenty": prezenty(), "otwarte": s["otwarte"], "powiadomione": s["powiadomione"],
-                    "otwarcia": s["otwarcia"],
+                    "otwarcia": s["otwarcia"], "vapid": klucze()["vapid_pub"], "teraz": teraz().isoformat(),
                     "push": [{"od": v["od"], "admin": v.get("admin", False)} for v in s["push"].values()],
                     "link": request.host_url.rstrip("/") + "/?k=" + klucze()["klucz"],
                     "pliki": sorted(x.name for x in PLIKI.iterdir()) if PLIKI.exists() else []})

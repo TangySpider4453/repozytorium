@@ -19,6 +19,8 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 - Pierwsze otwarcie dnia = animacja rozpakowania prezentu (stuknięcie), z `prefers-reduced-motion` bez animacji.
 - **Klucze (`klucze.json`) i linki NIE do zmiany: Tosia ma apkę zainstalowaną.**
 
+- Panel `/admin` to osobna apka (manifest `?panel=1`, start `/admin?a=…`): pasek przejść, „Jej otwarcia” na górze ze statystyką i auto-odświeżaniem (30 s / powrót do apki), przycisk włączenia powiadomień na tym urządzeniu. Push o otwarciu prowadzi do `/admin#otwarcia`.
+
 ## Otwarte
 - Antek wypełnia 24 okienka w `/admin` (do 1.12).
 - Antek: włączyć powiadomienia w apce jako admin (na razie tylko jej urządzenie ma push), żeby dostawać info o jej otwarciach.
@@ -26,6 +28,7 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 - Prezent nr 2: karta „Wkrótce” czeka na pomysł.
 
 ## Dziennik
+- 2026-12-01 (4): Panel jako apka z powiadomieniami i przejściem do otwarć. Kopia ~/kopie/2026-12-01-panel.
 - 2026-12-01 (3): Galeria: licznik „1 / 2”, co 10 s lekkie „zajrzenie” do następnego zdjęcia (do pierwszego dotknięcia); strzałki usunięte na prośbę Antka. Literówki w dniu 1 poprawione. Kopia ~/kopie/2026-12-01-galeria2.
 - 2026-12-01 (2): Animacje (rozpakowanie, wejście okna, odblokowanie kafelka), odblokowanie o północy z odliczaniem, pełna historia otwarć w panelu. Wdrożone (kopia ~/kopie/2026-12-01-animacje).
 - 2026-12-01: Galeria kilku zdjęć, dzień 1 przygotowany, tryb „Zobacz jak u niej”, licznik jej otwarć z pushem do Antka. Wdrożone na Pi 04:59 (kopia ~/kopie/2026-12-01-galeria).

@@ -4,13 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#140c22">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Panel">
 <title>Prezenty · admin</title>
+<link rel="manifest" href="/manifest.webmanifest?panel=1">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
 <link rel="icon" href="/static/ikona-192.png">
 <style>
   :root { --tlo:#140c22; --karta:#1f1430; --linia:rgba(255,255,255,.12); --krem:#f7efe4; --krem2:rgba(247,239,228,.65); --zloto:#e9c47d; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--tlo); color:var(--krem); font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
-  main { max-width:980px; margin:0 auto; padding:calc(env(safe-area-inset-top) + 20px) 16px 80px; }
+  main { max-width:980px; margin:0 auto; padding:0 16px 90px; }
   h1 { font-family:ui-serif,Georgia,serif; font-weight:600; font-size:30px; margin:0 0 4px; }
   h2 { font-size:13px; letter-spacing:.14em; text-transform:uppercase; color:var(--zloto); margin:28px 0 10px; }
   .pod { color:var(--krem2); margin:0 0 18px; }
@@ -22,6 +29,7 @@
   textarea { min-height:84px; resize:vertical; }
   button, .btn { background:linear-gradient(180deg,#f3d595,#c9954a); color:#2a1606; border:0; border-radius:999px; padding:10px 16px;
     font:600 14px/1 inherit; font-family:inherit; cursor:pointer; text-decoration:none; display:inline-block; }
+  button:disabled { opacity:.55; cursor:default; }
   button.drugi, .btn.drugi { background:rgba(255,255,255,.1); color:var(--krem); }
   .dni { display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); }
   .dzien h3 { margin:0; font-family:ui-serif,Georgia,serif; font-size:22px; display:flex; justify-content:space-between; align-items:center; }
@@ -45,31 +53,65 @@
   .tab { width:100%; border-collapse:collapse; font-size:14px; }
   .tab th { text-align:left; font-weight:500; font-size:12px; color:var(--krem2); padding:4px 8px 6px 0; }
   .tab td { padding:7px 8px 7px 0; border-top:1px solid var(--linia); font-variant-numeric:tabular-nums; }
+  html { scroll-behavior:smooth; }
+  h2 { scroll-margin-top:70px; }
+  #nawig { position:sticky; top:0; z-index:5; margin:0 -16px; padding:calc(env(safe-area-inset-top) + 8px) 16px 8px;
+    background:rgba(20,12,34,.92); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); border-bottom:1px solid var(--linia);
+    display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; }
+  #nawig::-webkit-scrollbar { display:none; }
+  #nawig a { flex:none; color:var(--krem); text-decoration:none; background:rgba(255,255,255,.08); border-radius:999px; padding:8px 13px; font-size:14px; }
+  .staty { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px; }
+  .stat { background:rgba(255,255,255,.05); border-radius:12px; padding:10px; text-align:center; }
+  .stat b { display:block; font-family:ui-serif,Georgia,serif; font-size:24px; color:var(--zloto); font-variant-numeric:tabular-nums; }
+  .stat span { font-size:12px; color:var(--krem2); }
+  .duzy { width:100%; padding:14px 16px; font-size:16px; }
   .miniatura { max-width:100%; max-height:120px; border-radius:8px; margin-top:6px; display:block; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Prezenty · panel</h1>
+  <nav id="nawig"><a href="#otwarcia">👀 Otwarcia</a><a href="#powiadomienia">🔔 Powiadomienia</a><a href="#okienka">🎁 Okienka</a><a href="#link-h">🔗 Link i podgląd</a><a href="#ustawienia">⚙️ Ustawienia</a></nav>
+  <h1 style="margin-top:18px">Prezenty · panel</h1>
   <p class="pod">Tylko dla Ciebie. Zmiany zapisuje przycisk <b>Zapisz</b> na dole.</p>
 
-  <h2>Link dla niej</h2>
+  <h2 id="otwarcia">Jej otwarcia</h2>
+  <div class="karta">
+    <div class="staty" id="staty"></div>
+    <div id="otwarcia-lista"></div>
+    <p class="pod" style="margin:10px 0 0;font-size:13px">Każde otwarcie zapisuje się z godziną: stuknij dzień, żeby zobaczyć wszystkie. Odświeża się samo. <span id="odswiezono"></span></p>
+  </div>
+
+  <h2 id="powiadomienia">Powiadomienia</h2>
+  <div class="karta">
+    <button class="duzy" id="wlacz-push" type="button">🔔 Włącz powiadomienia na tym telefonie</button>
+    <p id="push-ja" class="pod" style="margin:10px 0"></p>
+    <p id="push" class="pod" style="margin:0 0 10px"></p>
+    <div class="wiersz">
+      <button class="drugi" id="test-ja">Test push do mnie</button>
+      <button class="drugi" id="test-ona">Test push do niej</button>
+      <button class="drugi" id="reset">Wyczyść „otwarte”</button>
+    </div>
+    <p id="wynik" class="pod" style="margin:10px 0 0"></p>
+  </div>
+
+  <h2 id="okienka">Okienka</h2>
+  <div class="dni" id="dni"></div>
+
+  <h2 id="link-h">Link dla niej i podgląd</h2>
   <div class="karta">
     <div class="link" id="link"></div>
     <p class="pod" style="margin:10px 0 0">Wyślij jej ten link. Otwiera apkę bez logowania; z niego dodaje apkę do ekranu początkowego.</p>
     <div class="wiersz" style="margin-top:10px"><button class="drugi" id="kopiuj">Kopiuj link</button>
       <a class="btn" href="/?ona=1">👀 Zobacz jak u niej</a><a class="btn drugi" href="/" target="_blank">Otwórz apkę (admin)</a></div>
+    <div class="wiersz" style="margin-top:10px">
+      <input id="podglad-dzien" type="date" style="width:170px">
+      <button class="drugi" id="podglad">Podgląd tego dnia</button>
+      <button class="drugi" id="podglad-ona">…jak u niej</button>
+    </div>
     <p class="pod" style="margin:10px 0 0">„Zobacz jak u niej”: dokładnie jej widok (przyszłe okienka zamknięte). Twoje kliknięcia nie liczą się jako jej otwarcia.</p>
   </div>
 
-  <h2>Jej otwarcia</h2>
-  <div class="karta">
-    <p class="pod" style="margin:0 0 8px">Gdy ona otworzy okienko, dostajesz powiadomienie (o kolejnych otwarciach tego samego dnia najwyżej co 5 min). Każde otwarcie zapisuje się z godziną: stuknij dzień, żeby zobaczyć wszystkie.
-      Działa na urządzeniu, na którym w apce jako admin włączyłeś powiadomienia.</p>
-    <div id="otwarcia"></div>
-  </div>
-
-  <h2>Ustawienia</h2>
+  <h2 id="ustawienia">Ustawienia</h2>
   <div class="karta">
     <div class="wiersz">
       <div style="flex:1;min-width:180px"><label>Tytuł apki</label><input id="tytul"></div>
@@ -79,22 +121,6 @@
     </div>
   </div>
 
-  <h2>Powiadomienia i podgląd</h2>
-  <div class="karta">
-    <p id="push" class="pod" style="margin:0 0 10px"></p>
-    <div class="wiersz">
-      <button class="drugi" id="test-ja">Test push do mnie</button>
-      <button class="drugi" id="test-ona">Test push do niej</button>
-      <input id="podglad-dzien" type="date" style="width:170px">
-      <button class="drugi" id="podglad">Podgląd tego dnia</button>
-      <button class="drugi" id="podglad-ona">…jak u niej</button>
-      <button class="drugi" id="reset">Wyczyść „otwarte”</button>
-    </div>
-    <p id="wynik" class="pod" style="margin:10px 0 0"></p>
-  </div>
-
-  <h2>Okienka</h2>
-  <div class="dni" id="dni"></div>
 </main>
 <div id="pasek"><span id="zapisano" class="pod" style="margin:0"></span><button id="zapisz">Zapisz</button></div>
 
@@ -114,14 +140,7 @@ async function wczytaj() {
   $("#tytul").value = p.tytul || ""; $("#imie").value = p.imie || "";
   $("#rok").value = a.rok; $("#godzina").value = a.godzina_push || "08:00";
   $("#podglad-dzien").value = `${a.rok}-12-01`;
-  const ona = D.push.filter(x => !x.admin).length, ja = D.push.filter(x => x.admin).length;
-  $("#push").innerHTML = `Urządzenia z powiadomieniami: <b>${ona}</b> jej, <b>${ja}</b> Twoich.` +
-    (ona ? "" : " Ona jeszcze nie włączyła powiadomień (apka z ekranu początkowego → Włącz).");
-  const wpisy = Object.entries(D.otwarcia || {}).sort((x, y) => y[0] - x[0]);
-  $("#otwarcia").innerHTML = wpisy.length ? wpisy.map(([n, l]) => `<details class="otw">
-      <summary><span class="otw-dz">${n} ${esc((a.dni[n] || {}).emoji || "")}</span><b>${l.length}×</b><span class="pod">ostatnio ${czas(l[l.length - 1])}</span></summary>
-      <ol>${l.map((t, i) => `<li><span>${i + 1}.</span> ${dzienTyg(t)} ${czas(t)}</li>`).reverse().join("")}</ol></details>`).join("")
-    : `<p class="pod" style="margin:0">Jeszcze nic nie otworzyła.</p>`;
+  rysujOtwarcia();
   $("#dni").innerHTML = Array.from({ length: 24 }, (_, i) => {
     const n = i + 1, d = a.dni[n] || {};
     const ile = (D.otwarcia[n] || []).length;
@@ -142,6 +161,79 @@ async function wczytaj() {
     </div>`;
   }).join("");
 }
+
+function rysujOtwarcia() {
+  const a = D.prezenty.adwent, o = D.otwarcia || {};
+  const ona = D.push.filter(x => !x.admin).length, ja = D.push.filter(x => x.admin).length;
+  $("#push").innerHTML = `Urządzenia z powiadomieniami: <b>${ona}</b> jej, <b>${ja}</b> Twoich.` +
+    (ona ? "" : " Ona jeszcze nie włączyła powiadomień.");
+  // ile dni już odblokowanych (czas Warszawy z serwera)
+  const dzis = String(D.teraz || "").slice(0, 10), start = `${a.rok}-12-01`;
+  const odbl = dzis < start ? 0 : Math.min(24, Math.floor((Date.parse(dzis) - Date.parse(start)) / 864e5) + 1);
+  const wszystkie = Object.values(o).flat().sort();
+  const ost = wszystkie[wszystkie.length - 1];
+  const ostDz = ost ? Object.keys(o).find(n => o[n].includes(ost)) : null;
+  $("#staty").innerHTML = `<div class="stat"><b>${Object.keys(o).length}/${odbl}</b><span>dni otworzone</span></div>
+    <div class="stat"><b>${wszystkie.length}</b><span>otwarć razem</span></div>
+    <div class="stat"><b>${ost ? new Date(ost).toLocaleTimeString("pl", { hour: "2-digit", minute: "2-digit" }) : "–"}</b><span>${ost ? `ostatnio · ${czas(ost).split(" ")[0]} · dz. ${ostDz}` : "ostatnio"}</span></div>`;
+  const otwarte = new Set([...document.querySelectorAll(".otw[open]")].map(x => x.dataset.n));
+  const wpisy = Object.entries(o).sort((x, y) => y[0] - x[0]);
+  $("#otwarcia-lista").innerHTML = wpisy.length ? wpisy.map(([n, l], i) => `<details class="otw" data-n="${n}" ${otwarte.has(n) || (!otwarte.size && i === 0) ? "open" : ""}>
+      <summary><span class="otw-dz">${n} ${esc((a.dni[n] || {}).emoji || "")}</span><b>${l.length}×</b><span class="pod">ostatnio ${czas(l[l.length - 1])}</span></summary>
+      <ol>${l.map((t, i) => `<li><span>${i + 1}.</span> ${dzienTyg(t)} ${czas(t)}</li>`).reverse().join("")}</ol></details>`).join("")
+    : `<p class="pod" style="margin:0">Jeszcze nic nie otworzyła.</p>`;
+  $("#odswiezono").textContent = `(stan z ${new Date().toLocaleTimeString("pl", { hour: "2-digit", minute: "2-digit" })})`;
+}
+
+// tylko otwarcia i licznik urządzeń: nie rusza formularzy, więc niezapisane zmiany zostają
+async function odswiezOtwarcia() {
+  try {
+    const n = await (await fetch("/api/admin/dane", { cache: "no-store" })).json();
+    Object.assign(D, { otwarcia: n.otwarcia, otwarte: n.otwarte, push: n.push, teraz: n.teraz });
+    rysujOtwarcia();
+  } catch (_) {}
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && D) odswiezOtwarcia(); });
+setInterval(() => { if (!document.hidden && D) odswiezOtwarcia(); }, 30000);
+
+// ---- powiadomienia na tym urządzeniu
+const pushMozliwy = () => "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
+const apka = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+async function stanPush() {
+  const b = $("#wlacz-push"), info = $("#push-ja");
+  if (!pushMozliwy()) {
+    b.disabled = true; b.textContent = "🔕 Tu nie da się włączyć";
+    info.innerHTML = apka() ? "Ta przeglądarka nie obsługuje powiadomień."
+      : "Na iPhonie powiadomienia działają tylko w apce z ekranu początkowego: w Safari otwórz link admina → Udostępnij → <b>Add to Home Screen</b>, potem włącz je tutaj.";
+    return;
+  }
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  if (Notification.permission === "granted" && sub) {
+    b.textContent = "✓ Powiadomienia włączone na tym telefonie"; b.classList.add("drugi");
+    info.textContent = "Dostaniesz powiadomienie, gdy ona otworzy okienko. Stuknięcie w nie otwiera tę listę.";
+  } else if (Notification.permission === "denied") {
+    b.disabled = true; b.textContent = "🔕 Powiadomienia zablokowane";
+    info.innerHTML = "Włącz je w Ustawieniach telefonu: <b>Settings → Notifications → Panel</b>.";
+  } else info.textContent = "";
+}
+$("#wlacz-push").onclick = async () => {
+  const b = $("#wlacz-push");
+  try {
+    if ((await Notification.requestPermission()) !== "granted") return stanPush();
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      const k = D.vapid.replace(/-/g, "+").replace(/_/g, "/");
+      const klucz = Uint8Array.from(atob(k + "=".repeat((4 - k.length % 4) % 4)), c => c.charCodeAt(0));
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: klucz });
+    }
+    const r = await fetch("/api/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sub) });
+    if (!r.ok) throw new Error("serwer " + r.status);
+    await odswiezOtwarcia(); await stanPush();
+  } catch (e) { $("#push-ja").innerHTML = `<span class="zle">Nie udało się: ${esc(e.message || e)}</span>`; b.disabled = false; }
+};
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
 
 function zbierz() {
   const p = D.prezenty;
@@ -183,7 +275,7 @@ async function test(tylkoJa) {
   if (!tylkoJa && !confirm("Wysłać jej testowe powiadomienie?")) return;
   const r = await fetch("/api/admin/test", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ tylko_ja: tylkoJa, tytul: tylkoJa ? "Test 🎁" : "Coś się szykuje 🎁", tresc: tylkoJa ? "Powiadomienia działają." : "Zajrzyj do apki 💝" }) });
-  $("#wynik").textContent = `Wysłano do ${(await r.json()).wyslane} urządzeń.` + (tylkoJa ? " (Twoje: otwórz apkę z ekranu początkowego jako admin i włącz powiadomienia.)" : "");
+  $("#wynik").textContent = `Wysłano do ${(await r.json()).wyslane} urządzeń.`;
 }
 $("#test-ja").onclick = () => test(true);
 $("#test-ona").onclick = () => test(false);
@@ -193,7 +285,7 @@ $("#reset").onclick = async () => {
   if (!confirm("Wyczyścić informację, które okienka są otwarte i ile razy (np. po testach)?")) return;
   await fetch("/api/admin/reset", { method: "POST" }); await wczytaj();
 };
-wczytaj();
+wczytaj().then(() => { stanPush(); if (location.hash) document.querySelector(location.hash)?.scrollIntoView(); });
 </script>
 </body>
 </html>
