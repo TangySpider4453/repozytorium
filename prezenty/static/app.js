@@ -3,7 +3,7 @@ const $ = s => document.querySelector(s);
 const MIESIACE = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września",
   "października", "listopada", "grudnia"];
 const ZAMEK = '<svg class="kafel-zamek" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
-let S = null;                 // stan z /api/stan
+let S = null, zajawkaT = null;                 // stan z /api/stan
 const parametry = new URLSearchParams(location.search);
 const jakOna = parametry.get("ona") === "1";   // admin: „zobacz jak u niej” (jak podgląd ogłoszenia w OLX)
 const symulacja = (q => q.toString() ? "?" + q : "")(new URLSearchParams(
@@ -235,14 +235,45 @@ async function otworz(nr) {
   };
   if (media.length === 1) plik.innerHTML = el(media[0]);
   else if (media.length > 1) {
-    plik.innerHTML = `<div class="galeria">${media.map(f => `<div class="galeria-el">${el(f)}</div>`).join("")}</div>
+    plik.innerHTML = `<div class="galeria-ramka">
+        <div class="galeria">${media.map(f => `<div class="galeria-el">${el(f)}</div>`).join("")}</div>
+        <button class="galeria-strz lewa" type="button" aria-label="Poprzednie">‹</button>
+        <button class="galeria-strz prawa" type="button" aria-label="Następne">›</button>
+        <span class="galeria-licz">1 / ${media.length}</span>
+      </div>
       <div class="galeria-kropki">${media.map((_, i) => `<i class="${i ? "" : "akt"}"></i>`).join("")}</div>`;
     const g = plik.querySelector(".galeria"), kr = [...plik.querySelectorAll(".galeria-kropki i")];
-    g.addEventListener("scroll", () => {
-      const i = Math.round(g.scrollLeft / g.clientWidth);
+    const [lewa, prawa] = plik.querySelectorAll(".galeria-strz"), licz = plik.querySelector(".galeria-licz");
+    const n = media.length, nr = () => g.clientWidth ? Math.round(g.scrollLeft / g.clientWidth) : 0;
+    const idz = j => g.scrollTo({ left: Math.max(0, Math.min(n - 1, j)) * g.clientWidth, behavior: "smooth" });
+    const odswiez = () => {
+      const i = nr();
       kr.forEach((x, j) => x.classList.toggle("akt", i === j));
-    }, { passive: true });
-    kr.forEach((x, j) => x.onclick = () => g.scrollTo({ left: j * g.clientWidth, behavior: "smooth" }));
+      lewa.classList.toggle("ukryta", i === 0);
+      prawa.classList.toggle("ukryta", i === n - 1);
+      licz.textContent = `${i + 1} / ${n}`;
+    };
+    odswiez();
+    g.addEventListener("scroll", odswiez, { passive: true });
+    kr.forEach((x, j) => x.onclick = () => idz(j));
+    lewa.onclick = () => idz(nr() - 1);
+    prawa.onclick = () => idz(nr() + 1);
+    // podpowiedź: galeria lekko „zagląda” do następnego zdjęcia, aż ona sama przewinie
+    let dotknieta = false;
+    const stop = () => { dotknieta = true; clearInterval(zajawkaT); };
+    ["touchstart", "pointerdown", "wheel"].forEach(e => g.addEventListener(e, stop, { passive: true, once: true }));
+    [lewa, prawa, ...kr].forEach(b => b.addEventListener("click", stop));
+    const zajawka = () => {
+      if (dotknieta || !ruch() || $("#okno").classList.contains("ukryte")) return;
+      const kier = nr() === n - 1 ? 1 : -1;
+      [...g.children].forEach(c => c.animate(
+        [{ transform: "translateX(0)" }, { transform: `translateX(${kier * 18}%)`, offset: .45 }, { transform: "translateX(0)" }],
+        { duration: 1100, easing: "cubic-bezier(.45,0,.25,1)" }));
+      prawa.animate([{ transform: "translateY(-50%) scale(1)" }, { transform: "translateY(-50%) scale(1.25)" }, { transform: "translateY(-50%) scale(1)" }], { duration: 700 });
+    };
+    clearInterval(zajawkaT);
+    setTimeout(zajawka, 1800);
+    zajawkaT = setInterval(zajawka, 10000);
   }
   const l = $("#okno-link");
   l.classList.toggle("ukryte", !d.link);
@@ -257,6 +288,7 @@ async function otworz(nr) {
 }
 
 function zamknij() {
+  clearInterval(zajawkaT);
   $("#okno").classList.add("ukryte");
   document.body.style.overflow = "";
   $("#okno-plik").querySelectorAll("video,audio").forEach(m => m.pause());
