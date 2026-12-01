@@ -31,6 +31,8 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 
 - Tryb admina tylko przez jawny adres: `podglad()` = admin + (`?ona=1` | `?test=1` | `?dzien=`). Zwykły `/` nawet z ciasteczkiem admina = jej widok (liczy otwarcia, push do Antka, bez „Pomiń”, kłódki). Przycisk „Otwórz apkę (admin)” usunięty z panelu.
 
+- Treści dni: Antek prosi, żeby poprawiać błędy i dekorować tekst emotkami (w różnych miejscach), akapity przez puste linie. Pola dnia: `ciekawostka_tytul` + `ciekawostka` = rozwijana ramka z animowanym ☝️ pod tekstem. Zdjęcia: bez EXIF/GPS, max 1600 px, tylko Pi.
+
 ## Otwarte
 - Antek wypełnia 24 okienka w `/admin` (do 1.12).
 - Antek: włączyć powiadomienia w apce jako admin (na razie tylko jej urządzenie ma push), żeby dostawać info o jej otwarciach.
@@ -38,6 +40,7 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 - Prezent nr 2: karta „Wkrótce” czeka na pomysł.
 
 ## Dziennik
+- 2026-12-01 (16): Dzień 2 uzupełniony (🌸 „Kwitnące kaktusy”, 3 zdjęcia, ciekawostka, gra). Nowe pole „Ciekawostka” w apce i panelu. Kopia ~/kopie/2026-12-01-dzien2.
 - 2026-12-01 (15): ✕ przy każdym otwarciu w panelu (`POST /api/admin/otwarcie/usun {nr, czas}`), usuwa jedno konkretne. Kopia ~/kopie/2026-12-01-usun.
 - 2026-12-01 (14): Gra startuje z normalnym napisem i pełnym rozmiarem (maleje dopiero przy 1. stuknięciu), webapka bez zoomu (viewport user-scalable=no, touch-action, gesture*). Kopia ~/kopie/2026-12-01-zoom.
 - 2026-12-01 (13): Zaznaczanie zablokowane wszędzie (CSS * + selectstart/contextmenu w JS), kluczyk z grubością (warstwa boku, obrót przez zwężenie), bez ząbków. Reset (reset_nr=3). Kopia ~/kopie/2026-12-01-klucz3d.

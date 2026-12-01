@@ -218,6 +218,21 @@ main {
 @keyframes podskok { from { transform: scale(.3) rotate(-20deg); opacity: 0; } }
 .okno-tytul { font-family: var(--serif); font-size: clamp(26px, 7vw, 34px); font-weight: 600; margin: 0 0 14px; }
 .okno-tekst { white-space: pre-wrap; font-size: 17px; line-height: 1.6; color: var(--krem2); margin: 0 0 20px; }
+.ciekawostka { margin: -4px 0 22px; border: 1px solid rgba(233, 196, 125, .35); border-radius: 16px;
+  background: linear-gradient(160deg, rgba(233, 196, 125, .12), rgba(233, 196, 125, .04)); overflow: hidden;
+  animation: wejscie .6s cubic-bezier(.2, .8, .2, 1) .62s both; }
+.ciekawostka summary { display: flex; align-items: center; gap: 10px; padding: 13px 16px; cursor: pointer; list-style: none;
+  font-weight: 600; color: var(--krem); }
+.ciekawostka summary::-webkit-details-marker { display: none; }
+.ciek-palec { font-size: 24px; display: inline-block; transform-origin: 50% 90%; animation: palec 1.6s ease-in-out infinite; }
+.ciekawostka[open] .ciek-palec { animation: none; }
+@keyframes palec { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-5px) rotate(-10deg); }
+  50% { transform: translateY(0) rotate(0); } 65% { transform: translateY(-3px) rotate(8deg); } }
+.ciek-strz { margin-left: auto; color: var(--zloto); transition: transform .25s; }
+.ciekawostka[open] .ciek-strz { transform: rotate(180deg); }
+.ciekawostka p { margin: 0; padding: 0 16px 15px; white-space: pre-wrap; line-height: 1.6; color: var(--krem2); font-size: 16px;
+  animation: ciekRozwin .35s ease-out; }
+@keyframes ciekRozwin { from { opacity: 0; transform: translateY(-6px); } }
 .okno-plik img, .okno-plik video { max-width: 100%; border-radius: 16px; margin-bottom: 18px; display: block; margin-inline: auto; }
 .okno-plik audio { width: 100%; margin-bottom: 18px; }
 .okno-plik:empty { display: none; }

@@ -13,7 +13,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
 <link rel="icon" href="/static/ikona-192.png">
-<link rel="stylesheet" href="/static/app.css?v=14">
+<link rel="stylesheet" href="/static/app.css?v=15">
 </head>
 <body>
 <canvas id="snieg" aria-hidden="true"></canvas>
@@ -90,11 +90,15 @@
     <h2 class="okno-tytul" id="okno-tytul"></h2>
     <div class="okno-plik" id="okno-plik"></div>
     <p class="okno-tekst" id="okno-tekst"></p>
+    <details class="ciekawostka ukryte" id="okno-ciek">
+      <summary><span class="ciek-palec" aria-hidden="true">☝️</span><span id="okno-ciek-tytul">Ciekawostka</span><span class="ciek-strz" aria-hidden="true">▾</span></summary>
+      <p id="okno-ciek-tekst"></p>
+    </details>
     <a class="przycisk" id="okno-link" target="_blank" rel="noopener">Otwórz</a>
   </article>
 </div>
 <canvas id="konfetti" aria-hidden="true"></canvas>
 
-<script src="/static/app.js?v=14"></script>
+<script src="/static/app.js?v=15"></script>
 </body>
 </html>

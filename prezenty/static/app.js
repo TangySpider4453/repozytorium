@@ -374,6 +374,11 @@ async function otworz(nr, nakl = null) {
   $("#okno-emoji").textContent = d.emoji || "🎁";
   $("#okno-tytul").textContent = d.tytul || "";
   $("#okno-tekst").textContent = d.tekst || "";
+  const ciek = $("#okno-ciek");                    // składana ciekawostka pod tekstem (opcjonalna)
+  ciek.classList.toggle("ukryte", !d.ciekawostka);
+  ciek.open = false;
+  $("#okno-ciek-tytul").textContent = d.ciekawostka_tytul || "Ciekawostka";
+  $("#okno-ciek-tekst").textContent = d.ciekawostka || "";
   const plik = $("#okno-plik");
   plik.innerHTML = "";
   const media = String(d.plik || "").split("|").map(x => x.trim()).filter(Boolean);   // kilka plików: "a.jpg|b.jpg"

@@ -189,6 +189,8 @@ async function wczytaj() {
       <div class="dwa"><div><label>Emoji</label><input data-p="emoji" value="${esc(d.emoji)}"></div>
         <div><label>Tytuł</label><input data-p="tytul" value="${esc(d.tytul)}"></div></div>
       <label>Treść</label><textarea data-p="tekst">${esc(d.tekst)}</textarea>
+      <div class="dwa" style="grid-template-columns:1fr"><div><label>Ciekawostka: nagłówek (rozwijana, z ☝️)</label><input data-p="ciekawostka_tytul" value="${esc(d.ciekawostka_tytul)}" placeholder="Ciekawostka"></div></div>
+      <label>Ciekawostka: treść (puste = brak)</label><textarea data-p="ciekawostka" style="min-height:60px">${esc(d.ciekawostka)}</textarea>
       <label>Link (opcjonalnie: Spotify, YouTube, bilet…)</label><input data-p="link" value="${esc(d.link)}" placeholder="https://">
       <label>Napis na przycisku linku</label><input data-p="link_tekst" value="${esc(d.link_tekst)}" placeholder="Otwórz">
       <label>Treść powiadomienia (zapowiedź)</label><input data-p="zapowiedz" value="${esc(d.zapowiedz)}" placeholder="Zajrzyj, co dziś na Ciebie czeka 💝">
