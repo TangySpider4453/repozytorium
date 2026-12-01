@@ -182,26 +182,75 @@ $("#sekcje").addEventListener("click", e => {
   otworz(+b.dataset.nr);
 });
 
-function rozpakuj(nr) {          // prezent na środku; stuknięcie → trzęsie się, wieko leci, błysk
+function rozpakuj(nr, gra = "") {  // prezent na środku; stuknięcie → trzęsie się, wieko leci, błysk
   return new Promise(gotowe => {
     const o = document.createElement("div");
-    o.className = "otwieranie";
+    o.className = "otwieranie" + (gra ? " gra-" + gra : "");
     const iskry = Array.from({ length: 18 }, (_, i) => {
       const a = i / 18 * 6.283 + Math.random() * .3, d = 120 + Math.random() * 120;
       return `<i class="iskra" style="--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d}px"></i>`;
     }).join("");
+    const napis = gra === "ucieka" ? "Złap prezent!" : "Stuknij w prezent, żeby go otworzyć";
     o.innerHTML = `<div class="promienie"></div><div class="otw-srodek">
-      <div class="prezent"><div class="prezent-wieko"></div><div class="prezent-pudlo"></div></div>
-      <p class="otw-napis"><b>Okienko ${nr}</b>Stuknij w prezent, żeby go otworzyć</p></div>
+      <div class="prezent-ruch"><div class="hp"><i></i></div>
+        <div class="prezent"><div class="prezent-wieko"></div><div class="prezent-pudlo"></div></div></div>
+      <p class="otw-napis"><b>Okienko ${nr}</b><span>${napis}</span></p></div>
       <div class="blask"></div>${iskry}`;
     document.body.appendChild(o);
     document.body.style.overflow = "hidden";
-    o.addEventListener("click", () => {
+    const otworz = () => {
       if (o.classList.contains("start")) return;
       o.classList.add("start");
       navigator.vibrate?.([15, 60, 15, 60, 30]);
       gotowe(() => { o.classList.add("koniec"); setTimeout(() => o.remove(), 460); });
-    });
+    };
+    if (gra === "ucieka") return graUcieka(o, otworz);
+    o.addEventListener("click", otworz);
+  });
+}
+
+// dzień 2: mały prezent ucieka 8 razy, potem wraca duży na środek i trzeba zbić mu HP (15 stuknięć)
+function graUcieka(o, otworz) {
+  const UCIECZKI = 8, HP = 15;
+  const ruchEl = o.querySelector(".prezent-ruch"), prezent = o.querySelector(".prezent");
+  const pasek = o.querySelector(".hp i"), tekst = o.querySelector(".otw-napis span");
+  const docinki = ["Ucieka! 😄", "Prawie!", "Hehe, nie tak łatwo", "Jeszcze raz!", "Szybciej! 🏃‍♀️", "Uuu, blisko", "No dalej!", "Już prawie…"];
+  let ucieczki = 0, hp = HP, x = 0, y = 0;
+  const wybuch = (ev, znak) => {               // emoji w miejscu stuknięcia
+    const s = document.createElement("span");
+    s.className = "trafienie"; s.textContent = znak;
+    s.style.left = ev.clientX + "px"; s.style.top = ev.clientY + "px";
+    o.appendChild(s); setTimeout(() => s.remove(), 700);
+  };
+  prezent.addEventListener("pointerdown", ev => {
+    ev.preventDefault();
+    if (o.classList.contains("start")) return;
+    if (ucieczki < UCIECZKI) {
+      ucieczki++;
+      navigator.vibrate?.(8);
+      if (ucieczki === UCIECZKI) {             // wraca na środek, większy, z paskiem HP
+        x = y = 0;
+        o.classList.add("boss");
+        tekst.textContent = "Teraz go rozbij! Stukaj szybko 💥";
+        ruchEl.style.transform = "translate(0, 0) scale(1.2)";
+        return;
+      }
+      tekst.textContent = docinki[(ucieczki - 1) % docinki.length];
+      const r = o.getBoundingClientRect(), mx = r.width / 2 - 70, my = r.height / 2 - 120;
+      let nx, ny, proby = 0;
+      do { nx = (Math.random() * 2 - 1) * mx; ny = (Math.random() * 2 - 1) * my - 40; }
+      while (Math.hypot(nx - x, ny - y) < Math.min(mx, my) * .8 && ++proby < 20);
+      x = nx; y = ny;
+      ruchEl.style.transform = `translate(${x}px, ${y}px) scale(.6) rotate(${Math.random() * 30 - 15}deg)`;
+      return;
+    }
+    hp--;
+    pasek.style.width = Math.max(0, hp / HP * 100) + "%";
+    navigator.vibrate?.(12);
+    wybuch(ev, ["💥", "✨", "💗", "⭐"][hp % 4]);
+    prezent.animate([{ transform: "scale(1)" }, { transform: `scale(.88) rotate(${hp % 2 ? 7 : -7}deg)` }, { transform: "scale(1)" }],
+      { duration: 160, easing: "ease-out" });
+    if (hp <= 0) { o.classList.add("pokonany"); setTimeout(otworz, 250); }
   });
 }
 const czekaj = ms => new Promise(r => setTimeout(r, ms));
@@ -210,7 +259,7 @@ async function otworz(nr) {
   const k = S.adwent.kafelki.find(x => x.nr === nr);
   let schowaj = null, animacja = null;
   if (!k.otwarte && ruch()) {
-    schowaj = await rozpakuj(nr);               // liczy się jako otwarcie dopiero po stuknięciu w prezent
+    schowaj = await rozpakuj(nr, k.gra);               // liczy się jako otwarcie dopiero po stuknięciu w prezent
     animacja = czekaj(1500);
   }
   const r = await fetch(`/api/dzien/${nr}${symulacja}`, { cache: "no-store" });

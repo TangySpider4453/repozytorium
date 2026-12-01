@@ -296,6 +296,23 @@ main {
 .otwieranie.start .iskra { animation: iskra 1s cubic-bezier(.2, .7, .3, 1) .78s forwards; }
 @keyframes iskra { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(.3); } }
 
+/* gra „ucieka” (dzień 2) */
+.prezent-ruch { position: relative; transition: transform .28s cubic-bezier(.3, 1.4, .5, 1); touch-action: manipulation; }
+.gra-ucieka { cursor: default; }
+.gra-ucieka .prezent-ruch { transform: scale(.6); }
+.gra-ucieka .prezent { cursor: pointer; }
+.gra-ucieka.boss .prezent-ruch { transition: transform .6s cubic-bezier(.2, 1.3, .4, 1); }
+.hp { position: absolute; left: 50%; top: -34px; width: 150px; height: 12px; margin-left: -75px; border-radius: 99px; padding: 2px;
+  background: rgba(0, 0, 0, .45); border: 1px solid rgba(255, 255, 255, .25); opacity: 0; transform: translateY(8px);
+  transition: opacity .4s .3s, transform .4s .3s; pointer-events: none; }
+.hp i { display: block; height: 100%; width: 100%; border-radius: 99px; background: linear-gradient(180deg, #ff6b6b, #c81e2f);
+  box-shadow: 0 0 10px rgba(255, 70, 80, .6); transition: width .2s ease-out; }
+.gra-ucieka.boss .hp { opacity: 1; transform: none; }
+.gra-ucieka.pokonany .hp, .gra-ucieka.start .hp { opacity: 0; transition: opacity .2s; }
+.trafienie { position: absolute; z-index: 3; font-size: 30px; pointer-events: none; transform: translate(-50%, -50%);
+  animation: trafienie .7s ease-out forwards; }
+@keyframes trafienie { 0% { opacity: 1; transform: translate(-50%, -50%) scale(.6); } 100% { opacity: 0; transform: translate(-50%, -140%) scale(1.3); } }
+
 /* nowe okienko o północy / pierwsze wejście danego dnia */
 .kafel-dzis.swiezy { animation: odblokuj 1.1s cubic-bezier(.2, .9, .3, 1.2) both; }
 @keyframes odblokuj {

@@ -166,7 +166,8 @@ def kafelki(dzis=None, admin=False):
         k = {"nr": nr, "data": d.isoformat(), "status": status, "otwarte": str(nr) in s["otwarte"],
              "za_dni": (d - dzis).days}
         if status != "wkrotce" or admin:
-            k.update(emoji=tresc.get("emoji", "🎁"), tytul=tresc.get("tytul", ""))
+            k.update(emoji=tresc.get("emoji", "🎁"), tytul=tresc.get("tytul", ""),
+                     gra=tresc.get("gra", ""))     # "ucieka": prezent ucieka, potem trzeba zbić mu HP
         wynik.append(k)
     kol = {"dzis": 0, "wkrotce": 1, "minione": 2}
     # najbardziej aktualne u góry po lewej: dziś → przyszłe po kolei → minione (najświeższe najpierw)

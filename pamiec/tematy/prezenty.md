@@ -21,6 +21,8 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 
 - Panel `/admin` to osobna apka (manifest `?panel=1`, start `/admin?a=…`): pasek przejść, „Jej otwarcia” na górze ze statystyką i auto-odświeżaniem (30 s / powrót do apki), przycisk włączenia powiadomień na tym urządzeniu. Push o otwarciu prowadzi do `/admin#otwarcia`.
 
+- Pole dnia `gra` w prezenty.json: `"ucieka"` = mały prezent ucieka 8 stuknięć, potem duży na środku z czerwonym paskiem HP (bez liczb), 15 stuknięć → otwarcie. Ustawione tylko dla dnia 2. Potrząsanie odrzucone (wymaga zgody iOS na czujnik ruchu).
+
 ## Otwarte
 - Antek wypełnia 24 okienka w `/admin` (do 1.12).
 - Antek: włączyć powiadomienia w apce jako admin (na razie tylko jej urządzenie ma push), żeby dostawać info o jej otwarciach.
@@ -28,6 +30,7 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 - Prezent nr 2: karta „Wkrótce” czeka na pomysł.
 
 ## Dziennik
+- 2026-12-01 (7): Gra „ucieka” dla dnia 2. Kopia ~/kopie/2026-12-01-gra.
 - 2026-12-01 (4): Panel jako apka z powiadomieniami i przejściem do otwarć. Kopia ~/kopie/2026-12-01-panel.
 - 2026-12-01 (5): „📊 Szczegóły i wykresy” (stuknięcie w kafelki otwarć): słupki na każdy dzień, ranking najczęściej/najrzadziej, wykres godzinowy, pory dnia, najszybsze otwarcie po odblokowaniu. Kopia ~/kopie/2026-12-01-wykresy.
 - 2026-12-01 (6): NAPRAWA push: VAPID `sub` był `http://…` (Funnel), Apple odrzucał wszystko (0 urządzeń) → `_vapid_sub()` daje `https://<host>`. Testy push z odliczaniem 3 s, komunikat o pushu do niej różowy, liczba błędów. Kopia ~/kopie/2026-12-01-push-fix.
