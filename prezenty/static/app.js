@@ -5,7 +5,9 @@ const MIESIACE = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", 
 const ZAMEK = '<svg class="kafel-zamek" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
 let S = null;                 // stan z /api/stan
 const parametry = new URLSearchParams(location.search);
-const symulacja = parametry.get("dzien") ? "?dzien=" + encodeURIComponent(parametry.get("dzien")) : "";
+const jakOna = parametry.get("ona") === "1";   // admin: „zobacz jak u niej” (jak podgląd ogłoszenia w OLX)
+const symulacja = (q => q.toString() ? "?" + q : "")(new URLSearchParams(
+  [...(parametry.get("dzien") ? [["dzien", parametry.get("dzien")]] : []), ...(jakOna ? [["ona", "1"]] : [])]));
 
 const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const odmiana = (n, a, b, c) => n === 1 ? a : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c);
@@ -55,8 +57,11 @@ function rysujStart() {
 function rysujInfo() {
   const el = $("#karty-info");
   el.innerHTML = "";
-  if (S.symulacja) el.insertAdjacentHTML("beforeend",
-    `<div class="info"><div class="info-ikona">👀</div><div class="info-tekst"><b>Podgląd admina</b> jakby był ${dataPl(S.dzis)}.</div></div>`);
+  if (S.jak_ona || S.symulacja) el.insertAdjacentHTML("beforeend",
+    `<div class="info"><div class="info-ikona">👀</div><div class="info-tekst"><b>${S.jak_ona ? "Tak to widzi ona" : "Podgląd admina"}</b>` +
+    `${S.symulacja ? ` jakby był ${dataPl(S.dzis)}` : ""}. Twoje otwarcia się nie liczą.</div>
+    <a class="przycisk" href="/admin">Panel</a></div>`);
+  if (S.jak_ona) return;            // w podglądzie bez próśb o powiadomienia (to Twoje urządzenie)
   if (iOS() && !standalone()) {
     el.insertAdjacentHTML("beforeend", `<div class="info"><div class="info-ikona">📲</div><div class="info-tekst">
       <b>Dodaj mnie do ekranu początkowego</b>: stuknij <b>Udostępnij</b> (kwadrat ze strzałką) i wybierz

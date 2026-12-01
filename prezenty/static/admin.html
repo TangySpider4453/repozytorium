@@ -31,6 +31,9 @@
   .ok { color:#9fd8b0; } .zle { color:#ff9a9a; }
   #pasek { position:fixed; left:0; right:0; bottom:0; padding:12px 16px calc(env(safe-area-inset-bottom) + 12px); background:rgba(20,12,34,.92);
     backdrop-filter:blur(10px); border-top:1px solid var(--linia); display:flex; gap:10px; justify-content:center; align-items:center; }
+  .tab { width:100%; border-collapse:collapse; font-size:14px; }
+  .tab th { text-align:left; font-weight:500; font-size:12px; color:var(--krem2); padding:4px 8px 6px 0; }
+  .tab td { padding:7px 8px 7px 0; border-top:1px solid var(--linia); font-variant-numeric:tabular-nums; }
   .miniatura { max-width:100%; max-height:120px; border-radius:8px; margin-top:6px; display:block; }
 </style>
 </head>
@@ -43,7 +46,16 @@
   <div class="karta">
     <div class="link" id="link"></div>
     <p class="pod" style="margin:10px 0 0">Wyślij jej ten link. Otwiera apkę bez logowania; z niego dodaje apkę do ekranu początkowego.</p>
-    <div class="wiersz" style="margin-top:10px"><button class="drugi" id="kopiuj">Kopiuj link</button><a class="btn drugi" href="/" target="_blank">Otwórz apkę</a></div>
+    <div class="wiersz" style="margin-top:10px"><button class="drugi" id="kopiuj">Kopiuj link</button>
+      <a class="btn" href="/?ona=1">👀 Zobacz jak u niej</a><a class="btn drugi" href="/" target="_blank">Otwórz apkę (admin)</a></div>
+    <p class="pod" style="margin:10px 0 0">„Zobacz jak u niej”: dokładnie jej widok (przyszłe okienka zamknięte). Twoje kliknięcia nie liczą się jako jej otwarcia.</p>
+  </div>
+
+  <h2>Jej otwarcia</h2>
+  <div class="karta">
+    <p class="pod" style="margin:0 0 8px">Gdy ona otworzy okienko, dostajesz powiadomienie (o kolejnych otwarciach tego samego dnia najwyżej co 5 min).
+      Działa na urządzeniu, na którym w apce jako admin włączyłeś powiadomienia.</p>
+    <div id="otwarcia"></div>
   </div>
 
   <h2>Ustawienia</h2>
@@ -64,6 +76,7 @@
       <button class="drugi" id="test-ona">Test push do niej</button>
       <input id="podglad-dzien" type="date" style="width:170px">
       <button class="drugi" id="podglad">Podgląd tego dnia</button>
+      <button class="drugi" id="podglad-ona">…jak u niej</button>
       <button class="drugi" id="reset">Wyczyść „otwarte”</button>
     </div>
     <p id="wynik" class="pod" style="margin:10px 0 0"></p>
@@ -80,6 +93,8 @@ const $ = s => document.querySelector(s);
 let D = null;
 const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+const czas = iso => { const d = new Date(iso); return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, "0")} ${d.toLocaleTimeString("pl", { hour: "2-digit", minute: "2-digit" })}`; };
+
 async function wczytaj() {
   D = await (await fetch("/api/admin/dane", { cache: "no-store" })).json();
   const p = D.prezenty, a = p.adwent;
@@ -90,9 +105,14 @@ async function wczytaj() {
   const ona = D.push.filter(x => !x.admin).length, ja = D.push.filter(x => x.admin).length;
   $("#push").innerHTML = `Urządzenia z powiadomieniami: <b>${ona}</b> jej, <b>${ja}</b> Twoich.` +
     (ona ? "" : " Ona jeszcze nie włączyła powiadomień (apka z ekranu początkowego → Włącz).");
+  const wpisy = Object.entries(D.otwarcia || {}).sort((x, y) => y[0] - x[0]);
+  $("#otwarcia").innerHTML = wpisy.length ? `<table class="tab"><tr><th>Okienko</th><th>Ile razy</th><th>Pierwszy raz</th><th>Ostatnio</th></tr>` +
+    wpisy.map(([n, l]) => `<tr><td>${n} ${esc((a.dni[n] || {}).emoji || "")}</td><td><b>${l.length}×</b></td><td>${czas(l[0])}</td><td>${czas(l[l.length - 1])}</td></tr>`).join("") +
+    `</table>` : `<p class="pod" style="margin:0">Jeszcze nic nie otworzyła.</p>`;
   $("#dni").innerHTML = Array.from({ length: 24 }, (_, i) => {
     const n = i + 1, d = a.dni[n] || {};
-    const otw = D.otwarte[n] ? `otwarte ${D.otwarte[n].slice(5, 16).replace("T", " ")}` : "";
+    const ile = (D.otwarcia[n] || []).length;
+    const otw = D.otwarte[n] ? `otwarte ${czas(D.otwarte[n])}${ile > 1 ? ` · ${ile}×` : ""}` : "";
     const plik = String(d.plik || "").split("|").filter(Boolean).map(f => /\.(jpe?g|png|webp|gif)$/i.test(f) ? `<img class="miniatura" src="/pliki/${encodeURIComponent(f)}">` : `<small>${esc(f)}</small>`).join("");
     return `<div class="karta dzien" data-n="${n}">
       <h3>${n} grudnia <small>${otw}</small></h3>
@@ -154,9 +174,10 @@ async function test(tylkoJa) {
 }
 $("#test-ja").onclick = () => test(true);
 $("#test-ona").onclick = () => test(false);
+$("#podglad-ona").onclick = () => window.open("/?ona=1&dzien=" + $("#podglad-dzien").value + "#adwent", "_blank");
 $("#podglad").onclick = () => window.open("/?dzien=" + $("#podglad-dzien").value + "#adwent", "_blank");
 $("#reset").onclick = async () => {
-  if (!confirm("Wyczyścić informację, które okienka są otwarte (np. po testach)?")) return;
+  if (!confirm("Wyczyścić informację, które okienka są otwarte i ile razy (np. po testach)?")) return;
   await fetch("/api/admin/reset", { method: "POST" }); await wczytaj();
 };
 wczytaj();

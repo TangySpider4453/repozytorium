@@ -89,7 +89,9 @@ def prezenty():
 
 
 def stan():
-    return czytaj("stan.json", lambda: {"otwarte": {}, "powiadomione": {}, "push": {}})
+    s = czytaj("stan.json", lambda: {"otwarte": {}, "powiadomione": {}, "push": {}})
+    s.setdefault("otwarcia", {})          # nr dnia → lista czasów każdego otwarcia przez nią
+    return s
 
 
 # ---------------------------------------------------------------- dostęp
@@ -99,6 +101,15 @@ def _rowne(a, b):
 
 def jest_admin():
     return _rowne(request.cookies.get("prezenty_admin"), klucze()["admin"])
+
+
+def jak_ona():
+    """admin z ?ona=1 widzi apkę dokładnie jak ona (bez podglądu przyszłych dni); nic się nie liczy jako jej otwarcie"""
+    return jest_admin() and request.args.get("ona") == "1"
+
+
+def widok_admina():
+    return jest_admin() and not jak_ona()
 
 
 def ma_dostep():
@@ -234,7 +245,7 @@ def api_stan():
     t = teraz()
     start = dt.datetime(rok, 12, 1, tzinfo=STREFA)
     return jsonify({
-        "dostep": True, "admin": jest_admin(), "tytul": p.get("tytul"), "imie": p.get("imie", ""),
+        "dostep": True, "admin": widok_admina(), "jak_ona": jak_ona(), "tytul": p.get("tytul"), "imie": p.get("imie", ""),
         "teraz": t.isoformat(), "dzis": (dzis or t.date()).isoformat(), "symulacja": bool(dzis),
         "adwent": {"rok": rok, "start": start.isoformat(), "kafelki": kafelki(dzis),
                    "otwartych": sum(1 for k in kafelki(dzis) if k["otwarte"]), "nieotwarte": nieotwarte(dzis)},
@@ -249,18 +260,41 @@ def api_dzien(nr):
         abort(404)
     dzis = _dzien_symulowany() or teraz().date()
     a = prezenty()["adwent"]
-    if dt.date(int(a["rok"]), 12, nr) > dzis and not jest_admin():
+    if dt.date(int(a["rok"]), 12, nr) > dzis and not widok_admina():
         return jsonify({"zamkniete": True}), 403
     t = dict(a["dni"].get(str(nr), {}))
     t["nr"] = nr
     if not jest_admin():
-        with BLOKADA:
-            s = stan()
-            if str(nr) not in s["otwarte"]:
-                s["otwarte"][str(nr)] = teraz().isoformat(timespec="seconds")
-                zapisz("stan.json", s)
+        zapisz_otwarcie(nr, t.get("emoji") or "🎁")
     t["nieotwarte"] = nieotwarte(dzis)
     return jsonify(t)
+
+
+POWTORKA_S = 20          # ponowne pobranie w ciągu 20 s (odświeżenie, podwójne stuknięcie) to nie nowe otwarcie
+CISZA_PUSH_S = 5 * 60    # o kolejnych otwarciach tego samego dnia push do Antka najwyżej co 5 min (licznik i tak rośnie)
+
+
+def zapisz_otwarcie(nr, emoji):
+    t = teraz()
+    with BLOKADA:
+        s = stan()
+        lista = s["otwarcia"].setdefault(str(nr), [])
+        if lista and (t - dt.datetime.fromisoformat(lista[-1])).total_seconds() < POWTORKA_S:
+            return
+        lista.append(t.isoformat(timespec="seconds"))
+        del lista[:-200]
+        s["otwarte"].setdefault(str(nr), lista[0])
+        ostatni = s.setdefault("push_admin", {}).get(str(nr))
+        wysylac = len(lista) == 1 or not ostatni or (t - dt.datetime.fromisoformat(ostatni)).total_seconds() >= CISZA_PUSH_S
+        if wysylac:
+            s["push_admin"][str(nr)] = t.isoformat(timespec="seconds")
+        zapisz("stan.json", s, prywatny=True)
+        ile = len(lista)
+    if wysylac:
+        tytul = f"Otworzyła okienko nr {nr} {emoji}" if ile == 1 else f"Znowu otworzyła okienko nr {nr} {emoji}"
+        tresc = "Pierwszy raz 💗" if ile == 1 else f"To już {ile}. raz"
+        threading.Thread(target=wyslij, args=(tytul, tresc), daemon=True,
+                         kwargs={"url": "/admin", "tylko_admin": True, "plakietka": None}).start()
 
 
 @app.post("/api/push")
@@ -284,6 +318,7 @@ def admin_dane():
         abort(404)
     s = stan()
     return jsonify({"prezenty": prezenty(), "otwarte": s["otwarte"], "powiadomione": s["powiadomione"],
+                    "otwarcia": s["otwarcia"],
                     "push": [{"od": v["od"], "admin": v.get("admin", False)} for v in s["push"].values()],
                     "link": request.host_url.rstrip("/") + "/?k=" + klucze()["klucz"],
                     "pliki": sorted(x.name for x in PLIKI.iterdir()) if PLIKI.exists() else []})
@@ -334,25 +369,26 @@ def admin_reset():
         abort(404)
     with BLOKADA:
         s = stan()
-        s["otwarte"], s["powiadomione"] = {}, {}
+        s["otwarte"], s["powiadomione"], s["otwarcia"], s["push_admin"] = {}, {}, {}, {}
         zapisz("stan.json", s, prywatny=True)
     return jsonify({"ok": True})
 
 
 # ---------------------------------------------------------------- powiadomienia
-def wyslij(tytul, tresc, url="/#adwent", tylko_admin=False):
+def wyslij(tytul, tresc, url="/#adwent", tylko_admin=False, plakietka=True):
+    """plakietka=None: bez liczby na ikonie (powiadomienia dla Antka o jej otwarciach)"""
     from py_vapid import Vapid
     from pywebpush import WebPushException, webpush
     kl = klucze()
     v = Vapid.from_pem(kl["vapid_pem"].encode())
-    plak = nieotwarte()
+    plak = max(nieotwarte(), 1) if plakietka else None
     n = 0
     with BLOKADA:
         s = stan()
     for ep, w in list(s["push"].items()):
         if tylko_admin and not w.get("admin"):
             continue
-        dane = {"tytul": tytul, "tresc": tresc, "url": url, "plakietka": max(plak, 1)}
+        dane = {"tytul": tytul, "tresc": tresc, "url": url, "plakietka": plak}
         try:
             webpush(w["sub"], json.dumps(dane, ensure_ascii=False), vapid_private_key=v,
                     vapid_claims={"sub": (w.get("adres") or "https://localhost/").rstrip("/")}, ttl=86400)

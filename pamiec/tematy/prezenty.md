@@ -9,11 +9,17 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 - Kalendarz: dziś na górze (pełna szerokość), potem „Wkrótce”, na końcu „Minione”. Telefon i iPad.
 - Push jak w Trenerze (pywebpush + VAPID) + `setAppBadge`. iOS: push działa tylko z apki dodanej do ekranu początkowego.
 - Nikomu nic nie wysyłać bez zgody: linki Antek wysyła sam.
+- Kilka plików w okienku = pole `plik` z `|` → galeria do przesuwania (kropki).
+- „Zobacz jak u niej” = `/?ona=1` (admin widzi jej widok, przyszłe dni zamknięte, nic się nie liczy).
+- Jej otwarcia: `stan.json` → `otwarcia` (nr → lista czasów; ponowne pobranie <20 s = to samo otwarcie).
+  Push do urządzeń admina przy każdym otwarciu, o kolejnych tego samego dnia najwyżej co 5 min.
 
 ## Otwarte
 - Antek wypełnia 24 okienka w `/admin` (do 1.12).
-- Push nie testowany end-to-end: „Test push do mnie” z apki admina na ekranie początkowym.
+- Wdrożyć na Pi galerię + „jak u niej” + otwarcia (kod w gicie od 01.12) i dane dnia 1 (zdjęcia tylko na Pi).
+- Push nie testowany end-to-end (też powiadomienia o jej otwarciach): „Test push do mnie” z apki admina na ekranie początkowym.
 - Prezent nr 2: karta „Wkrótce” czeka na pomysł.
 
 ## Dziennik
+- 2026-12-01: Galeria kilku zdjęć, dzień 1 przygotowany, tryb „Zobacz jak u niej”, licznik jej otwarć z pushem do Antka.
 - 2026-11-26: Zbudowana apka (start + kalendarz adwentowy + admin), wdrożona na Pi, Funnel :10000.
