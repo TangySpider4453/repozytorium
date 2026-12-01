@@ -29,6 +29,33 @@ async function wczytaj() {
   rysujStart();
   rysujAdwent();
   plakietka(S.adwent.nieotwarte);
+  rysujZegar();
+}
+
+// ---------------------------------------------------------------- zmieniacz czasu (tylko podglądy admina)
+function rysujZegar() {
+  document.querySelector(".zegar")?.remove();
+  if (!S.podglad) return;
+  const dzis = S.dzis, rok = S.adwent.rok;
+  const przesun = n => { const d = new Date(dzis + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  const idz = q => { location.href = "/?" + q + location.hash; };
+  const tryb = S.test && !S.symulacja ? "🔓 wszystko odblokowane" : `jak u niej · ${dataPl(dzis)}${S.symulacja ? "" : " (dziś)"}`;
+  document.body.insertAdjacentHTML("beforeend", `<div class="zegar">
+    <button type="button" data-q="-1" aria-label="Dzień wcześniej">◀</button>
+    <label class="zegar-data"><span>${tryb}</span><input type="date" value="${dzis}" min="${rok}-11-25" max="${rok}-12-31"></label>
+    <button type="button" data-q="1" aria-label="Dzień później">▶</button>
+    <button type="button" data-q="7" class="maly">+7</button>
+    <button type="button" data-q="test" class="maly" title="Wszystko odblokowane">🔓</button>
+  </div>`);
+  document.body.classList.add("z-zegarem");
+  const z = document.querySelector(".zegar");
+  z.addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.q === "test") return idz("test=1");
+    idz(`ona=1&dzien=${przesun(+b.dataset.q)}`);
+  });
+  z.querySelector("input").addEventListener("change", e => { if (e.target.value) idz(`ona=1&dzien=${e.target.value}`); });
 }
 
 function plakietka(n) {
@@ -266,8 +293,8 @@ function rozpakuj(nr, gra = "", o = null) {   // kłódka → kluczyk → mechan
     o.pomin = otworz;
     // kluczyk tylko przy pierwszym otwarciu danego dnia (zapamiętane na urządzeniu); w trybie testowym zawsze
     const idKlucza = `klucz_${S.jak_ona ? "ona" : S.podglad ? "admin" : "ty"}_${S.adwent.rok}_${S.reset || 0}_${nr}`;
-    if (!S.test && localStorage.getItem(idKlucza)) o.querySelector(".klodka-miejsce")?.remove();
-    else { await kluczyk(o).catch(() => o.querySelector(".klodka-miejsce")?.remove()); if (!S.test) localStorage.setItem(idKlucza, "1"); }
+    if (!S.test && !S.symulacja && localStorage.getItem(idKlucza)) o.querySelector(".klodka-miejsce")?.remove();
+    else { await kluczyk(o).catch(() => o.querySelector(".klodka-miejsce")?.remove()); if (!S.test && !S.symulacja) localStorage.setItem(idKlucza, "1"); }
     if (o.dataset.pomin) return otworz();
     if (gra) o.classList.add("gra-" + gra);
     o.querySelector(".otw-napis span").textContent = "Stuknij w prezent, żeby go otworzyć";   // gra to niespodzianka
