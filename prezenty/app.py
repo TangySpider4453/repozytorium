@@ -109,6 +109,11 @@ def jak_ona():
     return jest_admin() and request.args.get("ona") == "1"
 
 
+def tryb_test():
+    """admin z ?test=1: wszystkie dni odblokowane i za każdym razem „nowe” (kłódka, kluczyk, gra); nic się nie zapisuje"""
+    return jest_admin() and request.args.get("test") == "1"
+
+
 def widok_admina():
     return jest_admin() and not jak_ona()
 
@@ -252,7 +257,8 @@ def api_stan():
     return jsonify({
         "dostep": True, "admin": widok_admina(), "jak_ona": jak_ona(), "tytul": p.get("tytul"), "imie": p.get("imie", ""),
         "teraz": t.isoformat(), "dzis": (dzis or t.date()).isoformat(), "symulacja": bool(dzis),
-        "adwent": {"rok": rok, "start": start.isoformat(), "kafelki": kafelki(dzis),
+        "test": tryb_test(), "podglad": jest_admin(),
+        "adwent": {"rok": rok, "start": start.isoformat(), "kafelki": kafelki(dzis, admin=tryb_test()),
                    "otwartych": sum(1 for k in kafelki(dzis) if k["otwarte"]), "nieotwarte": nieotwarte(dzis)},
         "vapid": klucze()["vapid_pub"],
     })

@@ -6,8 +6,9 @@ const ZAMEK = '<svg class="kafel-zamek" viewBox="0 0 24 24" aria-hidden="true"><
 let S = null, zajawkaT = null;                 // stan z /api/stan
 const parametry = new URLSearchParams(location.search);
 const jakOna = parametry.get("ona") === "1";   // admin: „zobacz jak u niej” (jak podgląd ogłoszenia w OLX)
+const testowy = parametry.get("test") === "1";   // admin: wszystko odblokowane, do testowania gier i wyglądu
 const symulacja = (q => q.toString() ? "?" + q : "")(new URLSearchParams(
-  [...(parametry.get("dzien") ? [["dzien", parametry.get("dzien")]] : []), ...(jakOna ? [["ona", "1"]] : [])]));
+  [...(parametry.get("dzien") ? [["dzien", parametry.get("dzien")]] : []), ...(jakOna ? [["ona", "1"]] : []), ...(testowy ? [["test", "1"]] : [])]));
 
 const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const odmiana = (n, a, b, c) => n === 1 ? a : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c);
@@ -21,6 +22,7 @@ async function wczytaj() {
   if (r.status === 401) { $("#zamek").classList.remove("ukryte"); $("#aplikacja").classList.add("ukryte"); return; }
   S = await r.json();
   S.skos = Date.parse(S.teraz) - Date.now();             // różnica zegara telefonu i Pi
+  if (S.test) S.adwent.kafelki.forEach(k => { k.otwarte = false; });   // w teście każdy dzień jak nowy
   ustawPolnoc();
   $("#zamek").classList.add("ukryte");
   $("#aplikacja").classList.remove("ukryte");
@@ -59,11 +61,15 @@ function rysujStart() {
 function rysujInfo() {
   const el = $("#karty-info");
   el.innerHTML = "";
-  if (S.jak_ona || S.symulacja) el.insertAdjacentHTML("beforeend",
+  if (S.test) el.insertAdjacentHTML("beforeend",
+    `<div class="info info-test"><div class="info-ikona">🧪</div><div class="info-tekst"><b>Tryb testowy</b>: wszystkie dni odblokowane,
+      każdy za każdym razem jak nowy (kłódka, kluczyk, gra). Nic się nie zapisuje do jej statystyk.</div>
+    <a class="przycisk" href="/admin">Panel</a></div>`);
+  else if (S.jak_ona || S.symulacja) el.insertAdjacentHTML("beforeend",
     `<div class="info"><div class="info-ikona">👀</div><div class="info-tekst"><b>${S.jak_ona ? "Tak to widzi ona" : "Podgląd admina"}</b>` +
     `${S.symulacja ? ` jakby był ${dataPl(S.dzis)}` : ""}. Twoje otwarcia się nie liczą.</div>
     <a class="przycisk" href="/admin">Panel</a></div>`);
-  if (S.jak_ona) return;            // w podglądzie bez próśb o powiadomienia (to Twoje urządzenie)
+  if (S.jak_ona || S.test) return;  // w podglądzie bez próśb o powiadomienia (to Twoje urządzenie)
   if (iOS() && !standalone()) {
     el.insertAdjacentHTML("beforeend", `<div class="info"><div class="info-ikona">📲</div><div class="info-tekst">
       <b>Dodaj mnie do ekranu początkowego</b>: stuknij <b>Udostępnij</b> (kwadrat ze strzałką) i wybierz
@@ -125,6 +131,10 @@ function kafel(k, i) {
       <span class="kafel-dol">${k.otwarte ? `<b>${esc(k.tytul)}</b>Stuknij, żeby zobaczyć jeszcze raz` : `<b>Twoje dzisiejsze okienko</b>${dataPl(k.data)}`}</span>
     </button>`;
   }
+  if (k.status === "wkrotce" && S.test)
+    return `<button class="kafel kafel-minione kafel-test" data-nr="${k.nr}" ${opoz} type="button">
+      <span class="kafel-emoji">${esc(k.emoji || "🎁")}</span><span class="kafel-nr">${k.nr}</span>
+      <span class="kafel-dol">🧪 ${esc(k.tytul || "test")}${k.gra ? " · gra" : ""}</span></button>`;
   if (k.status === "wkrotce") {
     const za = k.za_dni === 1 ? "jutro" : `za ${k.za_dni} ${odmiana(k.za_dni, "dzień", "dni", "dni")}`;
     const licz = k.za_dni === 1 && !S.symulacja;          // jutrzejsze: odliczanie do północy
@@ -198,7 +208,13 @@ function nakladka(nr) {                 // ciemne tło z prezentem i kłódką
       <div class="prezent"><div class="prezent-wieko"></div><div class="prezent-pudlo"></div>
         <div class="klodka-miejsce">${KLODKA}${KLUCZ}</div></div></div>
     <p class="otw-napis"><b>Okienko ${nr}</b><span>&nbsp;</span></p></div>
-    <div class="blask"></div>${iskry}`;
+    <div class="blask"></div>${iskry}${S.podglad ? `<button class="pomin" type="button">Pomiń ⏭</button>` : ""}`;
+  o.querySelector(".pomin")?.addEventListener("click", e => {
+    e.stopPropagation();
+    o.dataset.pomin = "1";
+    o.querySelector(".klodka-miejsce")?.remove();
+    o.pomin?.();
+  });
   document.body.appendChild(o);
   document.body.style.overflow = "hidden";
   return o;
@@ -227,15 +243,20 @@ async function kluczyk(o) {             // kluczyk wjeżdża, przekręca się, k
 function rozpakuj(nr, gra = "", o = null) {   // kłódka → kluczyk → mechanika dnia (stuknięcie albo gra)
   return new Promise(async gotowe => {
     o = o || nakladka(nr);
-    await kluczyk(o);
-    if (gra) o.classList.add("gra-" + gra);
-    o.querySelector(".otw-napis span").textContent = gra === "ucieka" ? "Złap prezent!" : "Stuknij w prezent, żeby go otworzyć";
     const otworz = () => {
       if (o.classList.contains("start")) return;
       o.classList.add("start");
       navigator.vibrate?.([15, 60, 15, 60, 30]);
       gotowe(() => { o.classList.add("koniec"); setTimeout(() => o.remove(), 460); });
     };
+    o.pomin = otworz;
+    // kluczyk tylko przy pierwszym otwarciu danego dnia (zapamiętane na urządzeniu); w trybie testowym zawsze
+    const idKlucza = `klucz_${S.jak_ona ? "ona" : S.podglad ? "admin" : "ty"}_${S.adwent.rok}_${nr}`;
+    if (!S.test && localStorage.getItem(idKlucza)) o.querySelector(".klodka-miejsce")?.remove();
+    else { await kluczyk(o).catch(() => o.querySelector(".klodka-miejsce")?.remove()); if (!S.test) localStorage.setItem(idKlucza, "1"); }
+    if (o.dataset.pomin) return otworz();
+    if (gra) o.classList.add("gra-" + gra);
+    o.querySelector(".otw-napis span").textContent = gra === "ucieka" ? "Złap prezent!" : "Stuknij w prezent, żeby go otworzyć";
     if (gra === "ucieka") return graUcieka(o, otworz);
     o.addEventListener("click", otworz);
   });
@@ -396,7 +417,7 @@ async function otworz(nr, nakl = null) {
   $(".okno-karta").scrollTop = 0;
   document.body.style.overflow = "hidden";
   schowaj?.();
-  if (!k.otwarte) { konfetti(); k.otwarte = true; S.adwent.otwartych++; }
+  if (!k.otwarte) { konfetti(); if (!S.test) { k.otwarte = true; S.adwent.otwartych++; } }
   S.adwent.nieotwarte = d.nieotwarte;
   plakietka(d.nieotwarte);
 }

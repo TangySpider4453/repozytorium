@@ -25,6 +25,8 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 
 - Każdy kafelek klikalny. Przyszły dzień: prezent z kłódką (stukanie kiwa kłódką, docinki, odliczanie, ✕), bez treści i bez `gra` z serwera. O północy przy otwartym oknie: odświeżenie stanu → kluczyk → mechanika dnia. Pierwsze otwarcie dnia zawsze: kłódka → kluczyk → stuknięcie (dzień 1) / gra (dzień 2). Admin bez `?ona=1` nadal otwiera przyszłe dni od razu (podgląd).
 
+- Podglądy admina (nic nie zapisują): `/?ona=1` = jak u niej (prawdziwy czas, kłódki), `/?test=1` = wszystko odblokowane i każdy dzień zawsze „nowy” (kłódka+kluczyk+gra). W obu (i każdym widoku admina, `S.podglad`) przycisk „Pomiń ⏭”. Kluczyk tylko przy pierwszym otwarciu dnia: `localStorage klucz_<tryb>_<rok>_<nr>`; w teście zawsze.
+
 ## Otwarte
 - Antek wypełnia 24 okienka w `/admin` (do 1.12).
 - Antek: włączyć powiadomienia w apce jako admin (na razie tylko jej urządzenie ma push), żeby dostawać info o jej otwarciach.
@@ -32,6 +34,7 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 - Prezent nr 2: karta „Wkrótce” czeka na pomysł.
 
 ## Dziennik
+- 2026-12-01 (9): Tryb testowy, „Pomiń”, kluczyk raz na dzień. Kopia ~/kopie/2026-12-01-podglady.
 - 2026-12-01 (8): Kłódka na przyszłych dniach + animacja kluczyka przy odblokowaniu. Kopia ~/kopie/2026-12-01-klodka.
 - 2026-12-01 (7): Gra „ucieka” dla dnia 2. Kopia ~/kopie/2026-12-01-gra.
 - 2026-12-01 (4): Panel jako apka z powiadomieniami i przejściem do otwarć. Kopia ~/kopie/2026-12-01-panel.
