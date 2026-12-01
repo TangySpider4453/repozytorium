@@ -36,6 +36,7 @@
   .dzien h3 small { font:12px -apple-system,sans-serif; color:var(--krem2); }
   .dwa { display:grid; grid-template-columns:70px 1fr; gap:8px; }
   .link { word-break:break-all; font-family:ui-monospace,monospace; font-size:13px; background:rgba(255,255,255,.06); padding:10px; border-radius:10px; }
+  .wynik-ja { color:#9fd8b0 !important; } .wynik-ona { color:#ff9fd0 !important; font-weight:600; }
   .ok { color:#9fd8b0; } .zle { color:#ff9a9a; }
   #pasek { position:fixed; left:0; right:0; bottom:0; padding:12px 16px calc(env(safe-area-inset-bottom) + 12px); background:rgba(20,12,34,.92);
     backdrop-filter:blur(10px); border-top:1px solid var(--linia); display:flex; gap:10px; justify-content:center; align-items:center; }
@@ -399,11 +400,30 @@ $("#dni").addEventListener("click", async e => {
 });
 $("#zapisz").onclick = zapisz;
 $("#kopiuj").onclick = () => navigator.clipboard.writeText(D.link).then(() => { $("#kopiuj").textContent = "Skopiowano ✓"; });
+let odliczanie = null;
 async function test(tylkoJa) {
-  if (!tylkoJa && !confirm("Wysłać jej testowe powiadomienie?")) return;
-  const r = await fetch("/api/admin/test", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ tylko_ja: tylkoJa, tytul: tylkoJa ? "Test 🎁" : "Coś się szykuje 🎁", tresc: tylkoJa ? "Powiadomienia działają." : "Zajrzyj do apki 💝" }) });
-  $("#wynik").textContent = `Wysłano do ${(await r.json()).wyslane} urządzeń.`;
+  if (odliczanie) return;
+  if (!tylkoJa && !confirm("Wysłać jej testowe powiadomienie (za 3 sekundy)?")) return;
+  const w = $("#wynik"), b = $(tylkoJa ? "#test-ja" : "#test-ona"), napis = b.textContent;
+  w.className = "pod " + (tylkoJa ? "wynik-ja" : "wynik-ona");
+  document.querySelectorAll("#test-ja, #test-ona").forEach(x => x.disabled = true);
+  for (let s = 3; s > 0; s--) {
+    b.textContent = `Wysyłam za ${s}…`;
+    w.textContent = tylkoJa ? `Zablokuj teraz telefon: powiadomienie do Ciebie za ${s} s.` : `Powiadomienie do niej za ${s} s.`;
+    await new Promise(r => { odliczanie = setTimeout(r, 1000); });
+  }
+  odliczanie = null;
+  b.textContent = napis;
+  document.querySelectorAll("#test-ja, #test-ona").forEach(x => x.disabled = false);
+  try {
+    const r = await fetch("/api/admin/test", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tylko_ja: tylkoJa, tytul: tylkoJa ? "Test 🎁" : "Coś się szykuje 🎁", tresc: tylkoJa ? "Powiadomienia działają." : "Zajrzyj do apki 💝" }) });
+    const j = await r.json();
+    const kto = tylkoJa ? "Test do Ciebie" : "💗 Powiadomienie do NIEJ";
+    w.textContent = `${kto}: wysłano na ${j.wyslane} ${j.wyslane === 1 ? "urządzenie" : "urządzeń"}` +
+      (j.bledy ? `, ${j.bledy} nie doszło` : "") + ` (${new Date().toLocaleTimeString("pl", { hour: "2-digit", minute: "2-digit" })}).`;
+    if (!j.wyslane) w.className = "pod zle";
+  } catch (e) { w.className = "pod zle"; w.textContent = "Błąd wysyłania: " + (e.message || e); }
 }
 $("#test-ja").onclick = () => test(true);
 $("#test-ona").onclick = () => test(false);

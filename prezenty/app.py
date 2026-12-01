@@ -6,6 +6,7 @@ import base64
 import datetime as dt
 import hmac
 import json
+from urllib.parse import urlparse
 import logging
 import os
 import secrets
@@ -362,7 +363,7 @@ def admin_test():
     d = request.get_json(force=True) or {}
     n = wyslij(d.get("tytul") or "Test 🎁", d.get("tresc") or "Powiadomienia działają.",
                tylko_admin=bool(d.get("tylko_ja", True)))
-    return jsonify({"wyslane": n})
+    return jsonify({"wyslane": n, "bledy": getattr(wyslij, "bledy", 0)})
 
 
 @app.post("/api/admin/reset")
@@ -385,7 +386,7 @@ def wyslij(tytul, tresc, url="/#adwent", tylko_admin=False, plakietka=True):
     kl = klucze()
     v = Vapid.from_pem(kl["vapid_pem"].encode())
     plak = max(nieotwarte(), 1) if plakietka else None
-    n = 0
+    n = bledy = 0
     with BLOKADA:
         s = stan()
     for ep, w in list(s["push"].items()):
@@ -394,11 +395,12 @@ def wyslij(tytul, tresc, url="/#adwent", tylko_admin=False, plakietka=True):
         dane = {"tytul": tytul, "tresc": tresc, "url": url, "plakietka": plak}
         try:
             webpush(w["sub"], json.dumps(dane, ensure_ascii=False), vapid_private_key=v,
-                    vapid_claims={"sub": (w.get("adres") or "https://localhost/").rstrip("/")}, ttl=86400)
+                    vapid_claims={"sub": _vapid_sub(w.get("adres"))}, ttl=86400)
             n += 1
         except WebPushException as ex:
             kod = getattr(ex.response, "status_code", 0)
             log.warning("push %s: %s", kod, str(ex)[:150])
+            bledy += 1
             if kod in (404, 410):
                 with BLOKADA:
                     s2 = stan()
@@ -406,7 +408,15 @@ def wyslij(tytul, tresc, url="/#adwent", tylko_admin=False, plakietka=True):
                     zapisz("stan.json", s2, prywatny=True)
         except Exception as ex:
             log.warning("push: %s", ex)
+            bledy += 1
+    wyslij.bledy = bledy
     return n
+
+
+def _vapid_sub(adres):
+    """Apple wymaga w VAPID 'sub' adresu https:// albo mailto: (za Funnelem host_url ma http://)"""
+    host = urlparse(adres or "").hostname or "localhost"
+    return f"https://{host}"
 
 
 def harmonogram():
