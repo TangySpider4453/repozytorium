@@ -26,7 +26,7 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 - Prezent nr 2: karta „Wkrótce” czeka na pomysł.
 
 ## Dziennik
-- 2026-12-01 (3): Galeria: strzałki, licznik „1 / 2”, co 10 s lekkie „zajrzenie” do następnego zdjęcia (do pierwszego dotknięcia). Literówki w dniu 1 poprawione. Kopia ~/kopie/2026-12-01-galeria2.
+- 2026-12-01 (3): Galeria: licznik „1 / 2”, co 10 s lekkie „zajrzenie” do następnego zdjęcia (do pierwszego dotknięcia); strzałki usunięte na prośbę Antka. Literówki w dniu 1 poprawione. Kopia ~/kopie/2026-12-01-galeria2.
 - 2026-12-01 (2): Animacje (rozpakowanie, wejście okna, odblokowanie kafelka), odblokowanie o północy z odliczaniem, pełna historia otwarć w panelu. Wdrożone (kopia ~/kopie/2026-12-01-animacje).
 - 2026-12-01: Galeria kilku zdjęć, dzień 1 przygotowany, tryb „Zobacz jak u niej”, licznik jej otwarć z pushem do Antka. Wdrożone na Pi 04:59 (kopia ~/kopie/2026-12-01-galeria).
 - 2026-11-26: Zbudowana apka (start + kalendarz adwentowy + admin), wdrożona na Pi, Funnel :10000.

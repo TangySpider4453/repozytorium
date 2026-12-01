@@ -237,39 +237,32 @@ async function otworz(nr) {
   else if (media.length > 1) {
     plik.innerHTML = `<div class="galeria-ramka">
         <div class="galeria">${media.map(f => `<div class="galeria-el">${el(f)}</div>`).join("")}</div>
-        <button class="galeria-strz lewa" type="button" aria-label="Poprzednie">‹</button>
-        <button class="galeria-strz prawa" type="button" aria-label="Następne">›</button>
         <span class="galeria-licz">1 / ${media.length}</span>
       </div>
       <div class="galeria-kropki">${media.map((_, i) => `<i class="${i ? "" : "akt"}"></i>`).join("")}</div>`;
     const g = plik.querySelector(".galeria"), kr = [...plik.querySelectorAll(".galeria-kropki i")];
-    const [lewa, prawa] = plik.querySelectorAll(".galeria-strz"), licz = plik.querySelector(".galeria-licz");
+    const licz = plik.querySelector(".galeria-licz");
     const n = media.length, nr = () => g.clientWidth ? Math.round(g.scrollLeft / g.clientWidth) : 0;
     const idz = j => g.scrollTo({ left: Math.max(0, Math.min(n - 1, j)) * g.clientWidth, behavior: "smooth" });
     const odswiez = () => {
       const i = nr();
       kr.forEach((x, j) => x.classList.toggle("akt", i === j));
-      lewa.classList.toggle("ukryta", i === 0);
-      prawa.classList.toggle("ukryta", i === n - 1);
       licz.textContent = `${i + 1} / ${n}`;
     };
     odswiez();
     g.addEventListener("scroll", odswiez, { passive: true });
     kr.forEach((x, j) => x.onclick = () => idz(j));
-    lewa.onclick = () => idz(nr() - 1);
-    prawa.onclick = () => idz(nr() + 1);
     // podpowiedź: galeria lekko „zagląda” do następnego zdjęcia, aż ona sama przewinie
     let dotknieta = false;
     const stop = () => { dotknieta = true; clearInterval(zajawkaT); };
     ["touchstart", "pointerdown", "wheel"].forEach(e => g.addEventListener(e, stop, { passive: true, once: true }));
-    [lewa, prawa, ...kr].forEach(b => b.addEventListener("click", stop));
+    kr.forEach(b => b.addEventListener("click", stop));
     const zajawka = () => {
       if (dotknieta || !ruch() || $("#okno").classList.contains("ukryte")) return;
       const kier = nr() === n - 1 ? 1 : -1;
       [...g.children].forEach(c => c.animate(
         [{ transform: "translateX(0)" }, { transform: `translateX(${kier * 18}%)`, offset: .45 }, { transform: "translateX(0)" }],
         { duration: 1100, easing: "cubic-bezier(.45,0,.25,1)" }));
-      prawa.animate([{ transform: "translateY(-50%) scale(1)" }, { transform: "translateY(-50%) scale(1.25)" }, { transform: "translateY(-50%) scale(1)" }], { duration: 700 });
     };
     clearInterval(zajawkaT);
     setTimeout(zajawka, 1800);

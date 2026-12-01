@@ -237,12 +237,6 @@ main {
 .galeria-el { flex: 0 0 100%; scroll-snap-align: center; display: flex; align-items: center; justify-content: center; }
 .okno-plik .galeria-el img, .okno-plik .galeria-el video { margin: 0; max-height: min(62vh, 560px); width: auto; max-width: 100%; object-fit: contain; }
 .galeria-ramka { position: relative; }
-.galeria-strz { position: absolute; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; border-radius: 50%;
-  border: 1px solid rgba(247,239,228,.35); background: rgba(20,10,25,.55); color: #f7efe4; font-size: 26px; line-height: 1;
-  display: flex; align-items: center; justify-content: center; padding: 0 0 3px; cursor: pointer;
-  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); transition: opacity .25s; z-index: 2; }
-.galeria-strz.lewa { left: 8px; } .galeria-strz.prawa { right: 8px; }
-.galeria-strz.ukryta { opacity: 0; pointer-events: none; }
 .galeria-licz { position: absolute; top: 8px; right: 8px; padding: 3px 9px; border-radius: 99px; font-size: 12px;
   background: rgba(20,10,25,.6); color: #f7efe4; font-variant-numeric: tabular-nums; pointer-events: none; z-index: 2; }
 .galeria-kropki { display: flex; justify-content: center; gap: 8px; margin: 10px 0 18px; }
