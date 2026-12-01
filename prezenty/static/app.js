@@ -173,31 +173,63 @@ function odliczaj() {
 $("#sekcje").addEventListener("click", e => {
   const b = e.target.closest(".kafel");
   if (!b) return;
-  if (b.hasAttribute("data-wkrotce") && !S.admin) {
-    b.animate([{ transform: "rotate(0)" }, { transform: "rotate(-4deg)" }, { transform: "rotate(4deg)" }, { transform: "rotate(0)" }],
-      { duration: 380, easing: "ease-in-out" });
-    navigator.vibrate?.(20);
-    return;
-  }
   otworz(+b.dataset.nr);
 });
 
-function rozpakuj(nr, gra = "") {  // prezent na środku; stuknięcie → trzęsie się, wieko leci, błysk
-  return new Promise(gotowe => {
-    const o = document.createElement("div");
-    o.className = "otwieranie" + (gra ? " gra-" + gra : "");
-    const iskry = Array.from({ length: 18 }, (_, i) => {
-      const a = i / 18 * 6.283 + Math.random() * .3, d = 120 + Math.random() * 120;
-      return `<i class="iskra" style="--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d}px"></i>`;
-    }).join("");
-    const napis = gra === "ucieka" ? "Złap prezent!" : "Stuknij w prezent, żeby go otworzyć";
-    o.innerHTML = `<div class="promienie"></div><div class="otw-srodek">
-      <div class="prezent-ruch"><div class="hp"><i></i></div>
-        <div class="prezent"><div class="prezent-wieko"></div><div class="prezent-pudlo"></div></div></div>
-      <p class="otw-napis"><b>Okienko ${nr}</b><span>${napis}</span></p></div>
-      <div class="blask"></div>${iskry}`;
-    document.body.appendChild(o);
-    document.body.style.overflow = "hidden";
+const KLODKA = `<svg class="klodka" viewBox="0 0 64 80" aria-hidden="true">
+  <defs><linearGradient id="kl-zl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbe3a8"/><stop offset=".55" stop-color="#e2b25e"/><stop offset="1" stop-color="#a8742c"/></linearGradient></defs>
+  <path class="klodka-palak" d="M16 36V24a16 16 0 0 1 32 0v12" fill="none" stroke="#d9a955" stroke-width="7" stroke-linecap="round"/>
+  <rect x="6" y="34" width="52" height="42" rx="10" fill="url(#kl-zl)" stroke="#8a5a1c" stroke-width="1.5"/>
+  <circle cx="32" cy="51" r="6" fill="#4a2a0c"/><path d="M29 54h6l-1.5 11h-3z" fill="#4a2a0c"/></svg>`;
+const KLUCZ = `<svg class="klucz" viewBox="0 0 40 110" aria-hidden="true">
+  <defs><linearGradient id="kz-zl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a8742c"/><stop offset=".5" stop-color="#fbe3a8"/><stop offset="1" stop-color="#b9873a"/></linearGradient></defs>
+  <circle cx="20" cy="88" r="16" fill="none" stroke="url(#kz-zl)" stroke-width="7"/><path d="M20 4v68" stroke="url(#kz-zl)" stroke-width="7" stroke-linecap="round"/>
+  <path d="M20 12h11M20 24h8" stroke="url(#kz-zl)" stroke-width="6" stroke-linecap="round"/></svg>`;
+
+function nakladka(nr) {                 // ciemne tło z prezentem i kłódką
+  const o = document.createElement("div");
+  o.className = "otwieranie";
+  const iskry = Array.from({ length: 18 }, (_, i) => {
+    const a = i / 18 * 6.283 + Math.random() * .3, d = 120 + Math.random() * 120;
+    return `<i class="iskra" style="--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d}px"></i>`;
+  }).join("");
+  o.innerHTML = `<div class="promienie"></div><div class="otw-srodek">
+    <div class="prezent-ruch"><div class="hp"><i></i></div>
+      <div class="prezent"><div class="prezent-wieko"></div><div class="prezent-pudlo"></div>
+        <div class="klodka-miejsce">${KLODKA}${KLUCZ}</div></div></div>
+    <p class="otw-napis"><b>Okienko ${nr}</b><span>&nbsp;</span></p></div>
+    <div class="blask"></div>${iskry}`;
+  document.body.appendChild(o);
+  document.body.style.overflow = "hidden";
+  return o;
+}
+
+async function kluczyk(o) {             // kluczyk wjeżdża, przekręca się, kłódka odskakuje i spada
+  const kl = o.querySelector(".klucz"), kd = o.querySelector(".klodka"), pal = o.querySelector(".klodka-palak");
+  if (!kl || !ruch()) { o.querySelector(".klodka-miejsce")?.remove(); return; }
+  o.querySelector(".otw-napis span").textContent = "🗝️";
+  await czekaj(350);
+  await kl.animate([{ transform: "translate(-50%, 160px) rotate(-25deg)", opacity: 0 }, { transform: "translate(-50%, 22px) rotate(0)", opacity: 1, offset: .75 },
+    { transform: "translate(-50%, 0) rotate(0)", opacity: 1 }], { duration: 700, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" }).finished;
+  await kl.animate([{ transform: "translate(-50%, 0) rotateY(0)" }, { transform: "translate(-50%, 0) rotateY(80deg) scaleX(.7)" }],
+    { duration: 380, easing: "ease-in-out", fill: "forwards" }).finished;
+  navigator.vibrate?.(25);
+  await pal.animate([{ transform: "translateY(0)" }, { transform: "translateY(-11px)" }], { duration: 180, easing: "cubic-bezier(.3,1.6,.5,1)", fill: "forwards" }).finished;
+  await czekaj(220);
+  const spad = { duration: 650, easing: "cubic-bezier(.5,0,.8,.6)", fill: "forwards" };
+  kl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" });
+  await o.querySelector(".klodka-miejsce").animate([{ transform: "translate(0,0) rotate(0)", opacity: 1 },
+    { transform: "translate(30px, 260px) rotate(40deg)", opacity: 0 }], spad).finished;
+  o.querySelector(".klodka-miejsce").remove();
+  void kd;
+}
+
+function rozpakuj(nr, gra = "", o = null) {   // kłódka → kluczyk → mechanika dnia (stuknięcie albo gra)
+  return new Promise(async gotowe => {
+    o = o || nakladka(nr);
+    await kluczyk(o);
+    if (gra) o.classList.add("gra-" + gra);
+    o.querySelector(".otw-napis span").textContent = gra === "ucieka" ? "Złap prezent!" : "Stuknij w prezent, żeby go otworzyć";
     const otworz = () => {
       if (o.classList.contains("start")) return;
       o.classList.add("start");
@@ -206,6 +238,44 @@ function rozpakuj(nr, gra = "") {  // prezent na środku; stuknięcie → trzęs
     };
     if (gra === "ucieka") return graUcieka(o, otworz);
     o.addEventListener("click", otworz);
+  });
+}
+
+// przyszły dzień: prezent z kłódką; stukanie kiwa kłódką, ale nie otwiera; o północy sam się odblokowuje
+function zamkniety(k) {
+  const o = nakladka(k.nr);
+  o.classList.add("zablokowany");
+  o.insertAdjacentHTML("beforeend", `<button class="otw-x" type="button" aria-label="Zamknij">✕</button>`);
+  const napis = o.querySelector(".otw-napis span"), kd = o.querySelector(".klodka-miejsce"), prezent = o.querySelector(".prezent");
+  const docinki = ["Jeszcze zamknięte 🔒", "Kłódka ani drgnie 😄", "Cierpliwości 💗", "Kluczyk przyjdzie o północy 🗝️", "Nic z tego!", "Jeszcze trochę…"];
+  const cel = k.za_dni === 1 && !S.symulacja ? polnoc() : null;
+  let stuk = 0, docinek = 0, koniec = false;
+  const opis = () => cel ? `Otworzy się o północy · za ${hms(cel - terazPi())}` : `Otworzy się ${dataPl(k.data)} · za ${k.za_dni} ${odmiana(k.za_dni, "dzień", "dni", "dni")}`;
+  napis.textContent = opis();
+  const zamknij = () => { koniec = true; clearInterval(zegar); o.classList.add("koniec"); document.body.style.overflow = ""; setTimeout(() => o.remove(), 460); };
+  const zegar = setInterval(async () => {
+    if (koniec) return;
+    if (Date.now() > docinek) napis.textContent = opis();
+    if (cel && terazPi() >= cel) {                 // północ przy otwartym oknie: odblokowanie na żywo
+      koniec = true; clearInterval(zegar);
+      o.querySelector(".otw-x").remove();
+      o.classList.remove("zablokowany");
+      await wczytaj();
+      const k2 = S.adwent.kafelki.find(x => x.nr === k.nr);
+      if (k2?.status === "dzis") otworz(k.nr, o);
+      else { koniec = false; zamknij(); }
+    }
+  }, 500);
+  o.querySelector(".otw-x").onclick = e => { e.stopPropagation(); zamknij(); };
+  o.addEventListener("click", e => { if (!koniec && !e.target.closest(".prezent")) zamknij(); });
+  prezent.addEventListener("click", () => {
+    if (koniec) return;
+    stuk++;
+    navigator.vibrate?.(15);
+    kd.animate([{ transform: "rotate(0)" }, { transform: "rotate(-16deg)" }, { transform: "rotate(12deg)" }, { transform: "rotate(-7deg)" },
+      { transform: "rotate(3deg)" }, { transform: "rotate(0)" }], { duration: 700, easing: "ease-out" });
+    prezent.animate([{ transform: "scale(1)" }, { transform: "scale(.96)" }, { transform: "scale(1)" }], { duration: 180 });
+    if (stuk % 2 === 0) { napis.textContent = docinki[(stuk / 2 - 1) % docinki.length]; docinek = Date.now() + 1800; }
   });
 }
 
@@ -255,11 +325,13 @@ function graUcieka(o, otworz) {
 }
 const czekaj = ms => new Promise(r => setTimeout(r, ms));
 
-async function otworz(nr) {
+async function otworz(nr, nakl = null) {
   const k = S.adwent.kafelki.find(x => x.nr === nr);
+  if (k.status === "wkrotce" && !S.admin) return zamkniety(k);
+  if (nakl && k.otwarte) { nakl.remove(); document.body.style.overflow = ""; nakl = null; }
   let schowaj = null, animacja = null;
-  if (!k.otwarte && ruch()) {
-    schowaj = await rozpakuj(nr, k.gra);               // liczy się jako otwarcie dopiero po stuknięciu w prezent
+  if (!k.otwarte && (ruch() || nakl)) {
+    schowaj = await rozpakuj(nr, k.gra, nakl);               // liczy się jako otwarcie dopiero po stuknięciu w prezent
     animacja = czekaj(1500);
   }
   const r = await fetch(`/api/dzien/${nr}${symulacja}`, { cache: "no-store" });

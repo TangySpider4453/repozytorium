@@ -23,6 +23,8 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 
 - Pole dnia `gra` w prezenty.json: `"ucieka"` = mały prezent ucieka 8 stuknięć, potem duży na środku z czerwonym paskiem HP (bez liczb), 15 stuknięć → otwarcie. Ustawione tylko dla dnia 2. Potrząsanie odrzucone (wymaga zgody iOS na czujnik ruchu).
 
+- Każdy kafelek klikalny. Przyszły dzień: prezent z kłódką (stukanie kiwa kłódką, docinki, odliczanie, ✕), bez treści i bez `gra` z serwera. O północy przy otwartym oknie: odświeżenie stanu → kluczyk → mechanika dnia. Pierwsze otwarcie dnia zawsze: kłódka → kluczyk → stuknięcie (dzień 1) / gra (dzień 2). Admin bez `?ona=1` nadal otwiera przyszłe dni od razu (podgląd).
+
 ## Otwarte
 - Antek wypełnia 24 okienka w `/admin` (do 1.12).
 - Antek: włączyć powiadomienia w apce jako admin (na razie tylko jej urządzenie ma push), żeby dostawać info o jej otwarciach.
@@ -30,6 +32,7 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 - Prezent nr 2: karta „Wkrótce” czeka na pomysł.
 
 ## Dziennik
+- 2026-12-01 (8): Kłódka na przyszłych dniach + animacja kluczyka przy odblokowaniu. Kopia ~/kopie/2026-12-01-klodka.
 - 2026-12-01 (7): Gra „ucieka” dla dnia 2. Kopia ~/kopie/2026-12-01-gra.
 - 2026-12-01 (4): Panel jako apka z powiadomieniami i przejściem do otwarć. Kopia ~/kopie/2026-12-01-panel.
 - 2026-12-01 (5): „📊 Szczegóły i wykresy” (stuknięcie w kafelki otwarć): słupki na każdy dzień, ranking najczęściej/najrzadziej, wykres godzinowy, pory dnia, najszybsze otwarcie po odblokowaniu. Kopia ~/kopie/2026-12-01-wykresy.

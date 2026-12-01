@@ -185,7 +185,7 @@ main {
 }
 .kafel-dzis .kafel-nr { margin-top: 26px; }
 
-.kafel-wkrotce { cursor: default; background: rgba(255, 255, 255, .035); }
+.kafel-wkrotce { cursor: pointer; background: rgba(255, 255, 255, .035); }
 .kafel-wkrotce .kafel-nr { color: var(--krem2); }
 .kafel-minione { background: rgba(255, 255, 255, .03); opacity: .72; }
 .kafel-minione .kafel-nr { color: var(--krem2); font-size: clamp(24px, 6vw, 32px); }
@@ -295,6 +295,18 @@ main {
   background: #fff3cf; box-shadow: 0 0 10px #f3d595; opacity: 0; pointer-events: none; }
 .otwieranie.start .iskra { animation: iskra 1s cubic-bezier(.2, .7, .3, 1) .78s forwards; }
 @keyframes iskra { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(.3); } }
+
+/* kłódka i kluczyk */
+.klodka-miejsce { position: absolute; left: 50%; bottom: 8px; width: 68px; height: 85px; margin-left: -34px; z-index: 3;
+  transform-origin: 50% 10%; filter: drop-shadow(0 0 1.5px rgba(60, 20, 10, .9)) drop-shadow(0 6px 10px rgba(0, 0, 0, .5)); }
+.klodka { width: 100%; height: 100%; display: block; overflow: visible; }
+.klucz { position: absolute; left: 50%; top: 52px; width: 26px; height: 72px; transform: translate(-50%, 160px); opacity: 0;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .5)); }
+.zablokowany .prezent { cursor: pointer; animation: none; }
+.zablokowany { cursor: default; }
+.otw-x { position: absolute; top: calc(env(safe-area-inset-top) + 14px); right: 16px; width: 40px; height: 40px; border-radius: 50%;
+  border: 1px solid rgba(247, 239, 228, .25); background: rgba(255, 255, 255, .08); color: var(--krem); font-size: 18px; cursor: pointer; }
+.zablokowany .otw-napis span { font-variant-numeric: tabular-nums; }
 
 /* gra „ucieka” (dzień 2) */
 .prezent-ruch { position: relative; transition: transform .28s cubic-bezier(.3, 1.4, .5, 1); touch-action: manipulation; }
