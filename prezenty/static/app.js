@@ -194,7 +194,7 @@ const KLODKA = `<svg class="klodka" viewBox="0 0 64 80" aria-hidden="true">
 const KLUCZ_KSZTALT = g => `<circle cx="20" cy="86" r="16" fill="none" stroke="${g}" stroke-width="9"/>
   <path d="M20 2v66" stroke="${g}" stroke-width="9" stroke-linecap="round"/><circle cx="20" cy="66" r="7" fill="${g}"/>`;
 const KLUCZ = `<div class="klucz">
-  <svg class="klucz-bok" viewBox="0 0 40 110" aria-hidden="true">${KLUCZ_KSZTALT("#6b4210")}</svg>
+  ${Array.from({ length: 7 }, (_, i) => `<svg class="klucz-bok" data-w="${(i + 1) / 7}" style="--w:${(i + 1) / 7}" viewBox="0 0 40 110" aria-hidden="true">${KLUCZ_KSZTALT(i < 6 ? "#7a4c14" : "#5a360c")}</svg>`).reverse().join("")}
   <svg class="klucz-przod" viewBox="0 0 40 110" aria-hidden="true">
     <defs><linearGradient id="kz-zl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b98536"/><stop offset=".45" stop-color="#fff1c4"/><stop offset=".6" stop-color="#f0c66e"/><stop offset="1" stop-color="#9c6a24"/></linearGradient></defs>
     ${KLUCZ_KSZTALT("url(#kz-zl)")}
@@ -232,11 +232,17 @@ async function kluczyk(o) {             // kluczyk wjeżdża, przekręca się, k
   await kl.animate([{ transform: "translate(-50%, 160px) rotate(-25deg)", opacity: 0 }, { transform: "translate(-50%, 22px) rotate(0)", opacity: 1, offset: .75 },
     { transform: "translate(-50%, 0) rotate(0)", opacity: 1 }], { duration: 700, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" }).finished;
   // przekręcenie: przód się zwęża, spod niego wychodzi ciemny bok (grubość kluczyka) → wygląda jak obrót w 3D
-  const przod = kl.querySelector(".klucz-przod"), bok = kl.querySelector(".klucz-bok");
-  const obr = { duration: 420, easing: "ease-in-out", fill: "forwards" };
-  bok.animate([{ transform: "translate(3px, 1px) scaleX(1)" }, { transform: "translate(9px, 1px) scaleX(.8)" }], obr);
-  await przod.animate([{ transform: "translateX(0) scaleX(1)", filter: "brightness(1)" },
-    { transform: "translateX(-4px) scaleX(.38)", filter: "brightness(.8)" }], obr).finished;
+  const przod = kl.querySelector(".klucz-przod"), boki = [...kl.querySelectorAll(".klucz-bok")];
+  // fizyka obrotu o kąt θ: obie warstwy zwężają się tak samo (cos θ), bok wysuwa się o grubość klucza (sin θ)
+  const GR = 7, kroki = 10, MAX = 75 * Math.PI / 180;
+  const klatki = w => Array.from({ length: kroki + 1 }, (_, i) => {
+    const th = MAX * i / kroki, c = Math.cos(th), s = Math.sin(th);
+    return w !== "przod" ? { transform: `translate(${(w * (1.5 + s * GR) - s * GR / 2).toFixed(2)}px, ${w.toFixed(2)}px) scaleX(${c.toFixed(3)})` }
+      : { transform: `translateX(${(-s * GR / 2).toFixed(2)}px) scaleX(${c.toFixed(3)})`, filter: `brightness(${(1 - .25 * s).toFixed(2)})` };
+  });
+  const obr = { duration: 460, easing: "ease-in-out", fill: "forwards" };
+  boki.forEach(b => b.animate(klatki(+b.dataset.w), obr));   // warstwy boku: pełna grubość, nie podwójny obrys
+  await przod.animate(klatki("przod"), obr).finished;
   navigator.vibrate?.(25);
   await pal.animate([{ transform: "translateY(0)" }, { transform: "translateY(-11px)" }], { duration: 180, easing: "cubic-bezier(.3,1.6,.5,1)", fill: "forwards" }).finished;
   await czekaj(220);

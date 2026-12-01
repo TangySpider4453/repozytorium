@@ -40,6 +40,7 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 - Prezent nr 2: karta „Wkrótce” czeka na pomysł.
 
 ## Dziennik
+- 2026-12-01 (17): Kluczyk: obrót wg cos/sin, bok z 7 warstw (pełna grubość, bez podwójnego pierścienia). Dzień 1 poprawiony i ozdobiony emotkami, akapity. Kopia ~/kopie/2026-12-01-dzien1-ozdoby.
 - 2026-12-01 (16): Dzień 2 uzupełniony (🌸 „Kwitnące kaktusy”, 3 zdjęcia, ciekawostka, gra). Nowe pole „Ciekawostka” w apce i panelu. Kopia ~/kopie/2026-12-01-dzien2.
 - 2026-12-01 (15): ✕ przy każdym otwarciu w panelu (`POST /api/admin/otwarcie/usun {nr, czas}`), usuwa jedno konkretne. Kopia ~/kopie/2026-12-01-usun.
 - 2026-12-01 (14): Gra startuje z normalnym napisem i pełnym rozmiarem (maleje dopiero przy 1. stuknięciu), webapka bez zoomu (viewport user-scalable=no, touch-action, gesture*). Kopia ~/kopie/2026-12-01-zoom.
