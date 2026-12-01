@@ -93,7 +93,7 @@ async function wczytaj() {
   $("#dni").innerHTML = Array.from({ length: 24 }, (_, i) => {
     const n = i + 1, d = a.dni[n] || {};
     const otw = D.otwarte[n] ? `otwarte ${D.otwarte[n].slice(5, 16).replace("T", " ")}` : "";
-    const plik = d.plik ? (/\.(jpe?g|png|webp|gif)$/i.test(d.plik) ? `<img class="miniatura" src="/pliki/${encodeURIComponent(d.plik)}">` : `<small>${esc(d.plik)}</small>`) : "";
+    const plik = String(d.plik || "").split("|").filter(Boolean).map(f => /\.(jpe?g|png|webp|gif)$/i.test(f) ? `<img class="miniatura" src="/pliki/${encodeURIComponent(f)}">` : `<small>${esc(f)}</small>`).join("");
     return `<div class="karta dzien" data-n="${n}">
       <h3>${n} grudnia <small>${otw}</small></h3>
       <div class="dwa"><div><label>Emoji</label><input data-p="emoji" value="${esc(d.emoji)}"></div>
@@ -102,9 +102,9 @@ async function wczytaj() {
       <label>Link (opcjonalnie: Spotify, YouTube, bilet…)</label><input data-p="link" value="${esc(d.link)}" placeholder="https://">
       <label>Napis na przycisku linku</label><input data-p="link_tekst" value="${esc(d.link_tekst)}" placeholder="Otwórz">
       <label>Treść powiadomienia (zapowiedź)</label><input data-p="zapowiedz" value="${esc(d.zapowiedz)}" placeholder="Zajrzyj, co dziś na Ciebie czeka 💝">
-      <label>Zdjęcie / wideo / dźwięk</label>
-      <div class="wiersz"><input type="file" data-plik accept="image/*,video/*,audio/*" style="flex:1">
-        ${d.plik ? `<button class="drugi" data-usun type="button">Usuń</button>` : ""}</div>
+      <label>Zdjęcia / wideo / dźwięk (kilka = galeria)</label>
+      <div class="wiersz"><input type="file" data-plik multiple accept="image/*,video/*,audio/*" style="flex:1">
+        ${d.plik ? `<button class="drugi" data-usun type="button">Usuń wszystkie</button>` : ""}</div>
       <input type="hidden" data-p="plik" value="${esc(d.plik)}">${plik}
     </div>`;
   }).join("");
@@ -128,13 +128,15 @@ async function zapisz() {
 
 $("#dni").addEventListener("change", async e => {
   if (!e.target.matches("[data-plik]") || !e.target.files[0]) return;
-  const k = e.target.closest(".dzien"), f = new FormData();
-  f.append("plik", e.target.files[0]);
-  $("#zapisano").textContent = "Wysyłam plik…";
-  const r = await fetch("/api/admin/plik", { method: "POST", body: f });
-  const j = await r.json();
-  if (!r.ok) { $("#zapisano").innerHTML = `<span class="zle">${esc(j.blad || "błąd")}</span>`; return; }
-  k.querySelector('[data-p="plik"]').value = j.plik;
+  const k = e.target.closest(".dzien"), pole = k.querySelector('[data-p="plik"]');
+  for (const plik of e.target.files) {          // kolejne pliki dopisuje do okienka (galeria)
+    const f = new FormData(); f.append("plik", plik);
+    $("#zapisano").textContent = `Wysyłam ${plik.name}…`;
+    const r = await fetch("/api/admin/plik", { method: "POST", body: f });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { $("#zapisano").innerHTML = `<span class="zle">${esc(j.blad || "błąd")}</span>`; return; }
+    pole.value = [...pole.value.split("|").filter(Boolean), j.plik].join("|");
+  }
   await zapisz(); await wczytaj();
 });
 $("#dni").addEventListener("click", async e => {

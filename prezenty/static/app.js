@@ -166,11 +166,23 @@ async function otworz(nr) {
   $("#okno-tekst").textContent = d.tekst || "";
   const plik = $("#okno-plik");
   plik.innerHTML = "";
-  if (d.plik) {
-    const u = "/pliki/" + encodeURIComponent(d.plik);
-    if (/\.(mp4|mov)$/i.test(d.plik)) plik.innerHTML = `<video src="${u}" controls playsinline></video>`;
-    else if (/\.(mp3|m4a)$/i.test(d.plik)) plik.innerHTML = `<audio src="${u}" controls></audio>`;
-    else plik.innerHTML = `<img src="${u}" alt="">`;
+  const media = String(d.plik || "").split("|").map(x => x.trim()).filter(Boolean);   // kilka plików: "a.jpg|b.jpg"
+  const el = f => {
+    const u = "/pliki/" + encodeURIComponent(f);
+    if (/\.(mp4|mov)$/i.test(f)) return `<video src="${u}" controls playsinline></video>`;
+    if (/\.(mp3|m4a)$/i.test(f)) return `<audio src="${u}" controls></audio>`;
+    return `<img src="${u}" alt="" loading="lazy">`;
+  };
+  if (media.length === 1) plik.innerHTML = el(media[0]);
+  else if (media.length > 1) {
+    plik.innerHTML = `<div class="galeria">${media.map(f => `<div class="galeria-el">${el(f)}</div>`).join("")}</div>
+      <div class="galeria-kropki">${media.map((_, i) => `<i class="${i ? "" : "akt"}"></i>`).join("")}</div>`;
+    const g = plik.querySelector(".galeria"), kr = [...plik.querySelectorAll(".galeria-kropki i")];
+    g.addEventListener("scroll", () => {
+      const i = Math.round(g.scrollLeft / g.clientWidth);
+      kr.forEach((x, j) => x.classList.toggle("akt", i === j));
+    }, { passive: true });
+    kr.forEach((x, j) => x.onclick = () => g.scrollTo({ left: j * g.clientWidth, behavior: "smooth" }));
   }
   const l = $("#okno-link");
   l.classList.toggle("ukryte", !d.link);

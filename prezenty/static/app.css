@@ -230,3 +230,12 @@ main {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* kilka zdjęć w okienku: przesuwana galeria z kropkami */
+.galeria { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; border-radius: 16px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.galeria::-webkit-scrollbar { display: none; }
+.galeria-el { flex: 0 0 100%; scroll-snap-align: center; display: flex; align-items: center; justify-content: center; }
+.okno-plik .galeria-el img, .okno-plik .galeria-el video { margin: 0; max-height: min(62vh, 560px); width: auto; max-width: 100%; object-fit: contain; }
+.galeria-kropki { display: flex; justify-content: center; gap: 8px; margin: 10px 0 18px; }
+.galeria-kropki i { width: 7px; height: 7px; border-radius: 50%; background: rgba(247,239,228,.3); cursor: pointer; transition: background .2s, transform .2s; }
+.galeria-kropki i.akt { background: var(--zloto, #e9c47d); transform: scale(1.25); }
