@@ -191,10 +191,14 @@ const KLODKA = `<svg class="klodka" viewBox="0 0 64 80" aria-hidden="true">
   <path class="klodka-palak" d="M16 36V24a16 16 0 0 1 32 0v12" fill="none" stroke="#d9a955" stroke-width="7" stroke-linecap="round"/>
   <rect x="6" y="34" width="52" height="42" rx="10" fill="url(#kl-zl)" stroke="#8a5a1c" stroke-width="1.5"/>
   <circle cx="32" cy="51" r="6" fill="#4a2a0c"/><path d="M29 54h6l-1.5 11h-3z" fill="#4a2a0c"/></svg>`;
-const KLUCZ = `<svg class="klucz" viewBox="0 0 40 110" aria-hidden="true">
-  <defs><linearGradient id="kz-zl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a8742c"/><stop offset=".5" stop-color="#fbe3a8"/><stop offset="1" stop-color="#b9873a"/></linearGradient></defs>
-  <circle cx="20" cy="88" r="16" fill="none" stroke="url(#kz-zl)" stroke-width="7"/><path d="M20 4v68" stroke="url(#kz-zl)" stroke-width="7" stroke-linecap="round"/>
-  <path d="M20 12h11M20 24h8" stroke="url(#kz-zl)" stroke-width="6" stroke-linecap="round"/></svg>`;
+const KLUCZ_KSZTALT = g => `<circle cx="20" cy="86" r="16" fill="none" stroke="${g}" stroke-width="9"/>
+  <path d="M20 2v66" stroke="${g}" stroke-width="9" stroke-linecap="round"/><circle cx="20" cy="66" r="7" fill="${g}"/>`;
+const KLUCZ = `<div class="klucz">
+  <svg class="klucz-bok" viewBox="0 0 40 110" aria-hidden="true">${KLUCZ_KSZTALT("#6b4210")}</svg>
+  <svg class="klucz-przod" viewBox="0 0 40 110" aria-hidden="true">
+    <defs><linearGradient id="kz-zl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b98536"/><stop offset=".45" stop-color="#fff1c4"/><stop offset=".6" stop-color="#f0c66e"/><stop offset="1" stop-color="#9c6a24"/></linearGradient></defs>
+    ${KLUCZ_KSZTALT("url(#kz-zl)")}
+    <path d="M17.5 6v56" stroke="rgba(255,255,255,.6)" stroke-width="2.2" stroke-linecap="round"/><path d="M8 80a13 13 0 0 1 10-9" stroke="rgba(255,255,255,.6)" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg></div>`;
 
 function nakladka(nr) {                 // ciemne tło z prezentem i kłódką
   const o = document.createElement("div");
@@ -227,8 +231,12 @@ async function kluczyk(o) {             // kluczyk wjeżdża, przekręca się, k
   await czekaj(350);
   await kl.animate([{ transform: "translate(-50%, 160px) rotate(-25deg)", opacity: 0 }, { transform: "translate(-50%, 22px) rotate(0)", opacity: 1, offset: .75 },
     { transform: "translate(-50%, 0) rotate(0)", opacity: 1 }], { duration: 700, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" }).finished;
-  await kl.animate([{ transform: "translate(-50%, 0) rotateY(0)" }, { transform: "translate(-50%, 0) rotateY(80deg) scaleX(.7)" }],
-    { duration: 380, easing: "ease-in-out", fill: "forwards" }).finished;
+  // przekręcenie: przód się zwęża, spod niego wychodzi ciemny bok (grubość kluczyka) → wygląda jak obrót w 3D
+  const przod = kl.querySelector(".klucz-przod"), bok = kl.querySelector(".klucz-bok");
+  const obr = { duration: 420, easing: "ease-in-out", fill: "forwards" };
+  bok.animate([{ transform: "translate(3px, 1px) scaleX(1)" }, { transform: "translate(9px, 1px) scaleX(.8)" }], obr);
+  await przod.animate([{ transform: "translateX(0) scaleX(1)", filter: "brightness(1)" },
+    { transform: "translateX(-4px) scaleX(.38)", filter: "brightness(.8)" }], obr).finished;
   navigator.vibrate?.(25);
   await pal.animate([{ transform: "translateY(0)" }, { transform: "translateY(-11px)" }], { duration: 180, easing: "cubic-bezier(.3,1.6,.5,1)", fill: "forwards" }).finished;
   await czekaj(220);
@@ -492,6 +500,9 @@ function konfetti() {
 
 // ---------------------------------------------------------------- start
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
+// nic na jej stronie nie da się zaznaczyć ani przytrzymać do menu
+["selectstart", "contextmenu", "dragstart"].forEach(e => document.addEventListener(e, ev => ev.preventDefault()));
+document.addEventListener("selectionchange", () => { const s = getSelection(); if (s && s.rangeCount && !s.isCollapsed) s.removeAllRanges(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) wczytaj(); });
 setInterval(() => { if (!document.hidden) wczytaj(); }, 5 * 60 * 1000);   // o północy nowe okienko pojawi się samo
 pokaz();
