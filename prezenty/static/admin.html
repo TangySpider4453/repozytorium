@@ -65,6 +65,31 @@
   .stat b { display:block; font-family:ui-serif,Georgia,serif; font-size:24px; color:var(--zloto); font-variant-numeric:tabular-nums; }
   .stat span { font-size:12px; color:var(--krem2); }
   .duzy { width:100%; padding:14px 16px; font-size:16px; }
+  .stat { cursor:pointer; transition:transform .15s; } .stat:active { transform:scale(.96); }
+  #szczegoly { position:fixed; inset:0; z-index:20; background:var(--tlo); overflow-y:auto; -webkit-overflow-scrolling:touch;
+    padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 30px); animation:wjazd .35s cubic-bezier(.2,.8,.2,1); }
+  #szczegoly.ukryte { display:none; }
+  @keyframes wjazd { from { transform:translateY(40px); opacity:0; } }
+  .sz-glowa { display:flex; align-items:center; justify-content:space-between; max-width:720px; margin:0 auto 6px; }
+  .sz-glowa h1 { font-size:26px; margin:0; }
+  .sz-tresc { max-width:720px; margin:0 auto; }
+  .x { width:38px; height:38px; padding:0; border-radius:50%; font-size:18px; }
+  .wykres { position:relative; }
+  .wykres svg { width:100%; height:auto; display:block; overflow:visible; }
+  .wykres .slupek { fill:var(--zloto); transition:opacity .15s; }
+  .wykres.aktywny .slupek { opacity:.45; } .wykres.aktywny .slupek.wyb { opacity:1; }
+  .dymek { position:absolute; top:0; transform:translate(-50%,-100%); background:#2c1e40; border:1px solid var(--linia); color:var(--krem);
+    padding:6px 10px; border-radius:10px; font-size:13px; white-space:nowrap; pointer-events:none; box-shadow:0 6px 20px rgba(0,0,0,.35); }
+  .dymek.ukryte { display:none; }
+  .ranking { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .ranking h3 { font-size:12px; color:var(--krem2); font-weight:500; margin:0 0 6px; text-transform:uppercase; letter-spacing:.1em; }
+  .ranking ol { margin:0; padding:0; list-style:none; font-size:14px; }
+  .ranking li { display:flex; gap:8px; padding:6px 0; border-top:1px solid var(--linia); }
+  .ranking li b { margin-left:auto; font-variant-numeric:tabular-nums; }
+  .pory { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:12px; }
+  .pory .stat { cursor:default; padding:8px 4px; } .pory .stat b { font-size:20px; }
+  .miniinfo { color:var(--krem2); font-size:13px; margin:10px 0 0; }
+  .miniinfo b { color:var(--krem); }
   .miniatura { max-width:100%; max-height:120px; border-radius:8px; margin-top:6px; display:block; }
 </style>
 </head>
@@ -77,6 +102,7 @@
   <h2 id="otwarcia">Jej otwarcia</h2>
   <div class="karta">
     <div class="staty" id="staty"></div>
+    <button class="drugi duzy" id="pokaz-szcz" type="button" style="margin-bottom:10px">📊 Szczegóły i wykresy</button>
     <div id="otwarcia-lista"></div>
     <p class="pod" style="margin:10px 0 0;font-size:13px">Każde otwarcie zapisuje się z godziną: stuknij dzień, żeby zobaczyć wszystkie. Odświeża się samo. <span id="odswiezono"></span></p>
   </div>
@@ -122,6 +148,10 @@
   </div>
 
 </main>
+<section id="szczegoly" class="ukryte" aria-label="Statystyki otwarć">
+  <div class="sz-glowa"><h1>Statystyki otwarć</h1><button class="drugi x" id="zamknij-szcz" type="button" aria-label="Zamknij">✕</button></div>
+  <div class="sz-tresc" id="sz-tresc"></div>
+</section>
 <div id="pasek"><span id="zapisano" class="pod" style="margin:0"></span><button id="zapisz">Zapisz</button></div>
 
 <script>
@@ -191,10 +221,108 @@ async function odswiezOtwarcia() {
     const n = await (await fetch("/api/admin/dane", { cache: "no-store" })).json();
     Object.assign(D, { otwarcia: n.otwarcia, otwarte: n.otwarte, push: n.push, teraz: n.teraz });
     rysujOtwarcia();
+    if (!$("#szczegoly").classList.contains("ukryte") && !document.querySelector(".wykres.aktywny")) rysujSzczegoly();
   } catch (_) {}
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && D) odswiezOtwarcia(); });
 setInterval(() => { if (!document.hidden && D) odswiezOtwarcia(); }, 30000);
+
+
+// ---- szczegóły: wykresy otwarć
+const odm = n => n === 1 ? "otwarcie" : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? "otwarcia" : "otwarć";
+function slupki(dane, { co = 1, wys = 170 } = {}) {
+  const W = 360, H = wys, pl = 24, pb = 22, pt = 18, n = dane.length;
+  const max = Math.max(1, ...dane.map(d => d.w));
+  const krok = max <= 5 ? 1 : max <= 10 ? 2 : Math.ceil(max / 5);
+  const gora = Math.ceil(max / krok) * krok;
+  const y = v => pt + (H - pt - pb) * (1 - v / gora);
+  const bw = (W - pl) / n, w = Math.max(3, Math.min(24, bw * .64));
+  let s = "";
+  for (let v = 0; v <= gora; v += krok)
+    s += `<line x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,${v ? .07 : .2})"/>` +
+      `<text x="${pl - 6}" y="${y(v) + 3.5}" text-anchor="end" font-size="10" fill="rgba(247,239,228,.55)">${v}</text>`;
+  const imax = dane.findIndex(d => d.w === max && d.w > 0);
+  dane.forEach((d, i) => {
+    const x = pl + i * bw + (bw - w) / 2, h = y(0) - y(d.w), r = Math.min(4, w / 2, h);
+    if (d.w > 0) s += `<path class="slupek" data-i="${i}" d="M${x},${y(0)}V${y(d.w) + r}Q${x},${y(d.w)} ${x + r},${y(d.w)}H${x + w - r}Q${x + w},${y(d.w)} ${x + w},${y(d.w) + r}V${y(0)}Z"/>`;
+    if (i === imax) s += `<text x="${x + w / 2}" y="${y(d.w) - 5}" text-anchor="middle" font-size="11" font-weight="600" fill="#f7efe4">${d.w}</text>`;
+    if (i % co === 0) s += `<text x="${pl + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle" font-size="10" fill="rgba(247,239,228,.55)">${d.e}</text>`;
+    s += `<rect data-i="${i}" x="${pl + i * bw}" y="0" width="${bw}" height="${H}" fill="transparent"/>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" role="img">${s}</svg><div class="dymek ukryte"></div>`;
+}
+function podepnij(el, dane) {
+  const dym = el.querySelector(".dymek"), svg = el.querySelector("svg");
+  const pokaz = i => {
+    const d = dane[i], r = el.querySelector(`rect[data-i="${i}"]`);
+    el.classList.add("aktywny");
+    el.querySelectorAll(".slupek").forEach(p => p.classList.toggle("wyb", p.dataset.i == i));
+    dym.innerHTML = d.tip; dym.classList.remove("ukryte");
+    const sk = svg.clientWidth / 360, x = (+r.getAttribute("x") + +r.getAttribute("width") / 2) * sk;
+    dym.style.left = Math.min(Math.max(x, 70), el.clientWidth - 70) + "px";
+    const p = el.querySelector(`.slupek[data-i="${i}"]`);
+    dym.style.top = ((p ? p.getBBox().y : 150) * sk - 6) + "px";
+  };
+  const ukryj = () => { el.classList.remove("aktywny"); dym.classList.add("ukryte"); };
+  el.querySelectorAll("rect[data-i]").forEach(r => {
+    r.addEventListener("pointerenter", () => pokaz(r.dataset.i));
+    r.addEventListener("click", e => { e.stopPropagation(); pokaz(r.dataset.i); });
+  });
+  el.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") ukryj(); });
+  document.addEventListener("click", e => { if (!el.contains(e.target)) ukryj(); });
+}
+function rysujSzczegoly() {
+  const a = D.prezenty.adwent, o = D.otwarcia || {};
+  const dzis = String(D.teraz || "").slice(0, 10), start = `${a.rok}-12-01`;
+  const odbl = dzis < start ? 0 : Math.min(24, Math.floor((Date.parse(dzis) - Date.parse(start)) / 864e5) + 1);
+  const wsz = Object.values(o).flat();
+  const nazwa = n => `${n} gru ${esc((a.dni[n] || {}).emoji || "")}`;
+  // 1) każdy dzień
+  const dni = Array.from({ length: Math.max(odbl, 1) }, (_, i) => {
+    const n = i + 1, w = (o[n] || []).length, d = a.dni[n] || {};
+    return { e: n, w, n, tip: `<b>${nazwa(n)}</b> · ${w} ${odm(w)}${d.tytul ? `<br><span style="color:var(--krem2)">${esc(d.tytul)}</span>` : ""}` };
+  });
+  // 2) godziny
+  const godz = Array.from({ length: 24 }, (_, h) => ({ e: h, w: 0 }));
+  wsz.forEach(t => godz[new Date(t).getHours()].w++);
+  godz.forEach((g, h) => g.tip = `<b>${h}:00–${h}:59</b> · ${g.w} ${odm(g.w)}`);
+  const pory = [["🌙 noc", 0, 6], ["☀️ rano", 6, 12], ["🌤 popołudnie", 12, 18], ["🌆 wieczór", 18, 24]]
+    .map(([t, od, d]) => [t, godz.slice(od, d).reduce((s, g) => s + g.w, 0)]);
+  const szczyt = godz.reduce((m, g) => g.w > m.w ? g : m, godz[0]);
+  // najszybsze otwarcie po odblokowaniu: pierwsze otwarcie dnia, które było jeszcze tego samego dnia
+  const lok = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const szybkie = Object.entries(o).map(([n, l]) => [n, new Date(l[0])])
+    .filter(([n, d]) => lok(d) === `${a.rok}-12-${String(n).padStart(2, "0")}`)
+    .sort((x, y) => (x[1].getHours() * 60 + x[1].getMinutes()) - (y[1].getHours() * 60 + y[1].getMinutes()))[0];
+  const najw = Object.entries(o).sort((x, y) => y[1].length - x[1].length || x[0] - y[0]);
+  const nieotw = dni.filter(d => !d.w).map(d => d.n);
+  const pozycja = ([n, l]) => `<li><span>${nazwa(n)}</span><b>${l.length}×</b></li>`;
+  const ile = najw.length;
+  $("#sz-tresc").innerHTML = `
+    <div class="staty" style="margin-top:12px"><div class="stat"><b>${ile}/${odbl}</b><span>dni otworzone</span></div>
+      <div class="stat"><b>${wsz.length}</b><span>otwarć razem</span></div>
+      <div class="stat"><b>${ile ? (wsz.length / ile).toFixed(1).replace(".", ",") : "–"}</b><span>średnio na dzień</span></div></div>
+    <h2>Ile razy każdy dzień</h2>
+    <div class="karta"><div class="wykres" id="w-dni">${slupki(dni, { co: dni.length > 12 ? 2 : 1 })}</div>
+      <p class="miniinfo">Stuknij słupek, żeby zobaczyć dzień.${nieotw.length ? ` Jeszcze nie otworzone: <b>${nieotw.join(", ")}</b>.` : ""}</p></div>
+    <h2>Które najbardziej, które najmniej</h2>
+    <div class="karta">${ile ? `<div class="ranking">
+      <div><h3>💗 Najczęściej</h3><ol>${najw.slice(0, 3).map(pozycja).join("")}</ol></div>
+      <div><h3>Najrzadziej</h3><ol>${ile > 1 ? najw.slice(-3).reverse().map(pozycja).join("") : `<li><span class="pod" style="margin:0">jeszcze za mało dni</span></li>`}</ol></div></div>`
+      : `<p class="pod" style="margin:0">Jeszcze nic nie otworzyła.</p>`}</div>
+    <h2>O której otwiera</h2>
+    <div class="karta"><div class="wykres" id="w-godz">${slupki(godz, { co: 3 })}</div>
+      <div class="pory">${pory.map(([t, w]) => `<div class="stat"><b>${w}</b><span>${t}</span></div>`).join("")}</div>
+      <p class="miniinfo">${wsz.length ? `Najczęściej około <b>${szczyt.e}:00</b>.` : ""}${szybkie ? ` Najszybciej po odblokowaniu: <b>${nazwa(szybkie[0])} o ${szybkie[1].toLocaleTimeString("pl", { hour: "2-digit", minute: "2-digit" })}</b>.` : ""}</p></div>`;
+  podepnij($("#w-dni"), dni);
+  podepnij($("#w-godz"), godz);
+}
+const otworzSzcz = () => { rysujSzczegoly(); $("#szczegoly").classList.remove("ukryte"); $("#szczegoly").scrollTop = 0; document.body.style.overflow = "hidden"; };
+const zamknijSzcz = () => { $("#szczegoly").classList.add("ukryte"); document.body.style.overflow = ""; };
+$("#pokaz-szcz").onclick = otworzSzcz;
+$("#staty").onclick = otworzSzcz;
+$("#zamknij-szcz").onclick = zamknijSzcz;
+document.addEventListener("keydown", e => { if (e.key === "Escape") zamknijSzcz(); });
 
 // ---- powiadomienia na tym urządzeniu
 const pushMozliwy = () => "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;

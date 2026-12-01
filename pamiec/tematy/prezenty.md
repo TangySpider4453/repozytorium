@@ -29,6 +29,7 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 
 ## Dziennik
 - 2026-12-01 (4): Panel jako apka z powiadomieniami i przejściem do otwarć. Kopia ~/kopie/2026-12-01-panel.
+- 2026-12-01 (5): „📊 Szczegóły i wykresy” (stuknięcie w kafelki otwarć): słupki na każdy dzień, ranking najczęściej/najrzadziej, wykres godzinowy, pory dnia, najszybsze otwarcie po odblokowaniu. Kopia ~/kopie/2026-12-01-wykresy.
 - 2026-12-01 (3): Galeria: licznik „1 / 2”, co 10 s lekkie „zajrzenie” do następnego zdjęcia (do pierwszego dotknięcia); strzałki usunięte na prośbę Antka. Literówki w dniu 1 poprawione. Kopia ~/kopie/2026-12-01-galeria2.
 - 2026-12-01 (2): Animacje (rozpakowanie, wejście okna, odblokowanie kafelka), odblokowanie o północy z odliczaniem, pełna historia otwarć w panelu. Wdrożone (kopia ~/kopie/2026-12-01-animacje).
 - 2026-12-01: Galeria kilku zdjęć, dzień 1 przygotowany, tryb „Zobacz jak u niej”, licznik jej otwarć z pushem do Antka. Wdrożone na Pi 04:59 (kopia ~/kopie/2026-12-01-galeria).
