@@ -140,6 +140,7 @@ def wejscie_z_kluczem():
     r = make_response(redirect(cel))
     if _rowne(k, kl["klucz"]):
         _ciastko(r, "prezenty_klucz", kl["klucz"])
+        r.delete_cookie("prezenty_admin")   # jej link = jej widok: otwarcia się liczą i idzie push do Antka
     elif _rowne(a, kl["admin"]):
         _ciastko(r, "prezenty_admin", kl["admin"])
         _ciastko(r, "prezenty_klucz", kl["klucz"])
@@ -257,7 +258,7 @@ def api_stan():
     return jsonify({
         "dostep": True, "admin": widok_admina(), "jak_ona": jak_ona(), "tytul": p.get("tytul"), "imie": p.get("imie", ""),
         "teraz": t.isoformat(), "dzis": (dzis or t.date()).isoformat(), "symulacja": bool(dzis),
-        "test": tryb_test(), "podglad": jest_admin(),
+        "test": tryb_test(), "podglad": jest_admin(), "reset": stan().get("reset_nr", 0),
         "adwent": {"rok": rok, "start": start.isoformat(), "kafelki": kafelki(dzis, admin=tryb_test()),
                    "otwartych": sum(1 for k in kafelki(dzis) if k["otwarte"]), "nieotwarte": nieotwarte(dzis)},
         "vapid": klucze()["vapid_pub"],
@@ -381,6 +382,7 @@ def admin_reset():
     with BLOKADA:
         s = stan()
         s["otwarte"], s["powiadomione"], s["otwarcia"], s["push_admin"] = {}, {}, {}, {}
+        s["reset_nr"] = s.get("reset_nr", 0) + 1     # nowy numer: kluczyk pokaże się znowu na każdym urządzeniu
         zapisz("stan.json", s, prywatny=True)
     return jsonify({"ok": True})
 

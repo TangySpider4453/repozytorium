@@ -251,7 +251,7 @@ function rozpakuj(nr, gra = "", o = null) {   // kłódka → kluczyk → mechan
     };
     o.pomin = otworz;
     // kluczyk tylko przy pierwszym otwarciu danego dnia (zapamiętane na urządzeniu); w trybie testowym zawsze
-    const idKlucza = `klucz_${S.jak_ona ? "ona" : S.podglad ? "admin" : "ty"}_${S.adwent.rok}_${nr}`;
+    const idKlucza = `klucz_${S.jak_ona ? "ona" : S.podglad ? "admin" : "ty"}_${S.adwent.rok}_${S.reset || 0}_${nr}`;
     if (!S.test && localStorage.getItem(idKlucza)) o.querySelector(".klodka-miejsce")?.remove();
     else { await kluczyk(o).catch(() => o.querySelector(".klodka-miejsce")?.remove()); if (!S.test) localStorage.setItem(idKlucza, "1"); }
     if (o.dataset.pomin) return otworz();

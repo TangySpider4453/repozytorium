@@ -27,6 +27,8 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 
 - Podglądy admina (nic nie zapisują): `/?ona=1` = jak u niej (prawdziwy czas, kłódki), `/?test=1` = wszystko odblokowane i każdy dzień zawsze „nowy” (kłódka+kluczyk+gra). W obu (i każdym widoku admina, `S.podglad`) przycisk „Pomiń ⏭”. Kluczyk tylko przy pierwszym otwarciu dnia: `localStorage klucz_<tryb>_<rok>_<nr>`; w teście zawsze.
 
+- Wejście z jej linku `?k=` kasuje ciasteczko admina (inaczej telefon Antka z oboma ciasteczkami był adminem i otwarcia się nie liczyły). „Wyczyść otwarte” podbija `stan.reset_nr` → kluczyk znowu na każdym urządzeniu.
+
 ## Otwarte
 - Antek wypełnia 24 okienka w `/admin` (do 1.12).
 - Antek: włączyć powiadomienia w apce jako admin (na razie tylko jej urządzenie ma push), żeby dostawać info o jej otwarciach.
@@ -34,6 +36,7 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 - Prezent nr 2: karta „Wkrótce” czeka na pomysł.
 
 ## Dziennik
+- 2026-12-01 (10): Naprawa liczenia otwarć (ciasteczko admina przy jej linku), reset postępów (reset_nr=1). Kopia ~/kopie/2026-12-01-licznik.
 - 2026-12-01 (9): Tryb testowy, „Pomiń”, kluczyk raz na dzień. Kopia ~/kopie/2026-12-01-podglady.
 - 2026-12-01 (8): Kłódka na przyszłych dniach + animacja kluczyka przy odblokowaniu. Kopia ~/kopie/2026-12-01-klodka.
 - 2026-12-01 (7): Gra „ucieka” dla dnia 2. Kopia ~/kopie/2026-12-01-gra.
