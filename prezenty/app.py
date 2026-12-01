@@ -381,6 +381,29 @@ def admin_test():
     return jsonify({"wyslane": n, "bledy": getattr(wyslij, "bledy", 0)})
 
 
+@app.post("/api/admin/otwarcie/usun")
+def admin_usun_otwarcie():
+    """usuń jedno konkretne otwarcie (np. „to byłem ja, testowałem”)"""
+    if not jest_admin():
+        abort(404)
+    d = request.get_json(force=True) or {}
+    nr, czas = str(d.get("nr", "")), str(d.get("czas", ""))
+    with BLOKADA:
+        s = stan()
+        lista = s["otwarcia"].get(nr, [])
+        if czas not in lista:
+            return jsonify({"ok": False, "blad": "nie ma takiego otwarcia"}), 404
+        lista.remove(czas)
+        if lista:
+            s["otwarte"][nr] = lista[0]
+        else:
+            s["otwarcia"].pop(nr, None)
+            s["otwarte"].pop(nr, None)
+            s.get("push_admin", {}).pop(nr, None)
+        zapisz("stan.json", s, prywatny=True)
+    return jsonify({"ok": True})
+
+
 @app.post("/api/admin/reset")
 def admin_reset():
     """wyczyść „otwarte” (np. po testach przed 1 grudnia)"""

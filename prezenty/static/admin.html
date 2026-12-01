@@ -50,6 +50,8 @@
   .otw summary .pod { margin:0; font-size:13px; }
   .otw ol { list-style:none; margin:0 0 10px; padding:0; columns:2 180px; font-size:14px; font-variant-numeric:tabular-nums; }
   .otw li { padding:3px 0; color:var(--krem); }
+  .otw li { display:flex; align-items:center; gap:4px; break-inside:avoid; }
+  .usun { margin-left:auto; width:28px; height:28px; padding:0; border-radius:50%; background:rgba(255,120,120,.12); color:#ff9a9a; font-size:13px; }
   .otw li span { color:var(--krem2); display:inline-block; min-width:26px; }
   .tab { width:100%; border-collapse:collapse; font-size:14px; }
   .tab th { text-align:left; font-weight:500; font-size:12px; color:var(--krem2); padding:4px 8px 6px 0; }
@@ -216,7 +218,7 @@ function rysujOtwarcia() {
   const wpisy = Object.entries(o).sort((x, y) => y[0] - x[0]);
   $("#otwarcia-lista").innerHTML = wpisy.length ? wpisy.map(([n, l], i) => `<details class="otw" data-n="${n}" ${otwarte.has(n) || (!otwarte.size && i === 0) ? "open" : ""}>
       <summary><span class="otw-dz">${n} ${esc((a.dni[n] || {}).emoji || "")}</span><b>${l.length}×</b><span class="pod">ostatnio ${czas(l[l.length - 1])}</span></summary>
-      <ol>${l.map((t, i) => `<li><span>${i + 1}.</span> ${dzienTyg(t)} ${czas(t)}</li>`).reverse().join("")}</ol></details>`).join("")
+      <ol>${l.map((t, i) => `<li><span>${i + 1}.</span> ${dzienTyg(t)} ${czas(t)}<button class="usun" type="button" data-nr="${n}" data-czas="${esc(t)}" title="To byłem ja: usuń">✕</button></li>`).reverse().join("")}</ol></details>`).join("")
     : `<p class="pod" style="margin:0">Jeszcze nic nie otworzyła.</p>`;
   $("#odswiezono").textContent = `(stan z ${new Date().toLocaleTimeString("pl", { hour: "2-digit", minute: "2-digit" })})`;
 }
@@ -326,6 +328,15 @@ function rysujSzczegoly() {
 const otworzSzcz = () => { rysujSzczegoly(); $("#szczegoly").classList.remove("ukryte"); $("#szczegoly").scrollTop = 0; document.body.style.overflow = "hidden"; };
 const zamknijSzcz = () => { $("#szczegoly").classList.add("ukryte"); document.body.style.overflow = ""; };
 $("#pokaz-szcz").onclick = otworzSzcz;
+$("#otwarcia-lista").addEventListener("click", async e => {
+  const b = e.target.closest(".usun");
+  if (!b) return;
+  if (!confirm(`Usunąć otwarcie ${czas(b.dataset.czas)} (dzień ${b.dataset.nr})? Użyj, jeśli to byłeś Ty.`)) return;
+  const r = await fetch("/api/admin/otwarcie/usun", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nr: b.dataset.nr, czas: b.dataset.czas }) });
+  if (!r.ok) alert("Nie udało się usunąć.");
+  await odswiezOtwarcia();
+});
 $("#staty").onclick = otworzSzcz;
 $("#zamknij-szcz").onclick = zamknijSzcz;
 document.addEventListener("keydown", e => { if (e.key === "Escape") zamknijSzcz(); });
