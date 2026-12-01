@@ -29,6 +29,8 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 
 - Wejście z jej linku `?k=` kasuje ciasteczko admina (inaczej telefon Antka z oboma ciasteczkami był adminem i otwarcia się nie liczyły). „Wyczyść otwarte” podbija `stan.reset_nr` → kluczyk znowu na każdym urządzeniu.
 
+- Tryb admina tylko przez jawny adres: `podglad()` = admin + (`?ona=1` | `?test=1` | `?dzien=`). Zwykły `/` nawet z ciasteczkiem admina = jej widok (liczy otwarcia, push do Antka, bez „Pomiń”, kłódki). Przycisk „Otwórz apkę (admin)” usunięty z panelu.
+
 ## Otwarte
 - Antek wypełnia 24 okienka w `/admin` (do 1.12).
 - Antek: włączyć powiadomienia w apce jako admin (na razie tylko jej urządzenie ma push), żeby dostawać info o jej otwarciach.
@@ -36,6 +38,7 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 - Prezent nr 2: karta „Wkrótce” czeka na pomysł.
 
 ## Dziennik
+- 2026-12-01 (11): Druga naprawa liczenia: admin rozpoznawany po adresie, nie tylko po ciasteczku. Kopia ~/kopie/2026-12-01-licznik2.
 - 2026-12-01 (10): Naprawa liczenia otwarć (ciasteczko admina przy jej linku), reset postępów (reset_nr=1). Kopia ~/kopie/2026-12-01-licznik.
 - 2026-12-01 (9): Tryb testowy, „Pomiń”, kluczyk raz na dzień. Kopia ~/kopie/2026-12-01-podglady.
 - 2026-12-01 (8): Kłódka na przyszłych dniach + animacja kluczyka przy odblokowaniu. Kopia ~/kopie/2026-12-01-klodka.

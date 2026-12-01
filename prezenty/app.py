@@ -114,8 +114,15 @@ def tryb_test():
     return jest_admin() and request.args.get("test") == "1"
 
 
+def podglad():
+    """podgląd admina tylko przez jawny adres (?ona=1, ?test=1, ?dzien=…); zwykły adres apki = dokładnie jej widok:
+    otwarcia się liczą, idzie push do Antka, brak „Pomiń” (nawet gdy w przeglądarce jest ciasteczko admina)"""
+    return jest_admin() and (jak_ona() or tryb_test() or bool(request.args.get("dzien")))
+
+
 def widok_admina():
-    return jest_admin() and not jak_ona()
+    """przyszłe dni otwarte od razu: tylko tryb testowy i podgląd konkretnego dnia"""
+    return jest_admin() and (tryb_test() or bool(request.args.get("dzien"))) and not jak_ona()
 
 
 def ma_dostep():
@@ -258,7 +265,7 @@ def api_stan():
     return jsonify({
         "dostep": True, "admin": widok_admina(), "jak_ona": jak_ona(), "tytul": p.get("tytul"), "imie": p.get("imie", ""),
         "teraz": t.isoformat(), "dzis": (dzis or t.date()).isoformat(), "symulacja": bool(dzis),
-        "test": tryb_test(), "podglad": jest_admin(), "reset": stan().get("reset_nr", 0),
+        "test": tryb_test(), "podglad": podglad(), "reset": stan().get("reset_nr", 0),
         "adwent": {"rok": rok, "start": start.isoformat(), "kafelki": kafelki(dzis, admin=tryb_test()),
                    "otwartych": sum(1 for k in kafelki(dzis) if k["otwarte"]), "nieotwarte": nieotwarte(dzis)},
         "vapid": klucze()["vapid_pub"],
@@ -276,7 +283,7 @@ def api_dzien(nr):
         return jsonify({"zamkniete": True}), 403
     t = dict(a["dni"].get(str(nr), {}))
     t["nr"] = nr
-    if not jest_admin():
+    if not podglad():
         zapisz_otwarcie(nr, t.get("emoji") or "🎁")
     t["nieotwarte"] = nieotwarte(dzis)
     return jsonify(t)
