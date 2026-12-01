@@ -14,6 +14,11 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 - Jej otwarcia: `stan.json` → `otwarcia` (nr → lista czasów; ponowne pobranie <20 s = to samo otwarcie).
   Push do urządzeń admina przy każdym otwarciu, o kolejnych tego samego dnia najwyżej co 5 min.
 
+- Każde jej otwarcie zapisane z godziną (`stan.otwarcia`, podwójne stuknięcie w 3 s = jedno); panel: lista per dzień.
+- Dzień odblokowuje się o 00:00 czasu Warszawy (klient ustawia budzik na północ, odliczanie na jutrzejszym kafelku). Push do niej nadal 8:00.
+- Pierwsze otwarcie dnia = animacja rozpakowania prezentu (stuknięcie), z `prefers-reduced-motion` bez animacji.
+- **Klucze (`klucze.json`) i linki NIE do zmiany: Tosia ma apkę zainstalowaną.**
+
 ## Otwarte
 - Antek wypełnia 24 okienka w `/admin` (do 1.12).
 - Antek: włączyć powiadomienia w apce jako admin (na razie tylko jej urządzenie ma push), żeby dostawać info o jej otwarciach.
@@ -21,5 +26,6 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 - Prezent nr 2: karta „Wkrótce” czeka na pomysł.
 
 ## Dziennik
+- 2026-12-01 (2): Animacje (rozpakowanie, wejście okna, odblokowanie kafelka), odblokowanie o północy z odliczaniem, pełna historia otwarć w panelu. Wdrożone (kopia ~/kopie/2026-12-01-animacje).
 - 2026-12-01: Galeria kilku zdjęć, dzień 1 przygotowany, tryb „Zobacz jak u niej”, licznik jej otwarć z pushem do Antka. Wdrożone na Pi 04:59 (kopia ~/kopie/2026-12-01-galeria).
 - 2026-11-26: Zbudowana apka (start + kalendarz adwentowy + admin), wdrożona na Pi, Funnel :10000.

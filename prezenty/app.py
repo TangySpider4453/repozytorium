@@ -270,7 +270,7 @@ def api_dzien(nr):
     return jsonify(t)
 
 
-POWTORKA_S = 20          # ponowne pobranie w ciągu 20 s (odświeżenie, podwójne stuknięcie) to nie nowe otwarcie
+POWTORKA_S = 3           # zapisuje każde otwarcie; tylko podwójne stuknięcie w ciągu 3 s liczy się raz
 CISZA_PUSH_S = 5 * 60    # o kolejnych otwarciach tego samego dnia push do Antka najwyżej co 5 min (licznik i tak rośnie)
 
 
@@ -282,7 +282,7 @@ def zapisz_otwarcie(nr, emoji):
         if lista and (t - dt.datetime.fromisoformat(lista[-1])).total_seconds() < POWTORKA_S:
             return
         lista.append(t.isoformat(timespec="seconds"))
-        del lista[:-200]
+        del lista[:-2000]
         s["otwarte"].setdefault(str(nr), lista[0])
         ostatni = s.setdefault("push_admin", {}).get(str(nr))
         wysylac = len(lista) == 1 or not ostatni or (t - dt.datetime.fromisoformat(ostatni)).total_seconds() >= CISZA_PUSH_S

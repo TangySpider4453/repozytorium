@@ -20,6 +20,8 @@ async function wczytaj() {
   const r = await fetch("/api/stan" + symulacja, { cache: "no-store" });
   if (r.status === 401) { $("#zamek").classList.remove("ukryte"); $("#aplikacja").classList.add("ukryte"); return; }
   S = await r.json();
+  S.skos = Date.parse(S.teraz) - Date.now();             // różnica zegara telefonu i Pi
+  ustawPolnoc();
   $("#zamek").classList.add("ukryte");
   $("#aplikacja").classList.remove("ukryte");
   rysujStart();
@@ -92,12 +94,31 @@ async function zapiszPush(pytaj) {
   } catch (e) { console.warn("push", e); }
 }
 
+// ---------------------------------------------------------------- północ: nowe okienko dokładnie o 00:00
+const ruch = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
+const terazPi = () => Date.now() + (S ? S.skos : 0);
+const polnoc = () => Date.parse(`${S.dzis}T00:00:00${S.teraz.slice(-6)}`) + 86400000;   // następna doba wg czasu w Polsce
+let budzik = null;
+function ustawPolnoc() {
+  clearTimeout(budzik);
+  if (S.symulacja) return;
+  const za = polnoc() - terazPi();
+  if (za > 0 && za < 2 * 86400000) budzik = setTimeout(wczytaj, za + 800);
+}
+const hms = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
+setInterval(() => {
+  if (!S || document.hidden) return;
+  document.querySelectorAll("[data-odlicz]").forEach(el => { el.textContent = "za " + hms(polnoc() - terazPi()); });
+}, 1000);
+
 // ---------------------------------------------------------------- kalendarz
 function kafel(k, i) {
   const opoz = `style="animation-delay:${Math.min(i, 24) * 25}ms"`;
   if (k.status === "dzis") {
     const nowy = !k.otwarte;
-    return `<button class="kafel kafel-dzis ${nowy ? "nowy" : ""}" data-nr="${k.nr}" ${opoz} type="button">
+    const swiezy = !S.symulacja && localStorage.getItem("ostatni_dzis") !== String(k.nr);   // pierwszy raz widzi ten dzień
+    if (swiezy) localStorage.setItem("ostatni_dzis", k.nr);
+    return `<button class="kafel kafel-dzis ${nowy ? "nowy" : ""} ${swiezy && ruch() ? "swiezy" : ""}" data-nr="${k.nr}" ${opoz} type="button">
       <span class="kafel-plakietka">${nowy ? "DZIŚ · OTWÓRZ" : "DZIŚ"}</span>
       <span class="kafel-emoji">${k.otwarte ? esc(k.emoji) : "🎁"}</span>
       <span class="kafel-nr">${k.nr}</span>
@@ -106,8 +127,9 @@ function kafel(k, i) {
   }
   if (k.status === "wkrotce") {
     const za = k.za_dni === 1 ? "jutro" : `za ${k.za_dni} ${odmiana(k.za_dni, "dzień", "dni", "dni")}`;
+    const licz = k.za_dni === 1 && !S.symulacja;          // jutrzejsze: odliczanie do północy
     return `<button class="kafel kafel-wkrotce" data-nr="${k.nr}" data-wkrotce ${opoz} type="button" aria-label="Okienko ${k.nr}, ${za}">
-      ${ZAMEK}<span class="kafel-nr">${k.nr}</span><span class="kafel-dol">${za}</span></button>`;
+      ${ZAMEK}<span class="kafel-nr">${k.nr}</span><span class="kafel-dol" ${licz ? "data-odlicz" : ""}>${licz ? "za " + hms(polnoc() - terazPi()) : za}</span></button>`;
   }
   return `<button class="kafel kafel-minione ${k.otwarte ? "" : "nieotwarte"}" data-nr="${k.nr}" ${opoz} type="button">
     <span class="kafel-emoji">${k.otwarte ? esc(k.emoji) : "🎁"}</span><span class="kafel-nr">${k.nr}</span>
@@ -160,11 +182,44 @@ $("#sekcje").addEventListener("click", e => {
   otworz(+b.dataset.nr);
 });
 
+function rozpakuj(nr) {          // prezent na środku; stuknięcie → trzęsie się, wieko leci, błysk
+  return new Promise(gotowe => {
+    const o = document.createElement("div");
+    o.className = "otwieranie";
+    const iskry = Array.from({ length: 18 }, (_, i) => {
+      const a = i / 18 * 6.283 + Math.random() * .3, d = 120 + Math.random() * 120;
+      return `<i class="iskra" style="--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d}px"></i>`;
+    }).join("");
+    o.innerHTML = `<div class="promienie"></div><div class="otw-srodek">
+      <div class="prezent"><div class="prezent-wieko"></div><div class="prezent-pudlo"></div></div>
+      <p class="otw-napis"><b>Okienko ${nr}</b>Stuknij w prezent, żeby go otworzyć</p></div>
+      <div class="blask"></div>${iskry}`;
+    document.body.appendChild(o);
+    document.body.style.overflow = "hidden";
+    o.addEventListener("click", () => {
+      if (o.classList.contains("start")) return;
+      o.classList.add("start");
+      navigator.vibrate?.([15, 60, 15, 60, 30]);
+      gotowe(() => { o.classList.add("koniec"); setTimeout(() => o.remove(), 460); });
+    });
+  });
+}
+const czekaj = ms => new Promise(r => setTimeout(r, ms));
+
 async function otworz(nr) {
   const k = S.adwent.kafelki.find(x => x.nr === nr);
+  let schowaj = null, animacja = null;
+  if (!k.otwarte && ruch()) {
+    schowaj = await rozpakuj(nr);               // liczy się jako otwarcie dopiero po stuknięciu w prezent
+    animacja = czekaj(1500);
+  }
   const r = await fetch(`/api/dzien/${nr}${symulacja}`, { cache: "no-store" });
-  if (!r.ok) return;
+  if (!r.ok) { schowaj?.(); document.body.style.overflow = ""; return; }
   const d = await r.json();
+  if (animacja) {                                // w trakcie animacji zdjęcia już się ładują
+    String(d.plik || "").split("|").filter(f => /\.(jpe?g|png|webp|gif)$/i.test(f)).forEach(f => { new Image().src = "/pliki/" + encodeURIComponent(f); });
+    await animacja;
+  }
   $("#okno-data").textContent = `Okienko ${nr} · ${dataPl(k.data)}`;
   $("#okno-emoji").textContent = d.emoji || "🎁";
   $("#okno-tytul").textContent = d.tytul || "";
@@ -193,7 +248,9 @@ async function otworz(nr) {
   l.classList.toggle("ukryte", !d.link);
   if (d.link) { l.href = d.link; l.textContent = d.link_tekst || "Otwórz"; }
   $("#okno").classList.remove("ukryte");
+  $(".okno-karta").scrollTop = 0;
   document.body.style.overflow = "hidden";
+  schowaj?.();
   if (!k.otwarte) { konfetti(); k.otwarte = true; S.adwent.otwartych++; }
   S.adwent.nieotwarte = d.nieotwarte;
   plakietka(d.nieotwarte);

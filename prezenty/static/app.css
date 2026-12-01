@@ -210,7 +210,7 @@ main {
 @media (min-width: 700px) { .okno-karta { border-radius: 28px; padding-bottom: 30px; animation-name: pojaw; } }
 @keyframes wysuw { from { transform: translateY(100%); } }
 @keyframes pojaw { from { transform: scale(.9); opacity: 0; } }
-.okno-x {
+.okno-x { z-index: 3;
   position: absolute; right: 14px; top: 12px; width: 38px; height: 38px; border-radius: 50%; border: 0; cursor: pointer;
   background: var(--szklo2); font-size: 24px; line-height: 1;
 }
@@ -239,3 +239,66 @@ main {
 .galeria-kropki { display: flex; justify-content: center; gap: 8px; margin: 10px 0 18px; }
 .galeria-kropki i { width: 7px; height: 7px; border-radius: 50%; background: rgba(247,239,228,.3); cursor: pointer; transition: background .2s, transform .2s; }
 .galeria-kropki i.akt { background: var(--zloto, #e9c47d); transform: scale(1.25); }
+
+/* zawartość okienka wchodzi po kolei */
+.okno-karta > .etykieta, .okno-tytul, .okno-plik, .okno-tekst, .okno-karta > .przycisk {
+  animation: wejscie .6s cubic-bezier(.2, .8, .2, 1) both;
+}
+.okno-karta > .etykieta { animation-delay: .12s; }
+.okno-tytul { animation-delay: .3s; }
+.okno-plik { animation-delay: .42s; }
+.okno-tekst { animation-delay: .56s; }
+.okno-karta > .przycisk { animation-delay: .7s; }
+
+/* rozpakowywanie prezentu (pierwsze otwarcie okienka) */
+.otwieranie { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, rgba(90, 30, 80, .92), rgba(10, 5, 20, .97) 70%);
+  animation: zanik .35s ease both; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+.otwieranie.koniec { animation: znikanie .45s ease forwards; }
+@keyframes znikanie { to { opacity: 0; } }
+.otw-srodek { display: grid; justify-items: center; gap: 34px; text-align: center; }
+.otw-napis { color: var(--krem2); font-size: 15px; letter-spacing: .02em; transition: opacity .3s; }
+.otw-napis b { display: block; font-family: var(--serif); font-size: 26px; color: var(--krem); font-weight: 600; margin-bottom: 4px; }
+.otwieranie.start .otw-napis { opacity: 0; }
+.prezent { position: relative; width: 170px; height: 170px; animation: bujanie 2.4s ease-in-out infinite; }
+.otwieranie.start .prezent { animation: trzes .75s ease-in-out both; }
+@keyframes bujanie { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-10px) rotate(2deg); } }
+@keyframes trzes {
+  0% { transform: scale(1); } 15% { transform: scale(1.05) rotate(-8deg); } 30% { transform: scale(1.05) rotate(8deg); }
+  45% { transform: scale(1.08) rotate(-6deg); } 60% { transform: scale(1.08) rotate(6deg); } 80% { transform: scale(.94, 1.06); } 100% { transform: scale(1); } }
+.prezent-pudlo { position: absolute; left: 14px; right: 14px; bottom: 0; height: 108px; border-radius: 14px;
+  background: linear-gradient(160deg, #d24a6e, #7a1838); box-shadow: inset 0 -14px 22px rgba(0, 0, 0, .28), 0 20px 50px rgba(0, 0, 0, .45); }
+.prezent-pudlo::before, .prezent-wieko::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 24px; margin-left: -12px;
+  background: linear-gradient(90deg, #c9954a, #f3d595 45%, #c9954a); }
+.prezent-wieko { position: absolute; left: 0; right: 0; top: 30px; height: 38px; border-radius: 12px; z-index: 2;
+  background: linear-gradient(160deg, #e45c7e, #962248); box-shadow: 0 6px 14px rgba(0, 0, 0, .3); }
+.prezent-wieko::after { content: ""; position: absolute; left: 50%; top: -30px; width: 70px; height: 34px; margin-left: -35px;
+  background:
+    radial-gradient(ellipse 15px 13px at 26% 60%, transparent 55%, #f3d595 57% 80%, transparent 82%),
+    radial-gradient(ellipse 15px 13px at 74% 60%, transparent 55%, #f3d595 57% 80%, transparent 82%),
+    radial-gradient(circle 7px at 50% 85%, #e9c47d 95%, transparent); }
+.otwieranie.start .prezent-wieko { animation: wieko .8s cubic-bezier(.25, .7, .3, 1) .7s forwards; }
+@keyframes wieko { 30% { transform: translateY(-40px) rotate(-6deg); } 100% { transform: translate(40px, -260px) rotate(-38deg); opacity: 0; } }
+.blask { position: absolute; left: 50%; top: 45%; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, #fff6dc 0%, #f3d595 35%, rgba(233, 196, 125, 0) 70%); pointer-events: none; }
+.otwieranie.start .blask { animation: blask 1.1s ease-in .75s forwards; }
+@keyframes blask { 0% { opacity: 0; transform: scale(.2); } 35% { opacity: 1; transform: scale(2.2); } 100% { opacity: 1; transform: scale(16); } }
+.promienie { position: absolute; left: 50%; top: 45%; width: 900px; height: 900px; margin: -450px 0 0 -450px; opacity: 0; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg, rgba(243, 213, 149, .22) 0 6deg, transparent 6deg 20deg);
+  -webkit-mask: radial-gradient(circle, #000 10%, transparent 60%); mask: radial-gradient(circle, #000 10%, transparent 60%); }
+.otwieranie.start .promienie { animation: promienie 1.6s ease-out .7s forwards; }
+@keyframes promienie { 0% { opacity: 0; transform: rotate(0) scale(.4); } 30% { opacity: 1; } 100% { opacity: 1; transform: rotate(70deg) scale(1.2); } }
+.iskra { position: absolute; left: 50%; top: 45%; width: 8px; height: 8px; margin: -4px; border-radius: 50%;
+  background: #fff3cf; box-shadow: 0 0 10px #f3d595; opacity: 0; pointer-events: none; }
+.otwieranie.start .iskra { animation: iskra 1s cubic-bezier(.2, .7, .3, 1) .78s forwards; }
+@keyframes iskra { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(.3); } }
+
+/* nowe okienko o północy / pierwsze wejście danego dnia */
+.kafel-dzis.swiezy { animation: odblokuj 1.1s cubic-bezier(.2, .9, .3, 1.2) both; }
+@keyframes odblokuj {
+  0% { opacity: 0; transform: perspective(700px) rotateX(35deg) scale(.8); filter: brightness(2); }
+  60% { opacity: 1; transform: perspective(700px) rotateX(-4deg) scale(1.03); box-shadow: 0 0 60px rgba(243, 213, 149, .55); }
+  100% { transform: none; filter: none; } }
+.kafel-dzis.nowy .kafel-emoji { display: inline-block; animation: dzwon 2.8s ease-in-out 1.2s infinite; transform-origin: 50% 20%; }
+@keyframes dzwon { 0%, 70%, 100% { transform: rotate(0); } 75% { transform: rotate(-14deg); } 80% { transform: rotate(12deg); } 85% { transform: rotate(-8deg); } 90% { transform: rotate(4deg); } }
+.kafel-wkrotce [data-odlicz] { font-variant-numeric: tabular-nums; color: var(--zloto); }
