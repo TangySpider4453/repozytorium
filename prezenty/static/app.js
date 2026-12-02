@@ -560,7 +560,7 @@ async function otworz(nr, nakl = null) {
   const media = String(d.plik || "").split("|").map(x => x.trim()).filter(Boolean);   // kilka plików: "a.jpg|b.jpg"
   const el = f => {
     const u = "/pliki/" + encodeURIComponent(f);
-    if (/\.(mp4|mov)$/i.test(f)) return `<video src="${u}" controls playsinline></video>`;
+    if (/\.(mp4|mov)$/i.test(f)) return `<video src="${u}#t=0.1" controls playsinline preload="metadata"></video>`;   // #t=0.1: iPhone pokazuje 1. klatkę
     if (/\.(mp3|m4a)$/i.test(f)) return `<audio src="${u}" controls></audio>`;
     return `<img src="${u}" alt="" loading="lazy">`;
   };

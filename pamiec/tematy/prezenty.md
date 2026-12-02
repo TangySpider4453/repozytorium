@@ -44,6 +44,7 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 - Prezent nr 2: karta „Wkrótce” czeka na pomysł.
 
 ## Dziennik
+- 2026-12-02 (3): Filmy: limit 600 MB, po wgraniu ffmpeg -c copy bez metadanych (GPS) + faststart, w apce 1. klatka (#t=0.1). Dzień 3 = filmik (głosówka przeniesiona na dzień 4). Kopia ~/kopie/2026-12-02-filmik.
 - 2026-12-02 (2): Głosówki (nagrywanie w panelu, odtwarzacz w okienku). Kopia ~/kopie/2026-12-02-glosowka.
 - 2026-12-02: Dzień 3 — ludzik-prezent z bukietem piwonii + motyw piwonie. Tekst dnia 3 czeka na Antka. Kopia ~/kopie/2026-12-02-ludzik.
 - 2026-12-01 (18): Zmieniacz czasu na dole w podglądach admina (◀ ▶ +7, kalendarz, 🔓 = wszystko odblokowane); dzień → `?ona=1&dzien=…` (jej widok na ten dzień, kluczyk zawsze). Kopia ~/kopie/2026-12-01-zegar.

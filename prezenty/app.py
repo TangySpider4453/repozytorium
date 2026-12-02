@@ -30,7 +30,7 @@ log = logging.getLogger("prezenty")
 app = Flask(__name__, static_folder=None)
 from werkzeug.middleware.proxy_fix import ProxyFix   # noqa: E402  (tailscale serve: prawdziwy host i https)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
-app.config["MAX_CONTENT_LENGTH"] = 60 * 1024 * 1024
+app.config["MAX_CONTENT_LENGTH"] = 600 * 1024 * 1024   # filmy z iPhone’a bywają duże
 BLOKADA = threading.RLock()
 
 
@@ -368,7 +368,23 @@ def admin_plik():
     PLIKI.mkdir(parents=True, exist_ok=True)
     nazwa = f"{int(time.time())}-{secrets.token_hex(3)}{roz}"
     f.save(PLIKI / nazwa)
+    if roz in (".mov", ".mp4"):
+        _wideo_bez_metadanych(PLIKI / nazwa)
     return jsonify({"plik": nazwa})
+
+
+def _wideo_bez_metadanych(sciezka):
+    """film: bez lokalizacji GPS i innych metadanych, start od razu (faststart); bez ponownego kodowania"""
+    import subprocess
+    tmp = sciezka.with_name("tmp-" + sciezka.name)
+    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(sciezka), "-map", "0:v", "-map", "0:a?", "-c", "copy",
+                        "-map_metadata", "-1", "-map_metadata:s", "-1", "-movflags", "+faststart", str(tmp)],
+                       capture_output=True, text=True, timeout=600)
+    if r.returncode == 0 and tmp.exists() and tmp.stat().st_size > 0:
+        os.replace(tmp, sciezka)
+    else:
+        log.warning("wideo metadane: %s", r.stderr[-300:])
+        tmp.unlink(missing_ok=True)
 
 
 AUDIO_WEJSCIE = {".m4a", ".mp3", ".wav", ".ogg", ".opus", ".aac", ".webm", ".caf", ".mp4", ".3gp", ".amr"}
