@@ -191,6 +191,7 @@ async function wczytaj() {
       <label>Treść</label><textarea data-p="tekst">${esc(d.tekst)}</textarea>
       <div class="dwa" style="grid-template-columns:1fr"><div><label>Ciekawostka: nagłówek (rozwijana, z ☝️)</label><input data-p="ciekawostka_tytul" value="${esc(d.ciekawostka_tytul)}" placeholder="Ciekawostka"></div></div>
       <label>Ciekawostka: treść (puste = brak)</label><textarea data-p="ciekawostka" style="min-height:60px">${esc(d.ciekawostka)}</textarea>
+      ${d.gra === "ludzik" ? `<label>Co mówi prezent-ludzik (dymek przy kwiatach)</label><input data-p="ludzik_mowi" value="${esc(d.ludzik_mowi)}">` : ""}
       <label>🎙️ Głosówka</label>
       ${d.glosowka ? `<audio controls preload="none" src="/pliki/${encodeURIComponent(d.glosowka)}" style="width:100%;margin:2px 0 6px"></audio>` : ""}
       <div class="wiersz"><button class="drugi" type="button" data-nagraj>🎙️ ${d.glosowka ? "Nagraj od nowa" : "Nagraj"}</button>

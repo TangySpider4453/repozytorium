@@ -44,6 +44,7 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 - Prezent nr 2: karta „Wkrótce” czeka na pomysł.
 
 ## Dziennik
+- 2026-12-02 (4): Ludzik „mówi” (dymek, litera po literze) z pola `ludzik_mowi` (też w kafelku jako `mowi`, panel ma pole). Dzień 3: dymek „Antek kazał przekazać: Bukiet dla Ciebie 💐”, tytuł okienka „Dla Ciebie 💗”, filmik 4:14 (210 MB, h264, streaming 206 OK). Kopia ~/kopie/2026-12-02-mowa.
 - 2026-12-02 (3): Filmy: limit 600 MB, po wgraniu ffmpeg -c copy bez metadanych (GPS) + faststart, w apce 1. klatka (#t=0.1). Dzień 3 = filmik (głosówka przeniesiona na dzień 4). Kopia ~/kopie/2026-12-02-filmik.
 - 2026-12-02 (2): Głosówki (nagrywanie w panelu, odtwarzacz w okienku). Kopia ~/kopie/2026-12-02-glosowka.
 - 2026-12-02: Dzień 3 — ludzik-prezent z bukietem piwonii + motyw piwonie. Tekst dnia 3 czeka na Antka. Kopia ~/kopie/2026-12-02-ludzik.

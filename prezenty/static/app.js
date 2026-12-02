@@ -244,7 +244,7 @@ function nakladka(nr) {                 // ciemne tło z prezentem i kłódką
     e.stopPropagation();
     o.dataset.pomin = "1";
     o.querySelector(".klodka-miejsce")?.remove();
-    o.querySelectorAll(".ludzik-czesci, .bukiet, .bukiet-lot").forEach(e => e.remove());
+    o.querySelectorAll(".ludzik-czesci, .bukiet, .bukiet-lot, .dymek-mowy").forEach(e => e.remove());
     o.querySelectorAll(".prezent-ruch, .prezent, .prezent-wieko").forEach(e => { e.getAnimations().forEach(a => a.cancel()); e.style.animation = ""; });
     o.classList.remove("gra-ludzik");
     o.pomin?.();
@@ -284,7 +284,7 @@ async function kluczyk(o) {             // kluczyk wjeżdża, przekręca się, k
   void kd;
 }
 
-function rozpakuj(nr, gra = "", o = null) {   // kłódka → kluczyk → mechanika dnia (stuknięcie albo gra)
+function rozpakuj(nr, gra = "", o = null, mowi = "") {   // kłódka → kluczyk → mechanika dnia (stuknięcie albo gra)
   return new Promise(async gotowe => {
     o = o || nakladka(nr);
     const otworz = () => {
@@ -302,7 +302,7 @@ function rozpakuj(nr, gra = "", o = null) {   // kłódka → kluczyk → mechan
     if (gra) o.classList.add("gra-" + gra);
     o.querySelector(".otw-napis span").textContent = "Stuknij w prezent, żeby go otworzyć";   // gra to niespodzianka
     if (gra === "ucieka") return graUcieka(o, otworz);
-    if (gra === "ludzik") return graLudzik(o, otworz);
+    if (gra === "ludzik") return graLudzik(o, otworz, mowi);
     o.addEventListener("click", otworz);
   });
 }
@@ -400,7 +400,7 @@ const BUKIET = `<svg viewBox="0 0 100 124" aria-hidden="true">
 </svg>`;
 
 // dzień 3: prezent ożywa (oczka, rączki, nóżki), rozgląda się, podchodzi, wyjmuje bukiet piwonii; stuknięcie w kwiaty → zasłaniają ekran
-async function graLudzik(o, otworz) {
+async function graLudzik(o, otworz, mowi = "") {
   const pr = o.querySelector(".prezent"), ruchEl = o.querySelector(".prezent-ruch"), napis = o.querySelector(".otw-napis span");
   const wieko = o.querySelector(".prezent-wieko");
   o.classList.add("gra-ludzik");
@@ -455,10 +455,21 @@ async function graLudzik(o, otworz) {
   await reka(rP, -170, -25, 500);
   navigator.vibrate?.(15);
   if (koniec()) return;
+  // prezent „mówi” (dymek nad nim, litera po literze)
+  let dymek = null;
+  if (mowi) {
+    dymek = document.createElement("div");
+    dymek.className = "dymek-mowy";
+    o.querySelector(".otw-srodek").prepend(dymek);
+    for (const znak of [...mowi]) { if (koniec()) break; dymek.textContent += znak; await czekaj(/[ ,.:!?]/.test(znak) ? 90 : 45); }
+    await czekaj(500);
+  }
+  if (koniec()) return;
   napis.textContent = "Stuknij w kwiaty 💐";
   bukiet.classList.add("klikalny");
   await new Promise(r => bukiet.addEventListener("pointerdown", e => { e.stopPropagation(); r(); }, { once: true }));
   if (koniec()) return;
+  dymek?.animate([{ opacity: 1 }, { opacity: 0, transform: "translate(-50%, -10px)" }], { duration: 300, fill: "forwards" }).finished.then(() => dymek.remove());
   // kwiaty lecą do ekranu i zasłaniają ludzika
   const rc = bukiet.getBoundingClientRect(), W = innerWidth, H = innerHeight;
   const lot = document.createElement("div");
@@ -535,7 +546,7 @@ async function otworz(nr, nakl = null) {
   if (nakl && k.otwarte) { nakl.remove(); document.body.style.overflow = ""; nakl = null; }
   let schowaj = null, animacja = null;
   if (!k.otwarte && (ruch() || nakl)) {
-    schowaj = await rozpakuj(nr, k.gra, nakl);               // liczy się jako otwarcie dopiero po stuknięciu w prezent
+    schowaj = await rozpakuj(nr, k.gra, nakl, k.mowi);               // liczy się jako otwarcie dopiero po stuknięciu w prezent
     animacja = czekaj(1500);
   }
   const r = await fetch(`/api/dzien/${nr}${symulacja}`, { cache: "no-store" });
