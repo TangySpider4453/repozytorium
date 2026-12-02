@@ -244,6 +244,9 @@ function nakladka(nr) {                 // ciemne tło z prezentem i kłódką
     e.stopPropagation();
     o.dataset.pomin = "1";
     o.querySelector(".klodka-miejsce")?.remove();
+    o.querySelectorAll(".ludzik-czesci, .bukiet, .bukiet-lot").forEach(e => e.remove());
+    o.querySelectorAll(".prezent-ruch, .prezent, .prezent-wieko").forEach(e => { e.getAnimations().forEach(a => a.cancel()); e.style.animation = ""; });
+    o.classList.remove("gra-ludzik");
     o.pomin?.();
   });
   document.body.appendChild(o);
@@ -299,6 +302,7 @@ function rozpakuj(nr, gra = "", o = null) {   // kłódka → kluczyk → mechan
     if (gra) o.classList.add("gra-" + gra);
     o.querySelector(".otw-napis span").textContent = "Stuknij w prezent, żeby go otworzyć";   // gra to niespodzianka
     if (gra === "ucieka") return graUcieka(o, otworz);
+    if (gra === "ludzik") return graLudzik(o, otworz);
     o.addEventListener("click", otworz);
   });
 }
@@ -339,6 +343,110 @@ function zamkniety(k) {
     prezent.animate([{ transform: "scale(1)" }, { transform: "scale(.96)" }, { transform: "scale(1)" }], { duration: 180 });
     if (stuk % 2 === 0) { napis.textContent = docinki[(stuk / 2 - 1) % docinki.length]; docinek = Date.now() + 1800; }
   });
+}
+
+// ---------------------------------------------------------------- piwonie (SVG)
+function piwonia(cx, cy, r, jasna = "#fbdbe4", srednia = "#f4b6c8", ciemna = "#e58aa6") {
+  const platki = (n, odl, rx, ry, kol, obrot = 0) => Array.from({ length: n }, (_, i) => {
+    const a = obrot + i * 360 / n;
+    return `<ellipse cx="${cx}" cy="${cy - odl}" rx="${rx}" ry="${ry}" fill="${kol}" stroke="rgba(190,90,120,.25)" stroke-width=".6" transform="rotate(${a} ${cx} ${cy})"/>`;
+  }).join("");
+  return platki(9, r * .52, r * .42, r * .5, jasna) + platki(8, r * .34, r * .34, r * .4, srednia, 20)
+    + platki(6, r * .18, r * .24, r * .28, jasna, 10) + `<circle cx="${cx}" cy="${cy}" r="${r * .17}" fill="${ciemna}"/>`
+    + platki(5, r * .07, r * .12, r * .14, srednia, 30);
+}
+const BUKIET = `<svg viewBox="0 0 100 124" aria-hidden="true">
+  <path d="M50 120 L40 70 M50 120 L50 66 M50 120 L60 70" stroke="#5c8a4f" stroke-width="3" fill="none"/>
+  <ellipse cx="24" cy="62" rx="15" ry="6" fill="#6f9e5f" transform="rotate(-35 24 62)"/><ellipse cx="78" cy="60" rx="15" ry="6" fill="#6f9e5f" transform="rotate(35 78 60)"/>
+  <ellipse cx="50" cy="28" rx="14" ry="5" fill="#7fae6d" transform="rotate(-80 50 28)"/>
+  ${piwonia(30, 50, 20)}${piwonia(70, 48, 20, "#fde6ec", "#f7c2d1", "#ec98b2")}${piwonia(50, 32, 22, "#fce0e8", "#f5bccc", "#e68fab")}
+  <path d="M26 72 L50 122 L74 72 Z" fill="#fff6f1" stroke="#efc9d3" stroke-width="1.5"/>
+  <path d="M30 76 L50 118 L50 76 Z" fill="rgba(240,200,212,.35)"/>
+  <path d="M44 92 q-12 -6 -14 4 q10 4 14 -4 q12 -6 14 4 q-10 4 -14 -4" fill="#f08fab"/><circle cx="44" cy="92" r="2.6" fill="#e27397"/>
+</svg>`;
+
+// dzień 3: prezent ożywa (oczka, rączki, nóżki), rozgląda się, podchodzi, wyjmuje bukiet piwonii; stuknięcie w kwiaty → zasłaniają ekran
+async function graLudzik(o, otworz) {
+  const pr = o.querySelector(".prezent"), ruchEl = o.querySelector(".prezent-ruch"), napis = o.querySelector(".otw-napis span");
+  const wieko = o.querySelector(".prezent-wieko");
+  o.classList.add("gra-ludzik");
+  o.querySelector(".prezent-pudlo").insertAdjacentHTML("beforebegin", `<div class="bukiet">${BUKIET}</div>`);
+  pr.insertAdjacentHTML("beforeend", `<div class="ludzik-czesci">
+    <div class="oczy"><i class="oko"><b></b></i><i class="oko"><b></b></i></div>
+    <div class="reka lewa"><i></i></div><div class="reka prawa"><i></i></div>
+    <div class="noga lewa"></div><div class="noga prawa"></div></div>`);
+  const bukiet = o.querySelector(".bukiet"), oczy = o.querySelector(".oczy"), zrenice = [...o.querySelectorAll(".oko b")];
+  const [rL, rP] = o.querySelectorAll(".reka"), nogi = [...o.querySelectorAll(".noga")];
+  const koniec = () => o.classList.contains("start") || !o.isConnected;
+  const A = (el, kl, ms, ease = "cubic-bezier(.3,1.25,.5,1)") => el.animate(kl, { duration: ms, easing: ease, fill: "forwards" }).finished;
+  const reka = (el, a, b, ms, sy = 1) => A(el, [{ transform: `rotate(${a}deg) scaleY(${sy})` }, { transform: `rotate(${b}deg) scaleY(1)` }], ms, "ease-in-out");
+  const buk = (x, y, s, r = 0) => ({ transform: `translate(${x - 40}px, ${y - 48}px) scale(${s}) rotate(${r}deg)` });
+  bukiet.style.transform = buk(85, 112, .55).transform;
+  pr.style.animation = "none";
+  napis.textContent = "…";
+  await czekaj(900); if (koniec()) return;
+  // wysuwa oczka, rączki i nóżki
+  navigator.vibrate?.(10);
+  A(oczy, [{ transform: "scale(0)" }, { transform: "scale(1)" }], 450);
+  nogi.forEach(n => A(n, [{ transform: "scaleY(0)" }, { transform: "scaleY(1)" }], 400));
+  reka(rL, 25, 25, 420, 0); await reka(rP, -25, -25, 420, 0);
+  napis.textContent = "👀";
+  // rozgląda się
+  for (const [x, y] of [[-5, 0], [5, 0], [-4, -3], [0, 0]]) { zrenice.forEach(z => z.style.setProperty("--p", `translate(${x}px, ${y}px)`)); await czekaj(420); if (koniec()) return; }
+  // kręci się (podskok w lewo i w prawo, potem obrót)
+  await A(pr, [{ transform: "none" }, { transform: "translateY(-16px) rotate(-10deg)" }, { transform: "none" },
+    { transform: "translateY(-16px) rotate(10deg)" }, { transform: "none" }], 1100, "ease-in-out");
+  await A(pr, [{ transform: "scaleX(1)" }, { transform: "scaleX(.08)" }, { transform: "scaleX(1)" }, { transform: "scaleX(.08)" }, { transform: "scaleX(1)" }], 900, "ease-in-out");
+  if (koniec()) return;
+  // podchodzi bliżej ekranu (krok za krokiem)
+  const kroki = nogi.map((n, i) => n.animate([{ transform: "rotate(0)" }, { transform: `rotate(${i ? 22 : -22}deg)` }, { transform: "rotate(0)" }, { transform: `rotate(${i ? -22 : 22}deg)` }, { transform: "rotate(0)" }],
+    { duration: 520, iterations: 3 }));
+  pr.animate([{ transform: "translateY(0)" }, { transform: "translateY(-6px)" }, { transform: "translateY(0)" }], { duration: 260, iterations: 6 });
+  await A(ruchEl, [{ transform: "translateY(0) scale(1)" }, { transform: "translateY(-26px) scale(1.3)" }], 1560, "ease-out");
+  kroki.forEach(k => k.cancel());
+  if (koniec()) return;
+  napis.textContent = "Ma coś dla Ciebie… 💝";
+  // jedna ręka podnosi pokrywkę, druga sięga do środka
+  reka(rP, -25, -170, 650);
+  await czekaj(320);
+  A(wieko, [{ transform: "none" }, { transform: "translate(16px, -44px) rotate(14deg)" }], 600, "ease-out");
+  await reka(rL, 25, 215, 700);
+  await czekaj(200); if (koniec()) return;
+  // wyjmuje bukiet piwonii
+  await A(bukiet, [buk(85, 112, .55), buk(62, 8, .85)], 700, "ease-out");
+  reka(rL, 215, 150, 650);
+  await A(bukiet, [buk(62, 8, .85), buk(-18, 22, 1, -12)], 650, "ease-in-out");
+  // zamyka pokrywkę
+  A(wieko, [{ transform: "translate(16px, -44px) rotate(14deg)" }, { transform: "none" }], 450, "cubic-bezier(.5,0,.6,1.4)");
+  await reka(rP, -170, -25, 500);
+  navigator.vibrate?.(15);
+  if (koniec()) return;
+  napis.textContent = "Stuknij w kwiaty 💐";
+  bukiet.classList.add("klikalny");
+  await new Promise(r => bukiet.addEventListener("pointerdown", e => { e.stopPropagation(); r(); }, { once: true }));
+  if (koniec()) return;
+  // kwiaty lecą do ekranu i zasłaniają ludzika
+  const rc = bukiet.getBoundingClientRect(), W = innerWidth, H = innerHeight;
+  const lot = document.createElement("div");
+  lot.className = "bukiet-lot"; lot.innerHTML = BUKIET;
+  Object.assign(lot.style, { left: rc.left + "px", top: rc.top + "px", width: rc.width + "px", height: rc.height + "px" });
+  o.appendChild(lot); bukiet.remove();
+  napis.textContent = "";
+  const skala = Math.max(W / rc.width, H / rc.height) * 2.6;
+  const dx = W / 2 - (rc.left + rc.width / 2), dy = H / 2 - (rc.top + rc.height * .4);
+  await lot.animate([{ transform: "translate(0,0) scale(1)" }, { transform: `translate(${dx}px, ${dy}px) scale(${skala})` }],
+    { duration: 1000, easing: "cubic-bezier(.5,0,.3,1)", fill: "forwards" }).finished;
+  // za kwiatami: ludzik znowu zwykłym prezentem
+  o.querySelector(".ludzik-czesci")?.remove();
+  [ruchEl, pr, wieko].forEach(e => e.getAnimations().forEach(a => a.cancel()));
+  pr.style.animation = "";
+  o.classList.remove("gra-ludzik");
+  await czekaj(250);
+  await lot.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 650, easing: "ease-out", fill: "forwards" }).finished;
+  lot.remove();
+  if (koniec()) return;
+  napis.textContent = "Stuknij w prezent, żeby go otworzyć";
+  setTimeout(() => o.addEventListener("click", otworz), 50);
 }
 
 // dzień 2: mały prezent ucieka 8 razy, potem wraca duży na środek i trzeba zbić mu HP (15 stuknięć)
@@ -459,11 +567,20 @@ async function otworz(nr, nakl = null) {
   const l = $("#okno-link");
   l.classList.toggle("ukryte", !d.link);
   if (d.link) { l.href = d.link; l.textContent = d.link_tekst || "Otwórz"; }
-  $("#okno").classList.remove("ukryte");
+  const okno = $("#okno");
+  [...okno.classList].filter(c => c.startsWith("motyw-")).forEach(c => okno.classList.remove(c));
+  okno.querySelectorAll(".ozdoba").forEach(e => e.remove());
+  if (d.motyw) {
+    okno.classList.add("motyw-" + d.motyw);
+    if (d.motyw === "piwonie") $(".okno-karta").insertAdjacentHTML("afterbegin",
+      `<svg class="ozdoba lewa" viewBox="0 0 100 100" aria-hidden="true">${piwonia(38, 40, 30)}${piwonia(78, 16, 16, "#fde6ec", "#f7c2d1", "#ec98b2")}</svg>
+       <svg class="ozdoba prawa" viewBox="0 0 100 100" aria-hidden="true">${piwonia(62, 40, 30, "#fde6ec", "#f7c2d1", "#ec98b2")}${piwonia(22, 18, 15)}</svg>`);
+  }
+  okno.classList.remove("ukryte");
   $(".okno-karta").scrollTop = 0;
   document.body.style.overflow = "hidden";
   schowaj?.();
-  if (!k.otwarte) { konfetti(); if (!S.test) { k.otwarte = true; S.adwent.otwartych++; } }
+  if (!k.otwarte) { konfetti(d.motyw === "piwonie" ? ["#fbdbe4", "#f4b6c8", "#fde6ec", "#ffffff", "#e58aa6"] : undefined); if (!S.test) { k.otwarte = true; S.adwent.otwartych++; } }
   S.adwent.nieotwarte = d.nieotwarte;
   plakietka(d.nieotwarte);
 }
@@ -515,12 +632,12 @@ function snieg() {
   klatka();
 }
 
-function konfetti() {
+function konfetti(wlasne) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const c = $("#konfetti"), x = c.getContext("2d");
   const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
   c.width = W * dpr; c.height = H * dpr; x.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const kolory = ["#e9c47d", "#f7efe4", "#c43c62", "#f3d595", "#8fb7a5"];
+  const kolory = wlasne || ["#e9c47d", "#f7efe4", "#c43c62", "#f3d595", "#8fb7a5"];
   const p = Array.from({ length: 120 }, () => ({
     x: W / 2, y: H * .45, vx: (Math.random() - .5) * 14, vy: -Math.random() * 14 - 4,
     r: Math.random() * 6.28, vr: (Math.random() - .5) * .3, w: Math.random() * 6 + 4, k: kolory[Math.random() * 5 | 0] }));

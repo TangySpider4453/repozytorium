@@ -376,3 +376,51 @@ img { -webkit-user-drag: none; }
 .zegar-data input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; }
 body.z-zegarem { padding-bottom: 80px; }
 body:has(.otwieranie) .zegar, body:has(#okno:not(.ukryte)) .zegar { display: none; }
+
+/* dzień 3: ludzik-prezent z bukietem piwonii */
+.gra-ludzik { cursor: default; }
+.ludzik-czesci { position: absolute; inset: 0; pointer-events: none; }
+.oczy { position: absolute; left: 50%; top: 84px; width: 66px; margin-left: -33px; display: flex; justify-content: space-between; z-index: 4;
+  transform: scale(0); }
+.oko { width: 26px; height: 26px; border-radius: 50%; background: #fff; display: grid; place-items: center;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .12), 0 2px 5px rgba(0, 0, 0, .3); animation: mrug 3.4s infinite; }
+.oko b { width: 12px; height: 12px; border-radius: 50%; background: #2a1020; transform: var(--p, none); transition: transform .3s ease;
+  box-shadow: inset 3px 3px 0 rgba(255, 255, 255, .7); }
+@keyframes mrug { 0%, 90%, 100% { transform: scaleY(1); } 94% { transform: scaleY(.1); } }
+.reka { position: absolute; top: 98px; width: 10px; height: 58px; margin-left: -5px; border-radius: 6px; z-index: 4;
+  background: linear-gradient(90deg, #7a1838, #c2456a); transform-origin: 50% 4px; transform: rotate(0) scaleY(0); }
+.reka.lewa { left: 16px; } .reka.prawa { left: 154px; }
+.reka i { position: absolute; left: 50%; bottom: -9px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%;
+  background: #f3d595; box-shadow: inset -2px -2px 0 rgba(0, 0, 0, .15); }
+.noga { position: absolute; top: 164px; width: 11px; height: 30px; border-radius: 6px; background: linear-gradient(90deg, #7a1838, #b13a5f);
+  transform-origin: 50% 0; transform: scaleY(0); z-index: 0; }
+.noga.lewa { left: 56px; } .noga.prawa { left: 103px; }
+.noga::after { content: ""; position: absolute; bottom: -5px; left: -7px; width: 24px; height: 11px; border-radius: 12px 12px 5px 5px; background: #f3d595; }
+.bukiet { position: absolute; left: 0; top: 0; width: 80px; height: 99px; transform-origin: 50% 50%; z-index: 0; }
+.bukiet svg, .bukiet-lot svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .35)); }
+.bukiet.klikalny { cursor: pointer; pointer-events: auto; animation: kwiatPuls 1.2s ease-in-out infinite; }
+.bukiet.klikalny svg { animation: kwiatPuls2 1.2s ease-in-out infinite; }
+@keyframes kwiatPuls { 50% { } }
+@keyframes kwiatPuls2 { 50% { transform: scale(1.08); filter: drop-shadow(0 0 14px rgba(255, 190, 210, .9)); } }
+.bukiet-lot { position: fixed; z-index: 5; transform-origin: 50% 40%; pointer-events: none; }
+.gra-ludzik .prezent-wieko { z-index: 2; }
+
+/* motyw okienka: piwonie */
+.okno.motyw-piwonie .okno-karta { color: #6b2340;
+  background: radial-gradient(120% 60% at 50% 0%, rgba(255, 255, 255, .7), transparent 60%), linear-gradient(180deg, #fdeef2, #f6cfdb);
+  border-color: rgba(214, 120, 150, .5); }
+.okno.motyw-piwonie .okno-tytul { color: #6b2340; }
+.okno.motyw-piwonie .okno-tekst { color: #7d3a55; }
+.okno.motyw-piwonie .etykieta { color: #b5476e; }
+.okno.motyw-piwonie .okno-x { background: rgba(107, 35, 64, .1); color: #6b2340; }
+.okno.motyw-piwonie .ciekawostka { border-color: rgba(214, 120, 150, .45); background: rgba(255, 255, 255, .45); }
+.okno.motyw-piwonie .ciekawostka summary { color: #6b2340; }
+.okno.motyw-piwonie .ciekawostka p { color: #7d3a55; }
+.okno.motyw-piwonie .galeria-kropki i { background: rgba(107, 35, 64, .25); }
+.okno.motyw-piwonie .galeria-kropki i.akt { background: #d9708f; }
+.okno.motyw-piwonie .przycisk { background: linear-gradient(180deg, #f6a9bf, #e27397); color: #fff; }
+.ozdoba { position: absolute; top: -6px; width: 112px; height: 112px; pointer-events: none; z-index: 0; opacity: .95;
+  animation: wejscie .8s cubic-bezier(.2, .8, .2, 1) .2s both; }
+.ozdoba.lewa { left: -14px; } .ozdoba.prawa { right: 30px; }
+.okno.motyw-piwonie .okno-karta > :not(.ozdoba) { position: relative; z-index: 1; }
+.okno.motyw-piwonie .okno-karta > .okno-x { position: absolute; z-index: 3; }

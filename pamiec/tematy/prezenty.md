@@ -33,6 +33,8 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 
 - Treści dni: Antek prosi, żeby poprawiać błędy i dekorować tekst emotkami (w różnych miejscach), akapity przez puste linie. Pola dnia: `ciekawostka_tytul` + `ciekawostka` = rozwijana ramka z animowanym ☝️ pod tekstem. Zdjęcia: bez EXIF/GPS, max 1600 px, tylko Pi.
 
+- `gra: "ludzik"` (dzień 3): po kluczyku prezent wysuwa oczka/rączki/nóżki, rozgląda się, kręci, podchodzi, unosi pokrywkę, wyjmuje bukiet jasnoróżowych piwonii (SVG `piwonia()`), stuknięcie w kwiaty → lecą na ekran i zasłaniają, potem zwykły prezent do stuknięcia. Pole `motyw: "piwonie"` = różowe okienko z piwoniami w rogach i różowe konfetti.
+
 ## Otwarte
 - Antek wypełnia 24 okienka w `/admin` (do 1.12).
 - Antek: włączyć powiadomienia w apce jako admin (na razie tylko jej urządzenie ma push), żeby dostawać info o jej otwarciach.
@@ -40,6 +42,7 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 - Prezent nr 2: karta „Wkrótce” czeka na pomysł.
 
 ## Dziennik
+- 2026-12-02: Dzień 3 — ludzik-prezent z bukietem piwonii + motyw piwonie. Tekst dnia 3 czeka na Antka. Kopia ~/kopie/2026-12-02-ludzik.
 - 2026-12-01 (18): Zmieniacz czasu na dole w podglądach admina (◀ ▶ +7, kalendarz, 🔓 = wszystko odblokowane); dzień → `?ona=1&dzien=…` (jej widok na ten dzień, kluczyk zawsze). Kopia ~/kopie/2026-12-01-zegar.
 - 2026-12-01 (17): Kluczyk: obrót wg cos/sin, bok z 7 warstw (pełna grubość, bez podwójnego pierścienia). Dzień 1 poprawiony i ozdobiony emotkami, akapity. Kopia ~/kopie/2026-12-01-dzien1-ozdoby.
 - 2026-12-01 (16): Dzień 2 uzupełniony (🌸 „Kwitnące kaktusy”, 3 zdjęcia, ciekawostka, gra). Nowe pole „Ciekawostka” w apce i panelu. Kopia ~/kopie/2026-12-01-dzien2.
