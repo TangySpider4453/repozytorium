@@ -13,7 +13,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
 <link rel="icon" href="/static/ikona-192.png">
-<link rel="stylesheet" href="/static/app.css?v=18">
+<link rel="stylesheet" href="/static/app.css?v=19">
 </head>
 <body>
 <canvas id="snieg" aria-hidden="true"></canvas>
@@ -89,6 +89,12 @@
     <div class="okno-emoji" id="okno-emoji"></div>
     <h2 class="okno-tytul" id="okno-tytul"></h2>
     <div class="okno-plik" id="okno-plik"></div>
+    <div class="glosowka ukryte" id="okno-glos">
+      <button class="glos-graj" type="button" aria-label="Odtwórz głosówkę"><span class="glos-ikona">▶</span></button>
+      <div class="glos-srodek"><div class="glos-fala" id="okno-glos-fala"></div>
+        <div class="glos-opis"><span>🎙️ Głosówka od Antka</span><span id="okno-glos-czas">0:00</span></div></div>
+      <audio id="okno-glos-audio" preload="metadata" playsinline></audio>
+    </div>
     <p class="okno-tekst" id="okno-tekst"></p>
     <details class="ciekawostka ukryte" id="okno-ciek">
       <summary><span class="ciek-palec" aria-hidden="true">☝️</span><span id="okno-ciek-tytul">Ciekawostka</span><span class="ciek-strz" aria-hidden="true">▾</span></summary>
@@ -99,6 +105,6 @@
 </div>
 <canvas id="konfetti" aria-hidden="true"></canvas>
 
-<script src="/static/app.js?v=18"></script>
+<script src="/static/app.js?v=19"></script>
 </body>
 </html>

@@ -345,6 +345,40 @@ function zamkniety(k) {
   });
 }
 
+// ---------------------------------------------------------------- głosówka w okienku
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+function ustawGlosowke(d) {
+  const g = $("#okno-glos"), au = $("#okno-glos-audio"), fala = $("#okno-glos-fala"), czas = $("#okno-glos-czas");
+  au.pause();
+  g.classList.toggle("ukryte", !d.glosowka);
+  g.classList.remove("gra");
+  if (!d.glosowka) { au.removeAttribute("src"); return; }
+  au.src = "/pliki/" + encodeURIComponent(d.glosowka);
+  const dl = +d.glosowka_s || 0;
+  const slupki = String(d.glosowka_fala || "").split(",").map(Number).filter(Boolean);
+  const wys = slupki.length ? slupki : Array.from({ length: 44 }, (_, i) => 3 + Math.round(5 * Math.abs(Math.sin(i * 1.7))));
+  fala.innerHTML = wys.map(h => `<i style="height:${Math.max(12, h * 10)}%"></i>`).join("");
+  const kreski = [...fala.children];
+  czas.textContent = mmss(dl);
+  const postep = () => {
+    const D = au.duration && isFinite(au.duration) ? au.duration : dl, ul = D ? au.currentTime / D : 0;
+    kreski.forEach((k, i) => k.classList.toggle("gral", i / kreski.length < ul));
+    czas.textContent = au.paused && !au.currentTime ? mmss(D) : mmss(au.currentTime);
+  };
+  au.ontimeupdate = postep;
+  au.onended = () => { g.classList.remove("gra"); au.currentTime = 0; postep(); };
+  au.onpause = () => g.classList.remove("gra");
+  au.onplay = () => g.classList.add("gra");
+  g.querySelector(".glos-graj").onclick = () => au.paused ? au.play().catch(() => {}) : au.pause();
+  fala.onclick = e => {
+    const r = fala.getBoundingClientRect(), D = au.duration && isFinite(au.duration) ? au.duration : dl;
+    if (!D) return;
+    au.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * D;
+    if (au.paused) au.play().catch(() => {});
+  };
+  postep();
+}
+
 // ---------------------------------------------------------------- piwonie (SVG)
 function piwonia(cx, cy, r, jasna = "#fbdbe4", srednia = "#f4b6c8", ciemna = "#e58aa6") {
   const platki = (n, odl, rx, ry, kol, obrot = 0) => Array.from({ length: n }, (_, i) => {
@@ -515,6 +549,7 @@ async function otworz(nr, nakl = null) {
   $("#okno-emoji").textContent = d.emoji || "🎁";
   $("#okno-tytul").textContent = d.tytul || "";
   $("#okno-tekst").textContent = d.tekst || "";
+  ustawGlosowke(d);
   const ciek = $("#okno-ciek");                    // składana ciekawostka pod tekstem (opcjonalna)
   ciek.classList.toggle("ukryte", !d.ciekawostka);
   ciek.open = false;
@@ -586,6 +621,7 @@ async function otworz(nr, nakl = null) {
 }
 
 function zamknij() {
+  $("#okno-glos-audio").pause();
   clearInterval(zajawkaT);
   $("#okno").classList.add("ukryte");
   document.body.style.overflow = "";

@@ -35,6 +35,8 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 
 - `gra: "ludzik"` (dzień 3): po kluczyku prezent wysuwa oczka/rączki/nóżki, rozgląda się, kręci, podchodzi, unosi pokrywkę, wyjmuje bukiet jasnoróżowych piwonii (SVG `piwonia()`), stuknięcie w kwiaty → lecą na ekran i zasłaniają, potem zwykły prezent do stuknięcia. Pole `motyw: "piwonie"` = różowe okienko z piwoniami w rogach i różowe konfetti.
 
+- Głosówki: pola dnia `glosowka` (m4a), `glosowka_s`, `glosowka_fala` (44 słupki). Panel: „🎙️ Nagraj” (MediaRecorder) albo „📁 Wgraj plik” → `POST /api/admin/glosowka` → ffmpeg do AAC mono bez metadanych. W okienku dymek z falą (motyw piwonie: różowy).
+
 ## Otwarte
 - Antek wypełnia 24 okienka w `/admin` (do 1.12).
 - Antek: włączyć powiadomienia w apce jako admin (na razie tylko jej urządzenie ma push), żeby dostawać info o jej otwarciach.
@@ -42,6 +44,7 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 - Prezent nr 2: karta „Wkrótce” czeka na pomysł.
 
 ## Dziennik
+- 2026-12-02 (2): Głosówki (nagrywanie w panelu, odtwarzacz w okienku). Kopia ~/kopie/2026-12-02-glosowka.
 - 2026-12-02: Dzień 3 — ludzik-prezent z bukietem piwonii + motyw piwonie. Tekst dnia 3 czeka na Antka. Kopia ~/kopie/2026-12-02-ludzik.
 - 2026-12-01 (18): Zmieniacz czasu na dole w podglądach admina (◀ ▶ +7, kalendarz, 🔓 = wszystko odblokowane); dzień → `?ona=1&dzien=…` (jej widok na ten dzień, kluczyk zawsze). Kopia ~/kopie/2026-12-01-zegar.
 - 2026-12-01 (17): Kluczyk: obrót wg cos/sin, bok z 7 warstw (pełna grubość, bez podwójnego pierścienia). Dzień 1 poprawiony i ozdobiony emotkami, akapity. Kopia ~/kopie/2026-12-01-dzien1-ozdoby.

@@ -424,3 +424,30 @@ body:has(.otwieranie) .zegar, body:has(#okno:not(.ukryte)) .zegar { display: non
 .ozdoba.lewa { left: -14px; } .ozdoba.prawa { right: 30px; }
 .okno.motyw-piwonie .okno-karta > :not(.ozdoba) { position: relative; z-index: 1; }
 .okno.motyw-piwonie .okno-karta > .okno-x { position: absolute; z-index: 3; }
+
+/* głosówka w okienku */
+.glosowka { display: flex; align-items: center; gap: 12px; margin: 0 0 20px; padding: 12px 14px; border-radius: 22px;
+  background: rgba(255, 255, 255, .07); border: 1px solid rgba(233, 196, 125, .3); text-align: left;
+  animation: wejscie .6s cubic-bezier(.2, .8, .2, 1) .5s both; }
+.glos-graj { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 0; cursor: pointer; position: relative;
+  background: linear-gradient(180deg, #f3d595, #c9954a); color: #2a1606; font-size: 18px; box-shadow: 0 6px 16px rgba(0, 0, 0, .3); }
+.glos-graj::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid rgba(243, 213, 149, .6);
+  animation: glosPuls 1.8s ease-out infinite; }
+.glosowka.gra .glos-graj::after { animation: none; opacity: 0; }
+@keyframes glosPuls { from { transform: scale(.9); opacity: 1; } to { transform: scale(1.35); opacity: 0; } }
+.glos-ikona { display: inline-block; transform: translateX(2px); }
+.glosowka.gra .glos-ikona { transform: none; }
+.glosowka.gra .glos-ikona::before { content: "❚❚"; font-size: 14px; letter-spacing: -1px; }
+.glosowka.gra .glos-ikona { font-size: 0; }
+.glos-srodek { flex: 1; min-width: 0; }
+.glos-fala { display: flex; align-items: center; gap: 2px; height: 34px; cursor: pointer; }
+.glos-fala i { flex: 1; min-width: 2px; border-radius: 2px; background: rgba(247, 239, 228, .3); transition: background .15s; }
+.glos-fala i.gral { background: var(--zloto, #e9c47d); }
+.glosowka.gra .glos-fala i.gral:last-of-type { animation: none; }
+.glos-opis { display: flex; justify-content: space-between; margin-top: 4px; font-size: 12px; color: var(--krem2); font-variant-numeric: tabular-nums; }
+.okno.motyw-piwonie .glosowka { background: rgba(255, 255, 255, .55); border-color: rgba(214, 120, 150, .45); }
+.okno.motyw-piwonie .glos-graj { background: linear-gradient(180deg, #f6a9bf, #e27397); color: #fff; }
+.okno.motyw-piwonie .glos-graj::after { border-color: rgba(226, 115, 151, .6); }
+.okno.motyw-piwonie .glos-fala i { background: rgba(107, 35, 64, .2); }
+.okno.motyw-piwonie .glos-fala i.gral { background: #d9708f; }
+.okno.motyw-piwonie .glos-opis { color: #7d3a55; }

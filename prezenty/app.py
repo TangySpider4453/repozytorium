@@ -371,6 +371,49 @@ def admin_plik():
     return jsonify({"plik": nazwa})
 
 
+AUDIO_WEJSCIE = {".m4a", ".mp3", ".wav", ".ogg", ".opus", ".aac", ".webm", ".caf", ".mp4", ".3gp", ".amr"}
+
+
+@app.post("/api/admin/glosowka")
+def admin_glosowka():
+    """głosówka: nagrana w panelu albo wgrany plik → m4a (AAC, mono, bez metadanych) + długość + kształt fali"""
+    import subprocess
+    import tempfile
+    if not jest_admin():
+        abort(404)
+    f = request.files.get("plik")
+    if not f:
+        abort(400)
+    roz = Path(f.filename or "nagranie.webm").suffix.lower() or ".webm"
+    if roz not in AUDIO_WEJSCIE:
+        return jsonify({"blad": "to nie wygląda na plik dźwiękowy"}), 400
+    PLIKI.mkdir(parents=True, exist_ok=True)
+    nazwa = f"glos-{int(time.time())}-{secrets.token_hex(3)}.m4a"
+    with tempfile.TemporaryDirectory() as tmp:
+        wej = Path(tmp) / ("wej" + roz)
+        f.save(wej)
+        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wej), "-vn", "-map_metadata", "-1", "-ac", "1",
+                            "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(PLIKI / nazwa)],
+                           capture_output=True, text=True, timeout=120)
+        if r.returncode != 0:
+            log.warning("glosowka ffmpeg: %s", r.stderr[-300:])
+            return jsonify({"blad": "nie udało się przerobić nagrania"}), 400
+    surowe = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(PLIKI / nazwa), "-ac", "1", "-ar", "8000", "-f", "s16le", "-"],
+                            capture_output=True, timeout=60).stdout
+    import array
+    probki = array.array("h", surowe[:len(surowe) // 2 * 2])
+    sek = round(len(probki) / 8000, 1)
+    n = 44
+    kawal = max(1, len(probki) // n)
+    fala = []
+    for i in range(n):
+        k = probki[i * kawal:(i + 1) * kawal]
+        fala.append((sum(x * x for x in k) / len(k)) ** .5 if k else 0)
+    mx = max(fala) or 1
+    fala = ",".join(str(max(1, round(v / mx * 10))) for v in fala)
+    return jsonify({"plik": nazwa, "sek": sek, "fala": fala})
+
+
 @app.post("/api/admin/test")
 def admin_test():
     if not jest_admin():

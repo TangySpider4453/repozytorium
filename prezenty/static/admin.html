@@ -191,6 +191,12 @@ async function wczytaj() {
       <label>Treść</label><textarea data-p="tekst">${esc(d.tekst)}</textarea>
       <div class="dwa" style="grid-template-columns:1fr"><div><label>Ciekawostka: nagłówek (rozwijana, z ☝️)</label><input data-p="ciekawostka_tytul" value="${esc(d.ciekawostka_tytul)}" placeholder="Ciekawostka"></div></div>
       <label>Ciekawostka: treść (puste = brak)</label><textarea data-p="ciekawostka" style="min-height:60px">${esc(d.ciekawostka)}</textarea>
+      <label>🎙️ Głosówka</label>
+      ${d.glosowka ? `<audio controls preload="none" src="/pliki/${encodeURIComponent(d.glosowka)}" style="width:100%;margin:2px 0 6px"></audio>` : ""}
+      <div class="wiersz"><button class="drugi" type="button" data-nagraj>🎙️ ${d.glosowka ? "Nagraj od nowa" : "Nagraj"}</button>
+        <label class="btn drugi" style="margin:0">📁 Wgraj plik<input type="file" data-glos accept="audio/*,.m4a,.mp3,.wav,.ogg,.opus,.aac,.caf" hidden></label>
+        ${d.glosowka ? `<button class="drugi" type="button" data-usun-glos>Usuń</button>` : ""}</div>
+      <input type="hidden" data-p="glosowka" value="${esc(d.glosowka)}"><input type="hidden" data-p="glosowka_s" value="${esc(d.glosowka_s)}"><input type="hidden" data-p="glosowka_fala" value="${esc(d.glosowka_fala)}">
       <label>Link (opcjonalnie: Spotify, YouTube, bilet…)</label><input data-p="link" value="${esc(d.link)}" placeholder="https://">
       <label>Napis na przycisku linku</label><input data-p="link_tekst" value="${esc(d.link_tekst)}" placeholder="Otwórz">
       <label>Treść powiadomienia (zapowiedź)</label><input data-p="zapowiedz" value="${esc(d.zapowiedz)}" placeholder="Zajrzyj, co dziś na Ciebie czeka 💝">
@@ -415,6 +421,51 @@ $("#dni").addEventListener("click", async e => {
   if (!e.target.matches("[data-usun]")) return;
   e.target.closest(".dzien").querySelector('[data-p="plik"]').value = "";
   await zapisz(); await wczytaj();
+});
+// ---- głosówki: nagrywanie w panelu albo wgranie pliku (serwer robi z tego m4a)
+async function wyslijGlos(karta, blob, nazwa) {
+  const f = new FormData(); f.append("plik", blob, nazwa);
+  $("#zapisano").textContent = "Wysyłam głosówkę…";
+  const r = await fetch("/api/admin/glosowka", { method: "POST", body: f });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { $("#zapisano").innerHTML = `<span class="zle">${esc(j.blad || "błąd głosówki")}</span>`; return; }
+  karta.querySelector('[data-p="glosowka"]').value = j.plik;
+  karta.querySelector('[data-p="glosowka_s"]').value = j.sek;
+  karta.querySelector('[data-p="glosowka_fala"]').value = j.fala;
+  await zapisz(); await wczytaj();
+  $("#zapisano").innerHTML = `<span class="ok">Głosówka zapisana (${j.sek} s)</span>`;
+}
+let nagr = null;
+$("#dni").addEventListener("click", async e => {
+  const b = e.target.closest("[data-nagraj], [data-usun-glos]");
+  if (!b) return;
+  const karta = b.closest(".dzien");
+  if (b.matches("[data-usun-glos]")) {
+    if (!confirm("Usunąć głosówkę z tego dnia?")) return;
+    ["glosowka", "glosowka_s", "glosowka_fala"].forEach(p => karta.querySelector(`[data-p="${p}"]`).value = "");
+    await zapisz(); return wczytaj();
+  }
+  if (nagr) { nagr.rec.stop(); return; }
+  try {
+    const str = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const typ = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
+    const rec = new MediaRecorder(str, typ ? { mimeType: typ } : {});
+    const kawalki = [], start = Date.now();
+    nagr = { rec };
+    rec.ondataavailable = ev => ev.data.size && kawalki.push(ev.data);
+    const zegar = setInterval(() => { b.textContent = `⏹ Zatrzymaj (${Math.floor((Date.now() - start) / 1000)} s)`; }, 250);
+    b.classList.remove("drugi"); b.textContent = "⏹ Zatrzymaj (0 s)";
+    rec.onstop = async () => {
+      clearInterval(zegar); str.getTracks().forEach(t => t.stop()); nagr = null;
+      const blob = new Blob(kawalki, { type: rec.mimeType || "audio/webm" });
+      await wyslijGlos(karta, blob, /mp4/.test(blob.type) ? "nagranie.m4a" : "nagranie.webm");
+    };
+    rec.start(500);
+  } catch (err) { alert("Nie mogę włączyć mikrofonu: " + (err.message || err)); nagr = null; }
+});
+$("#dni").addEventListener("change", e => {
+  if (!e.target.matches("[data-glos]") || !e.target.files[0]) return;
+  wyslijGlos(e.target.closest(".dzien"), e.target.files[0], e.target.files[0].name);
 });
 $("#zapisz").onclick = zapisz;
 $("#kopiuj").onclick = () => navigator.clipboard.writeText(D.link).then(() => { $("#kopiuj").textContent = "Skopiowano ✓"; });
