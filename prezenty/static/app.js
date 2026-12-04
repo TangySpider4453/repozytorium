@@ -643,6 +643,7 @@ async function otworz(nr, nakl = null) {
       const i = nr();
       kr.forEach((x, j) => x.classList.toggle("akt", i === j));
       licz.textContent = `${i + 1} / ${n}`;
+      [...g.children].forEach((c, j) => j !== i && c.querySelector("video")?.pause());   // film z innego slajdu nie gra w tle
     };
     odswiez();
     g.addEventListener("scroll", odswiez, { passive: true });
