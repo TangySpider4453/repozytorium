@@ -404,13 +404,15 @@ def admin_glosowka():
     if roz not in AUDIO_WEJSCIE:
         return jsonify({"blad": "to nie wygląda na plik dźwiękowy"}), 400
     PLIKI.mkdir(parents=True, exist_ok=True)
-    nazwa = f"glos-{int(time.time())}-{secrets.token_hex(3)}.m4a"
+    muzyka = request.args.get("muzyka") == "1"            # muzyka: stereo i lepsza jakość, głos: mono
+    nazwa = f"{'muz' if muzyka else 'glos'}-{int(time.time())}-{secrets.token_hex(3)}.m4a"
+    kanaly = ["-ac", "2", "-c:a", "aac", "-b:a", "192k"] if muzyka else ["-ac", "1", "-c:a", "aac", "-b:a", "96k"]
     with tempfile.TemporaryDirectory() as tmp:
         wej = Path(tmp) / ("wej" + roz)
         f.save(wej)
-        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wej), "-vn", "-map_metadata", "-1", "-ac", "1",
-                            "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(PLIKI / nazwa)],
-                           capture_output=True, text=True, timeout=120)
+        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wej), "-vn", "-map_metadata", "-1", *kanaly,
+                            "-movflags", "+faststart", str(PLIKI / nazwa)],
+                           capture_output=True, text=True, timeout=300)
         if r.returncode != 0:
             log.warning("glosowka ffmpeg: %s", r.stderr[-300:])
             return jsonify({"blad": "nie udało się przerobić nagrania"}), 400

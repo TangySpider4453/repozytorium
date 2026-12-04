@@ -13,7 +13,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
 <link rel="icon" href="/static/ikona-192.png">
-<link rel="stylesheet" href="/static/app.css?v=21">
+<link rel="stylesheet" href="/static/app.css?v=22">
 </head>
 <body>
 <canvas id="snieg" aria-hidden="true"></canvas>
@@ -96,6 +96,17 @@
       <audio id="okno-glos-audio" preload="metadata" playsinline></audio>
     </div>
     <p class="okno-tekst" id="okno-tekst"></p>
+    <div class="muzyka ukryte" id="okno-muz">
+      <div class="plyta" aria-hidden="true"><div class="plyta-srodek">❄</div></div>
+      <div class="muz-srodek">
+        <div class="muz-tytul" id="okno-muz-tytul">Piosenka</div>
+        <div class="muz-pod">🎶 puść i zamknij oczy</div>
+        <div class="muz-pasek" id="okno-muz-pasek"><i id="okno-muz-postep"></i><b id="okno-muz-kulka"></b></div>
+        <div class="muz-czasy"><span id="okno-muz-teraz">0:00</span><span id="okno-muz-dl">0:00</span></div>
+      </div>
+      <button class="muz-graj" type="button" aria-label="Odtwórz piosenkę"><span class="glos-ikona">▶</span></button>
+      <audio id="okno-muz-audio" preload="metadata" playsinline></audio>
+    </div>
     <details class="ciekawostka ukryte" id="okno-ciek">
       <summary><span class="ciek-palec" aria-hidden="true">☝️</span><span id="okno-ciek-tytul">Ciekawostka</span><span class="ciek-strz" aria-hidden="true">▾</span></summary>
       <p id="okno-ciek-tekst"></p>
@@ -105,6 +116,6 @@
 </div>
 <canvas id="konfetti" aria-hidden="true"></canvas>
 
-<script src="/static/app.js?v=21"></script>
+<script src="/static/app.js?v=22"></script>
 </body>
 </html>

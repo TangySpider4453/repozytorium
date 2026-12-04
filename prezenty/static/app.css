@@ -460,3 +460,62 @@ body:has(.otwieranie) .zegar, body:has(#okno:not(.ukryte)) .zegar { display: non
 .dymek-mowy::after { content: ""; position: absolute; left: 50%; bottom: -9px; margin-left: -9px; border: 9px solid transparent;
   border-bottom: 0; border-top-color: #fff; }
 @keyframes dymekWjazd { from { opacity: 0; transform: translateX(-50%) scale(.6) translateY(10px); } }
+
+/* motyw okienka: śnieg (zimowa noc, pada śnieg) */
+.okno.motyw-snieg .okno-karta { color: #eef6ff;
+  background: radial-gradient(120% 55% at 50% 0%, rgba(170, 215, 255, .28), transparent 60%),
+    radial-gradient(90% 40% at 50% 100%, rgba(255, 255, 255, .14), transparent 70%), linear-gradient(180deg, #16325a, #0b1a33);
+  border-color: rgba(170, 215, 255, .4); }
+.okno.motyw-snieg .okno-tytul { color: #fff; text-shadow: 0 0 18px rgba(160, 210, 255, .55); }
+.okno.motyw-snieg .okno-tekst { color: #dcebfb; }
+.okno.motyw-snieg .etykieta { color: #9fd3ff; }
+.okno.motyw-snieg .okno-x { background: rgba(255, 255, 255, .12); color: #eef6ff; }
+.okno.motyw-snieg .przycisk { background: linear-gradient(180deg, #d9efff, #8cc4f0); color: #0b1a33; }
+.okno.motyw-snieg .okno-karta > :not(.ozdoba) { position: relative; z-index: 1; }
+.okno.motyw-snieg .okno-karta > .okno-x { position: absolute; z-index: 3; }
+.ozdoba.sniezka { width: 92px; height: 92px; top: 4px; opacity: .5; animation: wejscie .8s cubic-bezier(.2, .8, .2, 1) .2s both, sniezkaObrot 40s linear infinite; }
+.ozdoba.sniezka.lewa { left: 8px; } .ozdoba.sniezka.prawa { right: 60px; top: 56px; width: 60px; height: 60px; animation-direction: normal, reverse; }
+@keyframes sniezkaObrot { to { rotate: 360deg; } }
+.snieg-pada { position: sticky; top: 0; height: 0; margin: -30px -26px 30px; width: auto; animation: none; opacity: 1; z-index: 0; }
+.snieg-pada span { position: absolute; top: 0; border-radius: 50%; background: radial-gradient(circle, #fff 35%, rgba(255, 255, 255, 0) 70%);
+  animation-name: sniegSpada, sniegKolys; animation-timing-function: linear, ease-in-out; animation-iteration-count: infinite; animation-direction: normal, alternate; }
+@keyframes sniegSpada { from { transform: translateY(-20px); } to { transform: translateY(94vh); } }
+@keyframes sniegKolys { from { margin-left: -14px; } to { margin-left: 14px; } }
+@media (prefers-reduced-motion: reduce) { .snieg-pada { display: none; } }
+
+/* muzyka w okienku: odtwarzacz z kręcącą się płytą */
+.muzyka { display: flex; align-items: center; gap: 14px; margin: 4px 0 22px; padding: 14px 14px 14px 12px; border-radius: 24px; text-align: left;
+  background: rgba(255, 255, 255, .08); border: 1px solid rgba(233, 196, 125, .3); box-shadow: 0 10px 30px rgba(0, 0, 0, .25);
+  animation: wejscie .6s cubic-bezier(.2, .8, .2, 1) .6s both; }
+.plyta { flex: none; width: 64px; height: 64px; border-radius: 50%; cursor: pointer; display: grid; place-items: center;
+  background: repeating-radial-gradient(circle, #1b1b22 0 2px, #2a2a33 2px 4px); box-shadow: 0 6px 16px rgba(0, 0, 0, .45), inset 0 0 0 2px rgba(255, 255, 255, .06);
+  animation: plytaKrec 3.2s linear infinite; animation-play-state: paused; }
+.muzyka.gra .plyta { animation-play-state: running; }
+@keyframes plytaKrec { to { transform: rotate(360deg); } }
+.plyta-srodek { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; color: #fff;
+  background: linear-gradient(180deg, #f3d595, #c9954a); box-shadow: 0 0 0 3px rgba(0, 0, 0, .35); }
+.muz-srodek { flex: 1; min-width: 0; }
+.muz-tytul { font: 700 18px/1.2 var(--serif, Georgia, serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.muz-pod { font-size: 12px; opacity: .75; margin: 2px 0 10px; }
+.muz-pasek { position: relative; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .18); cursor: pointer; touch-action: none; }
+.muz-pasek::before { content: ""; position: absolute; inset: -12px 0; }
+.muz-pasek i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 3px; background: var(--zloto, #e9c47d); }
+.muz-pasek b { position: absolute; top: 50%; left: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .4); transition: transform .2s; transform: scale(.7); }
+.muzyka.gra .muz-pasek b { transform: scale(1); }
+.muz-czasy { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12px; opacity: .75; font-variant-numeric: tabular-nums; }
+.muz-graj { flex: none; width: 52px; height: 52px; border-radius: 50%; border: 0; cursor: pointer; position: relative; font-size: 19px;
+  background: linear-gradient(180deg, #f3d595, #c9954a); color: #2a1606; box-shadow: 0 6px 16px rgba(0, 0, 0, .3); }
+.muz-graj::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid rgba(243, 213, 149, .6); animation: glosPuls 1.8s ease-out infinite; }
+.muzyka.gra .muz-graj::after { animation: none; opacity: 0; }
+.muzyka.gra .glos-ikona { font-size: 0; transform: none; }
+.muzyka.gra .glos-ikona::before { content: "❚❚"; font-size: 15px; letter-spacing: -1px; }
+.okno.motyw-snieg .muzyka { background: linear-gradient(135deg, rgba(255, 255, 255, .16), rgba(160, 210, 255, .08)); border-color: rgba(190, 225, 255, .45);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .35), 0 0 30px rgba(140, 196, 240, .15); }
+.okno.motyw-snieg .plyta-srodek { background: linear-gradient(180deg, #e6f4ff, #7fb8e8); color: #fff; }
+.okno.motyw-snieg .muz-pasek i { background: linear-gradient(90deg, #bfe3ff, #fff); box-shadow: 0 0 8px rgba(190, 225, 255, .8); }
+.okno.motyw-snieg .muz-graj { background: linear-gradient(180deg, #ffffff, #a9d2f5); color: #0b1a33; }
+.okno.motyw-snieg .muz-graj::after { border-color: rgba(200, 230, 255, .7); }
+.okno.motyw-snieg .glosowka { background: rgba(255, 255, 255, .1); border-color: rgba(190, 225, 255, .4); }
+.okno.motyw-snieg .glos-graj { background: linear-gradient(180deg, #ffffff, #a9d2f5); color: #0b1a33; }
+.okno.motyw-snieg .glos-fala i.gral { background: #bfe3ff; }

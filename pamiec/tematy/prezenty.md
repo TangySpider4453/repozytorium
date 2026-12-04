@@ -38,12 +38,14 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 - Głosówki: pola dnia `glosowka` (m4a), `glosowka_s`, `glosowka_fala` (44 słupki). Panel: „🎙️ Nagraj” (MediaRecorder) albo „📁 Wgraj plik” → `POST /api/admin/glosowka` → ffmpeg do AAC mono bez metadanych. W okienku dymek z falą (motyw piwonie: różowy).
 
 ## Otwarte
+- Dzień 4: brak pliku snowman.mp3 (Antek wgrywa w panelu: dzień 4 → „🎵 Muzyka” → Wgraj utwór). Ona otworzyła dzień 4 o 6:37, zanim była treść.
 - Antek wypełnia 24 okienka w `/admin` (do 1.12).
 - Antek: włączyć powiadomienia w apce jako admin (na razie tylko jej urządzenie ma push), żeby dostawać info o jej otwarciach.
 - Push nie testowany end-to-end (też powiadomienia o jej otwarciach): „Test push do mnie” z apki admina na ekranie początkowym.
 - Prezent nr 2: karta „Wkrótce” czeka na pomysł.
 
 ## Dziennik
+- 2026-12-04: Dzień 4: motyw `snieg` (granatowa karta, pada śnieg, śnieżynki), tekst o „Snowmanie”, bez gry. Nowy odtwarzacz muzyki pod tekstem (pola `muzyka`, `muzyka_s`, `muzyka_tytul`; upload w panelu „🎵 Muzyka” → `/api/admin/glosowka?muzyka=1`, stereo AAC 192k). Panel: wybór motywu (select). Uwaga: globalna funkcja `snieg()` w app.js = tło, nie dublować nazwy. Dzień 3: usunięty napis pod filmem. Kopia ~/kopie/2026-12-04-dzien4. Tailscale SSH bywa „check”: link do zatwierdzenia z `ssh pi`.
 - 2026-12-02 (4): Ludzik „mówi” (dymek, litera po literze) z pola `ludzik_mowi` (też w kafelku jako `mowi`, panel ma pole). Dzień 3: dymek „Antek kazał przekazać: Bukiet dla Ciebie 💐”, tytuł okienka „Dla Ciebie 💗”, filmik 4:14 (210 MB, h264, streaming 206 OK). Kopia ~/kopie/2026-12-02-mowa.
 - 2026-12-02 (3): Filmy: limit 600 MB, po wgraniu ffmpeg -c copy bez metadanych (GPS) + faststart, w apce 1. klatka (#t=0.1). Dzień 3 = filmik (głosówka przeniesiona na dzień 4). Kopia ~/kopie/2026-12-02-filmik.
 - 2026-12-02 (2): Głosówki (nagrywanie w panelu, odtwarzacz w okienku). Kopia ~/kopie/2026-12-02-glosowka.

@@ -368,7 +368,7 @@ function ustawGlosowke(d) {
   au.ontimeupdate = postep;
   au.onended = () => { g.classList.remove("gra"); au.currentTime = 0; postep(); };
   au.onpause = () => g.classList.remove("gra");
-  au.onplay = () => g.classList.add("gra");
+  au.onplay = () => { $("#okno-muz-audio")?.pause(); g.classList.add("gra"); };
   g.querySelector(".glos-graj").onclick = () => au.paused ? au.play().catch(() => {}) : au.pause();
   fala.onclick = e => {
     const r = fala.getBoundingClientRect(), D = au.duration && isFinite(au.duration) ? au.duration : dl;
@@ -377,6 +377,58 @@ function ustawGlosowke(d) {
     if (au.paused) au.play().catch(() => {});
   };
   postep();
+}
+
+// ---------------------------------------------------------------- muzyka w okienku (odtwarzacz z płytą)
+function ustawMuzyke(d) {
+  const m = $("#okno-muz"), au = $("#okno-muz-audio"), pasek = $("#okno-muz-pasek");
+  au.pause();
+  m.classList.toggle("ukryte", !d.muzyka);
+  m.classList.remove("gra");
+  if (!d.muzyka) { au.removeAttribute("src"); return; }
+  au.src = "/pliki/" + encodeURIComponent(d.muzyka);
+  $("#okno-muz-tytul").textContent = d.muzyka_tytul || "Piosenka";
+  const dl = +d.muzyka_s || 0;
+  const D = () => au.duration && isFinite(au.duration) ? au.duration : dl;
+  const postep = () => {
+    const ul = D() ? Math.min(1, au.currentTime / D()) : 0;
+    $("#okno-muz-postep").style.width = ul * 100 + "%";
+    $("#okno-muz-kulka").style.left = ul * 100 + "%";
+    $("#okno-muz-teraz").textContent = mmss(au.currentTime);
+    $("#okno-muz-dl").textContent = mmss(D());
+  };
+  au.ontimeupdate = postep;
+  au.onloadedmetadata = postep;
+  au.onended = () => { m.classList.remove("gra"); au.currentTime = 0; postep(); };
+  au.onpause = () => m.classList.remove("gra");
+  au.onplay = () => { $("#okno-glos-audio").pause(); m.classList.add("gra"); };
+  m.querySelector(".muz-graj").onclick = () => au.paused ? au.play().catch(() => {}) : au.pause();
+  m.querySelector(".plyta").onclick = m.querySelector(".muz-graj").onclick;
+  const skocz = e => {
+    const r = pasek.getBoundingClientRect(), x = (e.touches ? e.touches[0].clientX : e.clientX);
+    if (!D()) return;
+    au.currentTime = Math.max(0, Math.min(1, (x - r.left) / r.width)) * D();
+    postep();
+  };
+  pasek.onclick = e => { skocz(e); if (au.paused) au.play().catch(() => {}); };
+  pasek.ontouchmove = e => { e.preventDefault(); skocz(e); };
+  postep();
+}
+
+// ---------------------------------------------------------------- śnieg (płatki w okienku)
+function sniezynka(r) {
+  const ramie = a => `<g transform="rotate(${a} 50 50)"><path d="M50 50 V${50 - r} M50 ${50 - r * .55} l-${r * .2} -${r * .2} M50 ${50 - r * .55} l${r * .2} -${r * .2} M50 ${50 - r * .8} l-${r * .13} -${r * .13} M50 ${50 - r * .8} l${r * .13} -${r * .13}"/></g>`;
+  return `<g fill="none" stroke="rgba(225,240,255,.5)" stroke-width="3" stroke-linecap="round">${[0, 60, 120, 180, 240, 300].map(ramie).join("")}</g>`;
+}
+function sniegWOknie(karta) {
+  const platki = Array.from({ length: 26 }, () => {
+    const w = 6 + Math.random() * 10, t = 7 + Math.random() * 9;
+    return `<span style="left:${Math.random() * 100}%;width:${w}px;height:${w}px;animation-duration:${t}s,${3 + Math.random() * 3}s;animation-delay:-${Math.random() * t}s,-${Math.random() * 3}s;opacity:${.45 + Math.random() * .5}"></span>`;
+  }).join("");
+  karta.insertAdjacentHTML("afterbegin",
+    `<div class="ozdoba snieg-pada" aria-hidden="true">${platki}</div>
+     <svg class="ozdoba lewa sniezka" viewBox="0 0 100 100" aria-hidden="true">${sniezynka(40)}</svg>
+     <svg class="ozdoba prawa sniezka" viewBox="0 0 100 100" aria-hidden="true">${sniezynka(30)}</svg>`);
 }
 
 // ---------------------------------------------------------------- piwonie (SVG)
@@ -561,6 +613,7 @@ async function otworz(nr, nakl = null) {
   $("#okno-tytul").textContent = d.tytul || "";
   $("#okno-tekst").textContent = d.tekst || "";
   ustawGlosowke(d);
+  ustawMuzyke(d);
   const ciek = $("#okno-ciek");                    // składana ciekawostka pod tekstem (opcjonalna)
   ciek.classList.toggle("ukryte", !d.ciekawostka);
   ciek.open = false;
@@ -621,18 +674,20 @@ async function otworz(nr, nakl = null) {
     if (d.motyw === "piwonie") $(".okno-karta").insertAdjacentHTML("afterbegin",
       `<svg class="ozdoba lewa" viewBox="0 0 100 100" aria-hidden="true">${piwonia(38, 40, 30)}${piwonia(78, 16, 16, "#fde6ec", "#f7c2d1", "#ec98b2")}</svg>
        <svg class="ozdoba prawa" viewBox="0 0 100 100" aria-hidden="true">${piwonia(62, 40, 30, "#fde6ec", "#f7c2d1", "#ec98b2")}${piwonia(22, 18, 15)}</svg>`);
+    if (d.motyw === "snieg") sniegWOknie($(".okno-karta"));
   }
   okno.classList.remove("ukryte");
   $(".okno-karta").scrollTop = 0;
   document.body.style.overflow = "hidden";
   schowaj?.();
-  if (!k.otwarte) { konfetti(d.motyw === "piwonie" ? ["#fbdbe4", "#f4b6c8", "#fde6ec", "#ffffff", "#e58aa6"] : undefined); if (!S.test) { k.otwarte = true; S.adwent.otwartych++; } }
+  if (!k.otwarte) { konfetti({ piwonie: ["#fbdbe4", "#f4b6c8", "#fde6ec", "#ffffff", "#e58aa6"], snieg: ["#ffffff", "#dbeeff", "#a9d2f5", "#ffffff", "#6fa8dc"] }[d.motyw]); if (!S.test) { k.otwarte = true; S.adwent.otwartych++; } }
   S.adwent.nieotwarte = d.nieotwarte;
   plakietka(d.nieotwarte);
 }
 
 function zamknij() {
   $("#okno-glos-audio").pause();
+  $("#okno-muz-audio").pause();
   clearInterval(zajawkaT);
   $("#okno").classList.add("ukryte");
   document.body.style.overflow = "";
