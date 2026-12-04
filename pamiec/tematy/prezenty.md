@@ -38,7 +38,7 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 - Głosówki: pola dnia `glosowka` (m4a), `glosowka_s`, `glosowka_fala` (44 słupki). Panel: „🎙️ Nagraj” (MediaRecorder) albo „📁 Wgraj plik” → `POST /api/admin/glosowka` → ffmpeg do AAC mono bez metadanych. W okienku dymek z falą (motyw piwonie: różowy).
 
 ## Otwarte
-- Dzień 4: brak pliku snowman.mp3 (Antek wgrywa w panelu: dzień 4 → „🎵 Muzyka” → Wgraj utwór). Ona otworzyła dzień 4 o 6:37, zanim była treść.
+- Dzień 4: ona otworzyła go o 6:37, zanim była treść (snowman.mp3, 45 s, wgrany o 8:10).
 - Antek wypełnia 24 okienka w `/admin` (do 1.12).
 - Antek: włączyć powiadomienia w apce jako admin (na razie tylko jej urządzenie ma push), żeby dostawać info o jej otwarciach.
 - Push nie testowany end-to-end (też powiadomienia o jej otwarciach): „Test push do mnie” z apki admina na ekranie początkowym.
