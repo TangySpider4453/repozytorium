@@ -519,3 +519,4 @@ body:has(.otwieranie) .zegar, body:has(#okno:not(.ukryte)) .zegar { display: non
 .okno.motyw-snieg .glosowka { background: rgba(255, 255, 255, .1); border-color: rgba(190, 225, 255, .4); }
 .okno.motyw-snieg .glos-graj { background: linear-gradient(180deg, #ffffff, #a9d2f5); color: #0b1a33; }
 .okno.motyw-snieg .glos-fala i.gral { background: #bfe3ff; }
+.okno-plik.pod-tekstem { animation-delay: .7s; margin-bottom: 8px; }

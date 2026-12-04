@@ -621,6 +621,8 @@ async function otworz(nr, nakl = null) {
   $("#okno-ciek-tekst").textContent = d.ciekawostka || "";
   const plik = $("#okno-plik");
   plik.innerHTML = "";
+  if (d.media_pod) $("#okno-muz").after(plik); else $("#okno-tytul").after(plik);   // zdjęcia/filmy nad albo pod tekstem
+  plik.classList.toggle("pod-tekstem", !!d.media_pod);
   const media = String(d.plik || "").split("|").map(x => x.trim()).filter(Boolean);   // kilka plików: "a.jpg|b.jpg"
   const el = f => {
     const u = "/pliki/" + encodeURIComponent(f);
