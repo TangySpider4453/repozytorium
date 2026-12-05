@@ -415,20 +415,82 @@ function ustawMuzyke(d) {
   postep();
 }
 
+// ---------------------------------------------------------------- zdrapka (zdrapuje się palcem złotą warstwę)
+let zdrapkaNr = null;
+function ustawZdrapke(d, nr) {
+  const z = $("#okno-zdr"), c = $("#okno-zdr-plotno");
+  z.classList.toggle("ukryte", !d.zdrapka);
+  z.classList.remove("odkryta");
+  zdrapkaNr = nr;
+  if (!d.zdrapka) return;
+  $("#okno-zdr-tytul").textContent = d.zdrapka_tytul || "Zdrapka";
+  $("#okno-zdr-tresc").textContent = d.zdrapka;
+  const klucz = `zdrapka_${S.adwent.rok}_${nr}`;
+  if (!S.test && !S.podglad && localStorage.getItem(klucz)) { z.classList.add("odkryta"); c.style.display = "none"; return; }
+  c.style.display = ""; c.style.opacity = "";
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (zdrapkaNr !== nr) return;
+    const r = c.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2), W = r.width, H = r.height;
+    c.width = W * dpr; c.height = H * dpr;
+    const x = c.getContext("2d", { willReadFrequently: true });
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.globalCompositeOperation = "source-over";
+    const g = x.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, "#f7e2a6"); g.addColorStop(.35, "#d9a94f"); g.addColorStop(.5, "#fff1c4"); g.addColorStop(.65, "#c9954a"); g.addColorStop(1, "#e9c47d");
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    for (let i = 0; i < 260; i++) {                       // drobny brokat
+      x.fillStyle = `rgba(255,255,255,${Math.random() * .35})`;
+      x.fillRect(Math.random() * W, Math.random() * H, 1.5, 1.5);
+    }
+    x.fillStyle = "rgba(90,50,10,.12)";
+    for (let i = -H; i < W; i += 14) { x.beginPath(); x.moveTo(i, H); x.lineTo(i + H, 0); x.lineTo(i + H + 5, 0); x.lineTo(i + 5, H); x.fill(); }
+    x.fillStyle = "#6b3f0c"; x.textAlign = "center"; x.textBaseline = "middle";
+    x.font = "700 20px Georgia, serif"; x.fillText("✨ Zdrap mnie palcem ✨", W / 2, H / 2 - 10);
+    x.font = "500 13px system-ui, sans-serif"; x.fillStyle = "rgba(107,63,12,.75)"; x.fillText("🎅 prezent od Mikołaja w środku", W / 2, H / 2 + 16);
+    x.globalCompositeOperation = "destination-out";
+    x.lineCap = x.lineJoin = "round"; x.lineWidth = 38;
+    let ost = null, ruchy = 0, gotowe = false;
+    const pkt = e => { const b = c.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+    const ile = () => {                                   // jaka część złota zdrapana (próbka co 8 px)
+      const dane = x.getImageData(0, 0, c.width, c.height).data;
+      let puste = 0, wsz = 0;
+      for (let i = 3; i < dane.length; i += 4 * 8) { wsz++; if (dane[i] < 40) puste++; }
+      return puste / wsz;
+    };
+    const odkryj = () => {
+      if (gotowe) return; gotowe = true;
+      c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, fill: "forwards" }).finished.then(() => { c.style.display = "none"; });
+      z.classList.add("odkryta");
+      navigator.vibrate?.([30, 40, 60]);
+      konfetti(["#e9c47d", "#ffffff", "#c8102e", "#f3d595", "#ff6b6b"]);
+      if (!S.test && !S.podglad) localStorage.setItem(klucz, "1");
+    };
+    c.onpointerdown = e => { c.setPointerCapture(e.pointerId); ost = pkt(e); x.beginPath(); x.arc(ost[0], ost[1], 19, 0, 7); x.fill(); };
+    c.onpointermove = e => {
+      if (!ost || gotowe) return;
+      const p = pkt(e);
+      x.beginPath(); x.moveTo(ost[0], ost[1]); x.lineTo(p[0], p[1]); x.stroke();
+      ost = p;
+      if (++ruchy % 6 === 0) { navigator.vibrate?.(4); if (ile() > .5) odkryj(); }
+    };
+    c.onpointerup = c.onpointercancel = () => { ost = null; if (!gotowe && ile() > .5) odkryj(); };
+  }));
+}
+
 // ---------------------------------------------------------------- śnieg (płatki w okienku)
 function sniezynka(r) {
   const ramie = a => `<g transform="rotate(${a} 50 50)"><path d="M50 50 V${50 - r} M50 ${50 - r * .55} l-${r * .2} -${r * .2} M50 ${50 - r * .55} l${r * .2} -${r * .2} M50 ${50 - r * .8} l-${r * .13} -${r * .13} M50 ${50 - r * .8} l${r * .13} -${r * .13}"/></g>`;
   return `<g fill="none" stroke="rgba(225,240,255,.5)" stroke-width="3" stroke-linecap="round">${[0, 60, 120, 180, 240, 300].map(ramie).join("")}</g>`;
 }
-function sniegWOknie(karta) {
+function sniegWOknie(karta, bezSniezynek = false) {
   const platki = Array.from({ length: 26 }, () => {
     const w = 6 + Math.random() * 10, t = 7 + Math.random() * 9;
     return `<span style="left:${Math.random() * 100}%;width:${w}px;height:${w}px;animation-duration:${t}s,${3 + Math.random() * 3}s;animation-delay:-${Math.random() * t}s,-${Math.random() * 3}s;opacity:${.45 + Math.random() * .5}"></span>`;
   }).join("");
   karta.insertAdjacentHTML("afterbegin",
-    `<div class="ozdoba snieg-pada" aria-hidden="true">${platki}</div>
+    `<div class="ozdoba snieg-pada" aria-hidden="true">${platki}</div>` + (bezSniezynek ? "" : `
      <svg class="ozdoba lewa sniezka" viewBox="0 0 100 100" aria-hidden="true">${sniezynka(40)}</svg>
-     <svg class="ozdoba prawa sniezka" viewBox="0 0 100 100" aria-hidden="true">${sniezynka(30)}</svg>`);
+     <svg class="ozdoba prawa sniezka" viewBox="0 0 100 100" aria-hidden="true">${sniezynka(30)}</svg>`));
 }
 
 // ---------------------------------------------------------------- piwonie (SVG)
@@ -614,6 +676,7 @@ async function otworz(nr, nakl = null) {
   $("#okno-tekst").textContent = d.tekst || "";
   ustawGlosowke(d);
   ustawMuzyke(d);
+  ustawZdrapke(d, nr);
   const ciek = $("#okno-ciek");                    // składana ciekawostka pod tekstem (opcjonalna)
   ciek.classList.toggle("ukryte", !d.ciekawostka);
   ciek.open = false;
@@ -678,12 +741,13 @@ async function otworz(nr, nakl = null) {
       `<svg class="ozdoba lewa" viewBox="0 0 100 100" aria-hidden="true">${piwonia(38, 40, 30)}${piwonia(78, 16, 16, "#fde6ec", "#f7c2d1", "#ec98b2")}</svg>
        <svg class="ozdoba prawa" viewBox="0 0 100 100" aria-hidden="true">${piwonia(62, 40, 30, "#fde6ec", "#f7c2d1", "#ec98b2")}${piwonia(22, 18, 15)}</svg>`);
     if (d.motyw === "snieg") sniegWOknie($(".okno-karta"));
+    if (d.motyw === "mikolajki") sniegWOknie($(".okno-karta"), true);
   }
   okno.classList.remove("ukryte");
   $(".okno-karta").scrollTop = 0;
   document.body.style.overflow = "hidden";
   schowaj?.();
-  if (!k.otwarte) { konfetti({ piwonie: ["#fbdbe4", "#f4b6c8", "#fde6ec", "#ffffff", "#e58aa6"], snieg: ["#ffffff", "#dbeeff", "#a9d2f5", "#ffffff", "#6fa8dc"] }[d.motyw]); if (!S.test) { k.otwarte = true; S.adwent.otwartych++; } }
+  if (!k.otwarte) { konfetti({ piwonie: ["#fbdbe4", "#f4b6c8", "#fde6ec", "#ffffff", "#e58aa6"], snieg: ["#ffffff", "#dbeeff", "#a9d2f5", "#ffffff", "#6fa8dc"], mikolajki: ["#c8102e", "#ffffff", "#e9c47d", "#ff6b6b", "#ffffff"] }[d.motyw]); if (!S.test) { k.otwarte = true; S.adwent.otwartych++; } }
   S.adwent.nieotwarte = d.nieotwarte;
   plakietka(d.nieotwarte);
 }

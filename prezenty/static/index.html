@@ -13,7 +13,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
 <link rel="icon" href="/static/ikona-192.png">
-<link rel="stylesheet" href="/static/app.css?v=24">
+<link rel="stylesheet" href="/static/app.css?v=25">
 </head>
 <body>
 <canvas id="snieg" aria-hidden="true"></canvas>
@@ -107,6 +107,13 @@
       <button class="muz-graj" type="button" aria-label="Odtwórz piosenkę"><span class="glos-ikona">▶</span></button>
       <audio id="okno-muz-audio" preload="metadata" playsinline></audio>
     </div>
+    <div class="zdrapka ukryte" id="okno-zdr">
+      <div class="zdr-tytul" id="okno-zdr-tytul">Zdrapka od Mikołaja</div>
+      <div class="zdr-pole">
+        <div class="zdr-tresc" id="okno-zdr-tresc"></div>
+        <canvas class="zdr-plotno" id="okno-zdr-plotno"></canvas>
+      </div>
+    </div>
     <details class="ciekawostka ukryte" id="okno-ciek">
       <summary><span class="ciek-palec" aria-hidden="true">☝️</span><span id="okno-ciek-tytul">Ciekawostka</span><span class="ciek-strz" aria-hidden="true">▾</span></summary>
       <p id="okno-ciek-tekst"></p>
@@ -116,6 +123,6 @@
 </div>
 <canvas id="konfetti" aria-hidden="true"></canvas>
 
-<script src="/static/app.js?v=24"></script>
+<script src="/static/app.js?v=25"></script>
 </body>
 </html>

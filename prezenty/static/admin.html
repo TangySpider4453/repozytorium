@@ -204,8 +204,10 @@ async function wczytaj() {
       <div class="wiersz"><label class="btn drugi" style="margin:0">📁 ${d.muzyka ? "Podmień utwór" : "Wgraj utwór"}<input type="file" data-muz accept="audio/*,.m4a,.mp3,.wav,.ogg,.opus,.aac,.flac" hidden></label>
         ${d.muzyka ? `<button class="drugi" type="button" data-usun-muz>Usuń</button>` : ""}</div>
       <input type="hidden" data-p="muzyka" value="${esc(d.muzyka)}"><input type="hidden" data-p="muzyka_s" value="${esc(d.muzyka_s)}">
+      <label>🪙 Zdrapka: nagłówek</label><input data-p="zdrapka_tytul" value="${esc(d.zdrapka_tytul)}" placeholder="Zdrapka od Mikołaja">
+      <label>🪙 Zdrapka: co jest pod złotem (puste = brak zdrapki)</label><textarea data-p="zdrapka" style="min-height:60px">${esc(d.zdrapka)}</textarea>
       <label>Zdjęcia i filmy</label><select data-p="media_pod">${[["", "nad tekstem"], ["1", "pod tekstem"]].map(([v, t]) => `<option value="${v}"${(d.media_pod || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select>
-      <label>Motyw okienka</label><select data-p="motyw">${[["", "zwykły"], ["piwonie", "🌸 piwonie"], ["snieg", "❄️ śnieg"]].map(([v, t]) => `<option value="${v}"${(d.motyw || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select>
+      <label>Motyw okienka</label><select data-p="motyw">${[["", "zwykły"], ["piwonie", "🌸 piwonie"], ["snieg", "❄️ śnieg"], ["mikolajki", "🎅 mikołajki"]].map(([v, t]) => `<option value="${v}"${(d.motyw || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select>
       <label>Link (opcjonalnie: Spotify, YouTube, bilet…)</label><input data-p="link" value="${esc(d.link)}" placeholder="https://">
       <label>Napis na przycisku linku</label><input data-p="link_tekst" value="${esc(d.link_tekst)}" placeholder="Otwórz">
       <label>Treść powiadomienia (zapowiedź)</label><input data-p="zapowiedz" value="${esc(d.zapowiedz)}" placeholder="Zajrzyj, co dziś na Ciebie czeka 💝">
