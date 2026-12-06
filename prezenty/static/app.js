@@ -467,10 +467,17 @@ function ustawMilosometr(d) {
     }
     m.classList.add("przeciazenie"); opis.textContent = "⚠️ Uwaga: skala przekroczona!";
     navigator.vibrate?.([30, 30, 30, 30, 60]);
-    for (let v = 11; v <= wynik; v += Math.max(1, Math.round((wynik - v) / 6))) { liczba.textContent = v; await czekaj(45); }
+    const przystanek = wynik > 67 ? 67 : wynik;            // przy 69: chwila na 67 (six seven), potem dociąga
+    for (let v = 11; v <= przystanek; v += Math.max(1, Math.round((przystanek - v) / 6))) { liczba.textContent = v; await czekaj(45); }
+    liczba.textContent = przystanek;
+    if (wynik > 67) {
+      m.classList.remove("przeciazenie"); opis.textContent = "67… 🤲 six seven… a nie, czekaj…";
+      await czekaj(1400);
+      for (let v = 68; v <= wynik; v++) { m.classList.add("przeciazenie"); liczba.textContent = v; navigator.vibrate?.(40); await czekaj(600); }
+    }
     liczba.textContent = wynik;
     m.classList.remove("mierzy"); m.classList.add("wynik");
-    opis.textContent = wynik === 67 ? "67/10 🤲 SIX SEVEN! (miłosometr nie wytrzymał 💥)" : `${wynik}/10 (miłosometr nie wytrzymał 💥)`;
+    opis.textContent = { 67: "67/10 🤲 SIX SEVEN! (miłosometr nie wytrzymał 💥)", 69: "69/10 😏 (miłosometr nie wytrzymał 💥)" }[wynik] || `${wynik}/10 (miłosometr nie wytrzymał 💥)`;
     konfetti(["#e9c47d", "#ff6b9d", "#ffffff", "#7c5cff", "#ffd166"]);
     b.disabled = false; b.textContent = "🔁 Zmierz jeszcze raz";
   };
