@@ -416,28 +416,46 @@ function ustawMuzyke(d) {
 }
 
 // ---------------------------------------------------------------- przejście „six seven” (6 → 7, dłonie ważą cyfry)
-function intro67() {
+function intro67(data) {                     // kartka z kalendarza „6” zrywa się, pod nią „7”; obie ważą dłonie
   return new Promise(async gotowe => {
+    const dzis = new Date(data + "T12:00:00"), wczoraj = new Date(dzis - 864e5);
+    const kartka = d => `<div class="i67-kal"><div class="i67-kal-gora">${d.toLocaleDateString("pl", { month: "long" }).toUpperCase()}</div>
+      <b>${d.getDate()}</b><div class="i67-kal-dol">${d.toLocaleDateString("pl", { weekday: "long" })}</div></div>`;
     const o = document.createElement("div");
     o.className = "intro67";
     o.innerHTML = `<div class="i67-blysk"></div>
-      <div class="i67-para"><div class="i67-kol lewa"><b>6</b><span>🫴</span></div><div class="i67-kol prawa"><b>7</b><span>🫴</span></div></div>
+      <div class="i67-para"><div class="i67-kol prawa">${kartka(dzis)}<span>🫴</span></div><div class="i67-kol lewa">${kartka(wczoraj)}<span>🫴</span></div></div>
       <p class="i67-napis">&nbsp;</p>`;
     document.body.appendChild(o);
     document.body.style.overflow = "hidden";
     let koniec = false;
     if (S.podglad) o.onclick = () => { koniec = true; };
-    const [L, P] = o.querySelectorAll(".i67-kol"), napis = o.querySelector(".i67-napis"), blysk = o.querySelector(".i67-blysk");
-    const wejscie = (el, zKierunku) => el.animate([{ transform: `translateX(${zKierunku * 120}vw) rotate(${zKierunku * 40}deg) scale(2.4)`, opacity: 0 },
-      { transform: "translateX(0) rotate(0) scale(1.25)", opacity: 1, offset: .7 }, { transform: "translateX(0) rotate(0) scale(1)", opacity: 1 }],
-      { duration: 480, easing: "cubic-bezier(.2,.9,.3,1.2)", fill: "forwards" });
+    const L = o.querySelector(".lewa"), P = o.querySelector(".prawa"), napis = o.querySelector(".i67-napis"), blysk = o.querySelector(".i67-blysk");
     const huk = () => { navigator.vibrate?.(40); blysk.animate([{ opacity: .9 }, { opacity: 0 }], { duration: 300 });
       o.animate([{ transform: "translate(0,0)" }, { transform: "translate(-6px,4px)" }, { transform: "translate(5px,-3px)" }, { transform: "translate(0,0)" }], { duration: 220 }); };
-    await czekaj(250);
-    wejscie(L, -1); await czekaj(330); huk(); napis.textContent = "SIX…";
-    await czekaj(380);
-    wejscie(P, 1); await czekaj(330); huk(); napis.textContent = "SIX… SEVEN!";
-    o.classList.add("waga");                                 // dłonie na zmianę góra-dół
+    // obie kartki startują na środku, jedna na drugiej (6 na wierzchu)
+    const srodek = el => { const r = el.getBoundingClientRect(); return innerWidth / 2 - (r.left + r.width / 2); };
+    const dl = srodek(L), dp = srodek(P);
+    L.style.transform = `translateX(${dl}px)`; P.style.transform = `translateX(${dp}px)`;
+    o.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
+    napis.textContent = `${wczoraj.getDate()} grudnia…`;
+    await czekaj(900);
+    // zerwanie kartki: szarpnięcie w dół, odlot w lewo z obrotem, ląduje na swoim miejscu
+    navigator.vibrate?.(15);
+    await L.animate([{ transform: `translateX(${dl}px) rotate(0)` }, { transform: `translateX(${dl}px) translateY(14px) rotate(-4deg)`, offset: .3 },
+      { transform: `translateX(${dl * .4 - 40}px) translateY(-40px) rotate(-28deg)`, offset: .7 }, { transform: `translateX(${-dl * .8}px) rotate(-6deg)` }],
+      { duration: 650, easing: "cubic-bezier(.3,.7,.3,1)", fill: "forwards" }).finished;
+    huk(); napis.textContent = "SIX…";
+    await czekaj(500);
+    napis.textContent = `${dzis.getDate()} grudnia…`;
+    await czekaj(450);
+    L.animate([{ transform: `translateX(${-dl * .8}px) rotate(-6deg)` }, { transform: "translateX(0) rotate(0)" }], { duration: 480, easing: "cubic-bezier(.2,.9,.3,1.2)", fill: "forwards" });
+    await P.animate([{ transform: `translateX(${dp}px) scale(1)` }, { transform: `translateX(${dp * .5}px) scale(1.12)`, offset: .6 }, { transform: "translateX(0) scale(1)" }],
+      { duration: 480, easing: "cubic-bezier(.2,.9,.3,1.2)", fill: "forwards" }).finished;
+    huk(); napis.textContent = "SIX… SEVEN!";
+    L.style.transform = P.style.transform = "";
+    L.getAnimations().forEach(a => a.cancel()); P.getAnimations().forEach(a => a.cancel());
+    o.classList.add("dlonie", "waga");
     for (let i = 0; i < 8 && !koniec; i++) { navigator.vibrate?.(12); await czekaj(260); }
     napis.textContent = "🤲 SIX SEVEN 🤲";
     if (!koniec) await czekaj(700);
@@ -775,7 +793,7 @@ async function otworz(nr, nakl = null) {
   if (nakl && k.otwarte) { nakl.remove(); document.body.style.overflow = ""; nakl = null; }
   let schowaj = null, animacja = null;
   if (!k.otwarte && (ruch() || nakl)) {
-    if (k.intro === "67" && ruch()) { nakl?.remove(); nakl = null; await intro67(); }
+    if (k.intro === "67" && ruch()) { nakl?.remove(); nakl = null; await intro67(k.data); }
     schowaj = await rozpakuj(nr, k.gra, nakl, k.mowi);               // liczy się jako otwarcie dopiero po stuknięciu w prezent
     animacja = czekaj(1500);
   }
