@@ -45,6 +45,7 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 - Prezent nr 2: karta „Wkrótce” czeka na pomysł.
 
 ## Dziennik
+- 2026-12-06 (2): Dzień 8 „Ciasteczka z wróżbą” 🥠: pole `wrozby` (każda w nowej linii; 3 stuknięcia → rysa → pęka, połówki odlatują, karteczka; „Kolejne ciasteczko”; po ostatniej konfetti). 7 wróżb. Kopia ~/kopie/2026-12-06-dzien8.
 - 2026-12-06: Dzień 7 „Six… seven!” 🤲: pole `intro: "67"` (przejście przed kłódką: 6 i 7 wpadają, dłonie ważą cyfry, wibracje; tylko gdy dzień nieotwarty; kafelek ma `intro`, app.py zmienione) + **miłosometr** (`milosometr`: wynik; dochodzi do 10/10, skala pęka, przy 69 przystanek na 67). Kopia ~/kopie/2026-12-06-dzien7.
 - 2026-12-05: Dzień 6 Mikołajki: motyw `mikolajki` (czerwień, pasek jak laska cukrowa, śnieg bez śnieżynek), nowa **zdrapka** (pola `zdrapka`, `zdrapka_tytul`; canvas, odkrywa się po ~50%, konfetti, zapamiętane w localStorage `zdrapka_<rok>_<nr>`, w podglądzie/teście zawsze od nowa). Pod złotem bon na wieczór (koc, kakao, film) do realizacji po wyzdrowieniu. Kopia ~/kopie/2026-12-05-dzien6.
 - 2026-12-04 (2): Dzień 5 „Nasze początki” 🎞️: galeria 4 elementów (screen, zdjęcie z obozu, tutorial Garmin 20 s, jej filmik 5 s: z 4K HEVC na 1080p H.264, bez GPS), tekst poprawiony. Film w galerii pauzuje po przewinięciu. Pole `media_pod` (panel: „Zdjęcia i filmy: pod tekstem”) przenosi galerię pod tekst; dzień 5 ma je włączone. Kopia ~/kopie/2026-12-04-dzien5. Treść z apostrofem nie przez `ssh pi '…'`, tylko skrypt scp + python.

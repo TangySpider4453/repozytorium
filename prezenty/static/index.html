@@ -13,7 +13,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
 <link rel="icon" href="/static/ikona-192.png">
-<link rel="stylesheet" href="/static/app.css?v=27">
+<link rel="stylesheet" href="/static/app.css?v=28">
 </head>
 <body>
 <canvas id="snieg" aria-hidden="true"></canvas>
@@ -107,6 +107,14 @@
       <button class="muz-graj" type="button" aria-label="Odtwórz piosenkę"><span class="glos-ikona">▶</span></button>
       <audio id="okno-muz-audio" preload="metadata" playsinline></audio>
     </div>
+    <div class="wrozby ukryte" id="okno-wroz">
+      <div class="wroz-scena" id="okno-wroz-scena">
+        <button class="wroz-ciastko" id="okno-wroz-ciastko" type="button" aria-label="Stuknij w ciasteczko"><span class="pol l">🥠</span><span class="pol p">🥠</span></button>
+        <div class="wroz-kartka" id="okno-wroz-kartka"><p id="okno-wroz-tekst"></p></div>
+      </div>
+      <p class="wroz-podp" id="okno-wroz-podp"></p>
+      <button class="przycisk wroz-dalej ukryte" id="okno-wroz-dalej" type="button">🥠 Kolejne ciasteczko</button>
+    </div>
     <div class="milosometr ukryte" id="okno-milo">
       <div class="milo-tytul">📏 Miłosometr</div>
       <div class="milo-liczba"><b id="okno-milo-liczba">?</b><span>/10</span></div>
@@ -131,6 +139,6 @@
 </div>
 <canvas id="konfetti" aria-hidden="true"></canvas>
 
-<script src="/static/app.js?v=27"></script>
+<script src="/static/app.js?v=28"></script>
 </body>
 </html>

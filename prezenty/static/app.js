@@ -448,6 +448,53 @@ function intro67() {
   });
 }
 
+// ---------------------------------------------------------------- ciasteczka z wróżbą (3 stuknięcia → pęka → karteczka)
+function ustawWrozby(d) {
+  const w = $("#okno-wroz"), lista = String(d.wrozby || "").split("\n").map(x => x.trim()).filter(Boolean);
+  w.classList.toggle("ukryte", !lista.length);
+  if (!lista.length) return;
+  const c = $("#okno-wroz-ciastko"), kartka = $("#okno-wroz-kartka"), tekst = $("#okno-wroz-tekst"), podp = $("#okno-wroz-podp"), dalej = $("#okno-wroz-dalej");
+  let nr = 0, stuk = 0, pekniete = false;
+  const nowe = (zWpadem) => {
+    stuk = 0; pekniete = false;
+    w.classList.remove("pekniete");
+    c.getAnimations({ subtree: true }).forEach(a => a.cancel());
+    kartka.getAnimations().forEach(a => a.cancel());
+    dalej.classList.add("ukryte");
+    podp.textContent = `Stuknij w ciasteczko 👆 (${nr + 1}/${lista.length})`;
+    c.classList.remove("rysa1", "rysa2");
+    if (zWpadem) c.animate([{ transform: "translateY(-220px) rotate(-30deg)", opacity: 0 }, { transform: "translateY(10px) rotate(6deg)", opacity: 1, offset: .7 },
+      { transform: "translateY(0) rotate(0)" }], { duration: 650, easing: "cubic-bezier(.3,1.3,.5,1)" });
+  };
+  c.onclick = async () => {
+    if (pekniete) return;
+    stuk++;
+    navigator.vibrate?.(stuk < 3 ? 15 : [20, 40, 60]);
+    if (stuk < 3) {
+      c.classList.add("rysa" + stuk);
+      c.animate([{ transform: "rotate(0)" }, { transform: `rotate(${-6 * stuk}deg) scale(${1 + .04 * stuk})` }, { transform: `rotate(${5 * stuk}deg)` }, { transform: "rotate(0)" }],
+        { duration: 320 + 80 * stuk, easing: "ease-out" });
+      podp.textContent = stuk === 1 ? "Mocniej! 💪" : "Jeszcze raz… 👀";
+      return;
+    }
+    pekniete = true;
+    w.classList.add("pekniete");
+    const opt = { duration: 700, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" };
+    c.querySelector(".l").animate([{ transform: "translate(0,0) rotate(0)" }, { transform: "translate(-95px, 40px) rotate(-35deg)", opacity: .9 }], opt);
+    c.querySelector(".p").animate([{ transform: "translate(0,0) rotate(0)" }, { transform: "translate(95px, 40px) rotate(35deg)", opacity: .9 }], opt);
+    tekst.textContent = lista[nr];
+    kartka.animate([{ transform: "translate(-50%, -50%) scale(.1, .1)", opacity: 0 }, { transform: "translate(-50%, -50%) scale(.3, 1)", opacity: 1, offset: .35 },
+      { transform: "translate(-50%, -50%) scale(1.06, 1)", offset: .8 }, { transform: "translate(-50%, -50%) scale(1, 1)", opacity: 1 }],
+      { duration: 900, delay: 150, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" });
+    nr++;
+    podp.textContent = nr < lista.length ? "" : "To była ostatnia wróżba 🥠✨";
+    if (nr < lista.length) { await czekaj(1100); dalej.classList.remove("ukryte"); }
+    else konfetti(["#e9c47d", "#c8102e", "#ffffff", "#f3d595", "#ff6b9d"]);
+  };
+  dalej.onclick = () => nowe(true);
+  nowe(false);
+}
+
 // ---------------------------------------------------------------- miłosometr (skala się psuje i wychodzi 67/10)
 function ustawMilosometr(d) {
   const m = $("#okno-milo");
@@ -747,6 +794,7 @@ async function otworz(nr, nakl = null) {
   ustawMuzyke(d);
   ustawZdrapke(d, nr);
   ustawMilosometr(d);
+  ustawWrozby(d);
   const ciek = $("#okno-ciek");                    // składana ciekawostka pod tekstem (opcjonalna)
   ciek.classList.toggle("ukryte", !d.ciekawostka);
   ciek.open = false;
