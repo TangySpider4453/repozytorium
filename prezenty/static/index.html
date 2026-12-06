@@ -13,7 +13,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
 <link rel="icon" href="/static/ikona-192.png">
-<link rel="stylesheet" href="/static/app.css?v=25">
+<link rel="stylesheet" href="/static/app.css?v=26">
 </head>
 <body>
 <canvas id="snieg" aria-hidden="true"></canvas>
@@ -107,6 +107,14 @@
       <button class="muz-graj" type="button" aria-label="Odtwórz piosenkę"><span class="glos-ikona">▶</span></button>
       <audio id="okno-muz-audio" preload="metadata" playsinline></audio>
     </div>
+    <div class="milosometr ukryte" id="okno-milo">
+      <div class="milo-tytul">📏 Miłosometr</div>
+      <div class="milo-liczba"><b id="okno-milo-liczba">?</b><span>/10</span></div>
+      <div class="milo-skala"><i id="okno-milo-pas"></i></div>
+      <div class="milo-podzialka"><span>0</span><span>5</span><span>10</span></div>
+      <p class="milo-opis" id="okno-milo-opis"></p>
+      <button class="przycisk milo-btn" id="okno-milo-btn" type="button">📏 Zmierz, ile Cię kocham</button>
+    </div>
     <div class="zdrapka ukryte" id="okno-zdr">
       <div class="zdr-tytul" id="okno-zdr-tytul">Zdrapka od Mikołaja</div>
       <div class="zdr-pole">
@@ -123,6 +131,6 @@
 </div>
 <canvas id="konfetti" aria-hidden="true"></canvas>
 
-<script src="/static/app.js?v=25"></script>
+<script src="/static/app.js?v=26"></script>
 </body>
 </html>

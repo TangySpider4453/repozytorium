@@ -204,6 +204,8 @@ async function wczytaj() {
       <div class="wiersz"><label class="btn drugi" style="margin:0">📁 ${d.muzyka ? "Podmień utwór" : "Wgraj utwór"}<input type="file" data-muz accept="audio/*,.m4a,.mp3,.wav,.ogg,.opus,.aac,.flac" hidden></label>
         ${d.muzyka ? `<button class="drugi" type="button" data-usun-muz>Usuń</button>` : ""}</div>
       <input type="hidden" data-p="muzyka" value="${esc(d.muzyka)}"><input type="hidden" data-p="muzyka_s" value="${esc(d.muzyka_s)}">
+      <label>Przejście przed prezentem</label><select data-p="intro">${[["", "brak"], ["67", "🤲 six seven (6 → 7)"]].map(([v, t]) => `<option value="${v}"${(d.intro || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select>
+      <label>📏 Miłosometr: wynik (puste = brak, np. 67)</label><input data-p="milosometr" value="${esc(d.milosometr)}" inputmode="numeric" placeholder="67">
       <label>🪙 Zdrapka: nagłówek</label><input data-p="zdrapka_tytul" value="${esc(d.zdrapka_tytul)}" placeholder="Zdrapka od Mikołaja">
       <label>🪙 Zdrapka: co jest pod złotem (puste = brak zdrapki)</label><textarea data-p="zdrapka" style="min-height:60px">${esc(d.zdrapka)}</textarea>
       <label>Zdjęcia i filmy</label><select data-p="media_pod">${[["", "nad tekstem"], ["1", "pod tekstem"]].map(([v, t]) => `<option value="${v}"${(d.media_pod || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select>

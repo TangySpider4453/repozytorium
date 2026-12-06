@@ -415,6 +415,67 @@ function ustawMuzyke(d) {
   postep();
 }
 
+// ---------------------------------------------------------------- przejście „six seven” (6 → 7, dłonie ważą cyfry)
+function intro67() {
+  return new Promise(async gotowe => {
+    const o = document.createElement("div");
+    o.className = "intro67";
+    o.innerHTML = `<div class="i67-blysk"></div>
+      <div class="i67-para"><div class="i67-kol lewa"><b>6</b><span>🫴</span></div><div class="i67-kol prawa"><b>7</b><span>🫴</span></div></div>
+      <p class="i67-napis">&nbsp;</p>`;
+    document.body.appendChild(o);
+    document.body.style.overflow = "hidden";
+    let koniec = false;
+    if (S.podglad) o.onclick = () => { koniec = true; };
+    const [L, P] = o.querySelectorAll(".i67-kol"), napis = o.querySelector(".i67-napis"), blysk = o.querySelector(".i67-blysk");
+    const wejscie = (el, zKierunku) => el.animate([{ transform: `translateX(${zKierunku * 120}vw) rotate(${zKierunku * 40}deg) scale(2.4)`, opacity: 0 },
+      { transform: "translateX(0) rotate(0) scale(1.25)", opacity: 1, offset: .7 }, { transform: "translateX(0) rotate(0) scale(1)", opacity: 1 }],
+      { duration: 480, easing: "cubic-bezier(.2,.9,.3,1.2)", fill: "forwards" });
+    const huk = () => { navigator.vibrate?.(40); blysk.animate([{ opacity: .9 }, { opacity: 0 }], { duration: 300 });
+      o.animate([{ transform: "translate(0,0)" }, { transform: "translate(-6px,4px)" }, { transform: "translate(5px,-3px)" }, { transform: "translate(0,0)" }], { duration: 220 }); };
+    await czekaj(250);
+    wejscie(L, -1); await czekaj(330); huk(); napis.textContent = "SIX…";
+    await czekaj(380);
+    wejscie(P, 1); await czekaj(330); huk(); napis.textContent = "SIX… SEVEN!";
+    o.classList.add("waga");                                 // dłonie na zmianę góra-dół
+    for (let i = 0; i < 8 && !koniec; i++) { navigator.vibrate?.(12); await czekaj(260); }
+    napis.textContent = "🤲 SIX SEVEN 🤲";
+    if (!koniec) await czekaj(700);
+    o.classList.add("odjazd");
+    await czekaj(450);
+    o.remove();
+    gotowe();
+  });
+}
+
+// ---------------------------------------------------------------- miłosometr (skala się psuje i wychodzi 67/10)
+function ustawMilosometr(d) {
+  const m = $("#okno-milo");
+  m.classList.toggle("ukryte", !d.milosometr);
+  if (!d.milosometr) return;
+  const wynik = +d.milosometr || 67, liczba = $("#okno-milo-liczba"), pas = $("#okno-milo-pas"), opis = $("#okno-milo-opis"), b = $("#okno-milo-btn");
+  const reset = () => { m.className = "milosometr"; liczba.textContent = "?"; pas.style.width = "0%"; opis.textContent = "Ciekawe, ile wyjdzie… 🤔"; b.disabled = false; b.textContent = "📏 Zmierz, ile Cię kocham"; };
+  reset();
+  b.onclick = async () => {
+    reset(); b.disabled = true; b.textContent = "Mierzę… 📡";
+    m.classList.add("mierzy");
+    for (let v = 0; v <= 10; v++) {                         // spokojnie do 10/10…
+      liczba.textContent = v; pas.style.width = v * 10 + "%";
+      if (v === 10) opis.textContent = "10/10… chwila, to jeszcze nie koniec 😳";
+      navigator.vibrate?.(5);
+      await czekaj(v < 8 ? 110 : 260);
+    }
+    m.classList.add("przeciazenie"); opis.textContent = "⚠️ Uwaga: skala przekroczona!";
+    navigator.vibrate?.([30, 30, 30, 30, 60]);
+    for (let v = 11; v <= wynik; v += Math.max(1, Math.round((wynik - v) / 6))) { liczba.textContent = v; await czekaj(45); }
+    liczba.textContent = wynik;
+    m.classList.remove("mierzy"); m.classList.add("wynik");
+    opis.textContent = wynik === 67 ? "67/10 🤲 SIX SEVEN! (miłosometr nie wytrzymał 💥)" : `${wynik}/10 (miłosometr nie wytrzymał 💥)`;
+    konfetti(["#e9c47d", "#ff6b9d", "#ffffff", "#7c5cff", "#ffd166"]);
+    b.disabled = false; b.textContent = "🔁 Zmierz jeszcze raz";
+  };
+}
+
 // ---------------------------------------------------------------- zdrapka (zdrapuje się palcem złotą warstwę)
 let zdrapkaNr = null;
 function ustawZdrapke(d, nr) {
@@ -660,6 +721,7 @@ async function otworz(nr, nakl = null) {
   if (nakl && k.otwarte) { nakl.remove(); document.body.style.overflow = ""; nakl = null; }
   let schowaj = null, animacja = null;
   if (!k.otwarte && (ruch() || nakl)) {
+    if (k.intro === "67" && ruch()) { nakl?.remove(); nakl = null; await intro67(); }
     schowaj = await rozpakuj(nr, k.gra, nakl, k.mowi);               // liczy się jako otwarcie dopiero po stuknięciu w prezent
     animacja = czekaj(1500);
   }
@@ -677,6 +739,7 @@ async function otworz(nr, nakl = null) {
   ustawGlosowke(d);
   ustawMuzyke(d);
   ustawZdrapke(d, nr);
+  ustawMilosometr(d);
   const ciek = $("#okno-ciek");                    // składana ciekawostka pod tekstem (opcjonalna)
   ciek.classList.toggle("ukryte", !d.ciekawostka);
   ciek.open = false;

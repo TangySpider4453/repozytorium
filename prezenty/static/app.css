@@ -550,3 +550,46 @@ body:has(.otwieranie) .zegar, body:has(#okno:not(.ukryte)) .zegar { display: non
 .okno.motyw-mikolajki .okno-karta > .okno-x { position: absolute; z-index: 3; }
 .okno.motyw-mikolajki .okno-emoji { animation: podskok .7s cubic-bezier(.3, 1.6, .5, 1) .15s both, mikolajKiw 2.2s ease-in-out 1s infinite; transform-origin: 50% 90%; }
 @keyframes mikolajKiw { 0%, 100% { rotate: 0deg; } 25% { rotate: -8deg; } 75% { rotate: 8deg; } }
+
+/* przejście „six seven” */
+.intro67 { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; align-content: center; gap: 10px; overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, #3b1d6e, #12071f 70%); color: #fff; user-select: none; }
+.i67-blysk { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.i67-para { display: flex; gap: 8vw; align-items: flex-end; }
+.i67-kol { display: flex; flex-direction: column; align-items: center; opacity: 0; }
+.i67-kol b { font: 900 min(38vw, 220px)/.9 var(--serif, Georgia, serif);
+  background: linear-gradient(180deg, #fff6d6, #f3d595 45%, #c9954a); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 8px 24px rgba(243, 213, 149, .45)); }
+.i67-kol span { font-size: min(18vw, 96px); line-height: 1; margin-top: -8px; }
+.i67-kol.prawa span { transform: scaleX(-1); display: inline-block; }
+.intro67.waga .i67-kol.lewa { animation: wagaL .52s ease-in-out infinite; }
+.intro67.waga .i67-kol.prawa { animation: wagaP .52s ease-in-out infinite; }
+@keyframes wagaL { 0%, 100% { translate: 0 -34px; } 50% { translate: 0 30px; } }
+@keyframes wagaP { 0%, 100% { translate: 0 30px; } 50% { translate: 0 -34px; } }
+.i67-napis { margin: 14px 0 0; font: 800 clamp(26px, 8vw, 44px)/1 var(--sans, system-ui); letter-spacing: .08em; text-align: center;
+  text-shadow: 0 4px 20px rgba(124, 92, 255, .8); min-height: 1em; }
+.intro67.waga .i67-napis { animation: napisPuls .52s ease-in-out infinite; }
+@keyframes napisPuls { 50% { transform: scale(1.08) rotate(-2deg); } }
+.intro67.odjazd { animation: i67Odjazd .45s ease-in forwards; }
+@keyframes i67Odjazd { to { opacity: 0; transform: scale(1.4); filter: blur(6px); } }
+
+/* miłosometr */
+.milosometr { margin: 4px 0 22px; padding: 18px 16px 16px; border-radius: 24px; background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(233, 196, 125, .3); animation: wejscie .6s cubic-bezier(.2, .8, .2, 1) .65s both; }
+.milo-tytul { font: 700 13px/1 var(--sans, system-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--zloto, #e9c47d); }
+.milo-liczba { margin: 10px 0 8px; font: 900 64px/1 var(--serif, Georgia, serif); font-variant-numeric: tabular-nums; }
+.milo-liczba span { font-size: 26px; opacity: .6; margin-left: 2px; }
+.milo-skala { position: relative; height: 16px; border-radius: 8px; background: rgba(255, 255, 255, .12); overflow: visible; }
+.milo-skala i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 8px; transition: width .1s linear;
+  background: linear-gradient(90deg, #ffd166, #ff6b9d, #c43c62); box-shadow: 0 0 14px rgba(255, 107, 157, .6); }
+.milo-podzialka { display: flex; justify-content: space-between; font-size: 11px; opacity: .55; margin-top: 4px; }
+.milo-opis { margin: 10px 0 12px; min-height: 1.4em; font-size: 15px; color: var(--krem2); }
+.milo-btn { margin: 0; border: 0; cursor: pointer; font: inherit; font-weight: 700; }
+.milosometr.przeciazenie { animation: miloTrzes .12s linear infinite; border-color: #ff4d6d; }
+.milosometr.przeciazenie .milo-skala i { width: 100% !important; background: repeating-linear-gradient(45deg, #ff4d6d 0 10px, #ffd166 10px 20px); }
+@keyframes miloTrzes { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-3px, 1px) rotate(-.6deg); } 75% { transform: translate(3px, -1px) rotate(.6deg); } }
+.milosometr.wynik { animation: none; border-color: #ffd166; box-shadow: 0 0 30px rgba(255, 209, 102, .35); }
+.milosometr.wynik .milo-liczba b { display: inline-block; animation: podskok .6s cubic-bezier(.3, 1.6, .5, 1) both;
+  background: linear-gradient(180deg, #fff6d6, #ffd166 50%, #ff6b9d); -webkit-background-clip: text; background-clip: text; color: transparent; }
+@media (prefers-reduced-motion: reduce) { .milosometr.przeciazenie { animation: none; } }
+.milosometr.przeciazenie .milo-skala::after, .milosometr.wynik .milo-skala::after { content: "💥"; position: absolute; right: -10px; top: 50%; transform: translateY(-50%); font-size: 26px; }
