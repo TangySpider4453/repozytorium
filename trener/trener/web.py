@@ -461,6 +461,24 @@ def api_plan_jeden(pid):
     return jsonify(t)
 
 
+@app.route("/api/plan/<int:pid>/zwo")
+def api_plan_zwo(pid):
+    """plik .zwo (Zwift / MyWhoosh) dla treningu rowerowego"""
+    from urllib.parse import quote
+    from . import cel, zwo
+    d = db()
+    r = d.execute("SELECT * FROM plan WHERE id=?", (pid,)).fetchone()
+    if not r or r["sport"] != "rower":
+        abort(404)
+    t = dict(r)
+    t["kroki"] = json.loads(t["kroki"] or "[]")
+    tresc = zwo.buduj(t, cel.ftp(d))
+    nazwa = f"{t['dzien']} {t['tytul']}.zwo".replace("/", "-")
+    odp = app.response_class(tresc, mimetype="application/xml")
+    odp.headers["Content-Disposition"] = f"attachment; filename=\"trening-{pid}.zwo\"; filename*=UTF-8''{quote(nazwa)}"
+    return odp
+
+
 @app.route("/api/plan")
 def api_plan():
     dzis = date.today()

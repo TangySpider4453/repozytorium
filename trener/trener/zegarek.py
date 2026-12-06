@@ -28,13 +28,37 @@ def usun(g, workout_id):
     return True
 
 
-def wyslij(g, t):
-    """t = wiersz planu (dict z kroki jako lista) → (workout_id, kalendarz_id)"""
+def urzadzenie_rower(g, db):
+    """deviceId licznika rowerowego (ustawienie `rower_urzadzenie`, domyślnie Edge 1050); zapamiętane w kv"""
+    nazwa = (config.ustawienia().get("rower_urzadzenie") or "").strip()
+    if not nazwa:
+        return None
+    zap = baza.kv(db, "rower_urzadzenie_id") or {}
+    if zap.get("nazwa") == nazwa and zap.get("id"):
+        return zap["id"]
+    for d in api(g, "GET", "/device-service/deviceregistration/devices") or []:
+        if nazwa.lower() == (d.get("productDisplayName") or d.get("displayName") or "").strip().lower():
+            baza.ustaw_kv(db, "rower_urzadzenie_id", {"nazwa": nazwa, "id": d["deviceId"]})
+            return d["deviceId"]
+    log.warning("nie znalazłem urządzenia %r w Garmin Connect — rower pójdzie przez kalendarz", nazwa)
+    return None
+
+
+def wyslij(g, t, db=None):
+    """t = wiersz planu (dict z kroki jako lista) → (workout_id, kalendarz_id).
+    Rower: tylko na licznik (wysłanie na urządzenie, bez kalendarza → zegarek go nie dostaje), kalendarz_id = None.
+    Reszta: wpis w kalendarzu Garmin Connect (idzie na zegarek)."""
     w = budowa.buduj(t)
+    edge = urzadzenie_rower(g, db) if (db is not None and t.get("sport") == "rower") else None
+    if edge:                                          # bez daty w kalendarzu → data na początku nazwy
+        w["workoutName"] = f"{t['dzien'][8:10]}.{t['dzien'][5:7]} {w['workoutName']}"[:48]
     r = wywolaj(g.upload_workout, w)
     wid = (r or {}).get("workoutId")
     if not wid:
         raise RuntimeError(f"Garmin nie zwrócił workoutId: {str(r)[:200]}")
+    if edge:
+        wywolaj(g.push_workout_to_device, wid, edge)
+        return wid, None
     s = wywolaj(g.schedule_workout, wid, t["dzien"])
     kid = (s or {}).get("workoutScheduleId") or (s or {}).get("id")
     return wid, kid
@@ -56,10 +80,10 @@ def synchronizuj_plan(g, db):
             continue
         t["kroki"] = json.loads(r["kroki"] or "[]")
         try:
-            wid, kid = wyslij(g, t)
+            wid, kid = wyslij(g, t, db)
             db.execute("UPDATE plan SET stan='na_zegarku', workout_id=?, kalendarz_id=?, zmieniono=? WHERE id=?",
                        (wid, kid, baza.teraz(), r["id"]))
-            zm.append(f"na zegarek: {t['dzien']} {t['tytul']}")
+            zm.append(f"{'na Edge' if t['sport'] == 'rower' and not kid else 'na zegarek'}: {t['dzien']} {t['tytul']}")
         except Exception as ex:                       # zły plan nie może zatrzymać reszty
             log.exception("nie wysłano %s", t["tytul"])
             db.execute("UPDATE plan SET stan='blad', zmieniono=?, zrodlo=? WHERE id=?",

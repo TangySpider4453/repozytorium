@@ -21,6 +21,7 @@ DOMYSLNE = {
     "sporty": ["rower", "bieg", "silka"],
     "plan_dni": 7,                  # na ile dni do przodu planować
     "auto_zegarek": True,           # treningi same idą do Garmina (decyzja Antka 17.11)
+    "rower_urzadzenie": "Edge 1050",  # rower idzie TYLKO na ten licznik (bez kalendarza, więc nie na zegarek; Antek 6.12)
     "analiza_rano": True,
     "analiza_godzina_min": "06:30", # nie wcześniej niż
     "push": True,

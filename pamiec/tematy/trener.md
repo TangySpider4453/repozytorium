@@ -11,6 +11,7 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - Ustalenia osobiste (profil, strefy, wzór tygodnia) są tylko na Pi: `dane/ustawienia.json` → `wymagania`.
 
 ## Otwarte
+- [ ] Antek: po synchronizacji Edge 1050 sprawdzić Trening → Treningi (10.12, 12.12), czy fenix ich już nie ma; przy pierwszym trenażerze sprawdzić import .zwo w Zwift/MyWhoosh.
 - [ ] Antek: przejrzeć na fēniksie 7 trening „Test – tylne barki” (ćwiczenia A–G), które mają własną nazwę i animację.
   Potem zmienić mapowanie „odwodzenie ramion w opadzie” w `cwiczenia_antka.json` (teraz BENT_OVER_LATERAL_RAISE)
   i usunąć test (id w `~/trener/kopie/test-tylne-barki.id`).
@@ -24,6 +25,7 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - Pomysły: plan vs wykonanie w analizach, power curve, FTP z testu, pływanie.
 
 ## Dziennik (najnowsze na górze; starsze: `archiwum/sesje-*.md`)
+- 2026-12-06: **Rower tylko na Edge 1050**: `zegarek.wyslij` dla sportu rower robi upload + `push_workout_to_device` (deviceId z ustawienia `rower_urzadzenie`, domyślnie „Edge 1050”, cache w kv `rower_urzadzenie_id`), bez kalendarza (`kalendarz_id` NULL), więc fenix go nie dostaje; nazwa z datą „dd.mm …”. Bieg i siłka jak dotąd przez kalendarz. Gdy Edge nie znaleziony → zapas: kalendarz. Treningi 10.12 i 12.12 przeniesione. Nowe: `trener/zwo.py` + `GET /api/plan/<id>/zwo` (plik Zwift/MyWhoosh, moc = ułamek FTP z `cel.ftp`), przycisk „⬇️ Pobierz do Zwift / MyWhoosh” w szczegółach treningu rowerowego. Kopia ~/kopie/2026-12-06-rower-edge.
 - 2026-11-30: „Zdjęcie posiłku”: do 6 zdjęć (Aparat / Galeria z wyborem wielu; przepis, składniki, opakowania, garnek),
   pole „Ile z tego zjadłem” (całość…⅛). Przy części AI liczy cały przepis, `dieta.szacuj_posilek` skaluje kodem
   (`czesc`), apka pokazuje sumę całości. `web._jpgi` (pole `zdjecie` powtórzone, max 20 MB). CSS apki = `styl.css`.
