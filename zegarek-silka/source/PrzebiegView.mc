@@ -7,7 +7,8 @@ import Toybox.WatchUi;
 // Wiersz = cwiczenie: kropka stanu (zielona zrobione, pomaranczowa biezace, szara czeka), niebieska kreska =
 // multiseria, nazwa, serie x/y i zrobione powtorzenia.
 // Dotkniecie wiersza / START na wybranym = szczegoly. UP/DOWN = wybor, swipe gora/dol = przewijanie.
-// Przeciagniecie wiersza w prawo: panel boczny - troche (do polowy) = dolacz do multiserii z poprzednim,
+// Wyjscie odwrotnym gestem: panel boczny swipe w prawo, gorny swipe w gore (i zawsze BACK).
+// Przeciagniecie wiersza w LEWO: panel boczny - troche (do polowy) = dolacz do multiserii z poprzednim,
 // do konca = na koniec treningu; panel gorny = usun z multiserii. BACK / LAP / swipe = powrot (LAP nie robi serii).
 // Plynne przewijanie: klatki tylko w trakcie animacji (Rys.zbliz).
 class PrzebiegView extends WatchUi.View {
@@ -192,7 +193,7 @@ class PrzebiegView extends WatchUi.View {
                 dc.setColor(Rys.SZARY, Graphics.COLOR_TRANSPARENT);
                 dc.fillRoundedRectangle(x0 - 4, y + 2, w - 2 * x0 + 8, WIERSZ - 4, 8);
             }
-            wiersz(dc, p, x0 + (p == ciagnie ? dx : 0), y, w);
+            wiersz(dc, p, x0 - (p == ciagnie ? dx : 0), y, w);
         }
         Rys.koniecKlipu(dc);
 
@@ -203,7 +204,7 @@ class PrzebiegView extends WatchUi.View {
             Rys.strzalka(dc, (w / 2 + Rys.polowa(dc, h * 0.82, h * 0.86) - 12).toNumber(), (h * 0.84).toNumber(), -1, Rys.SZARY);
         }
         if (grupa && _lista.size() > 1 && ciagnie < 0) {
-            Rys.tekst(dc, w / 2, h * 0.89, Graphics.FONT_XTINY, "w prawo = usuń", Rys.SZARY);
+            Rys.tekst(dc, w / 2, h * 0.89, Graphics.FONT_XTINY, "w lewo = usuń", Rys.SZARY);
         }
     }
 
@@ -213,10 +214,11 @@ class PrzebiegView extends WatchUi.View {
         var t = grupa ? "USUŃ" : (dx > w * 0.55 ? "NA KONIEC" : "MULTISERIA");
         var kolor = a == null ? Rys.SZARY : (a == :usun ? 0xFF0000 : (a == :koniec ? Rys.POMARANCZ : Rys.NIEBIESKI));
         dc.setColor(kolor, Graphics.COLOR_TRANSPARENT);
-        dc.fillRectangle(0, y + 2, x0 + dx - 4, WIERSZ - 4);
+        var x = w - x0 - dx;                    // prawa krawedz przesunietego wiersza
+        dc.fillRectangle(x + 4, y + 2, w - x - 4, WIERSZ - 4);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x0 + dx - 10, y + WIERSZ / 2, Graphics.FONT_XTINY, t,
-            Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(x + 10, y + WIERSZ / 2, Graphics.FONT_XTINY, t,
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
     private function wiersz(dc as Dc, p as Number, x as Number, y as Number, w as Number) as Void {
@@ -288,7 +290,15 @@ class PrzebiegDelegate extends Przyciski {
         _v = v;
     }
 
+    private var _zamkniete as Boolean = false;
+
+    // jedno zamkniecie na gest (drag i swipe tego samego ruchu nie zdejma dwoch ekranow)
     private function zamknij() as Boolean {
+        if (_zamkniete) {
+            return true;
+        }
+        _zamkniete = true;
+        Akcje.zamknieto = System.getTimer();
         WatchUi.popView(_v.grupa ? WatchUi.SLIDE_UP : WatchUi.SLIDE_RIGHT);
         return true;
     }
@@ -369,23 +379,28 @@ class PrzebiegDelegate extends Przyciski {
         var ddx = xy[0] - _x0;
         var ddy = xy[1] - _yStart;
         if (_tryb == 0 && (ddx.abs() > 12 || ddy.abs() > 12)) {
-            _tryb = ddx.abs() > ddy.abs() && ddx > 0 && _poz >= 0 ? 1 : 2;
+            // poziomo w lewo po wierszu = przeciaganie wiersza, poziomo w prawo = wyjscie, pionowo = przewijanie
+            _tryb = ddx.abs() > ddy.abs() ? (ddx < 0 && _poz >= 0 ? 1 : 3) : 2;
         }
         if (_tryb == 1) {
             _v.ciagnie = _poz;
-            _v.dx = ddx > 0 ? ddx : 0;
-        } else if (_tryb == 2) {
+            _v.dx = ddx < 0 ? -ddx : 0;
+        } else if (_tryb == 2 && !_v.grupa) {
             _v.gora = _gora0;
             _v.przewin((-ddy / 40.0).toNumber());
         }
         if (typ == WatchUi.DRAG_TYPE_STOP) {
-            if (_tryb != 0) {
+            var t = _tryb;
+            _tryb = 0;
+            if (t == 3 && ddx > 40 || t == 2 && _v.grupa && ddy < -40) {
+                return zamknij();                   // odwrotny gest do otwarcia
+            }
+            if (t != 0) {
                 przeciagnieto();
             }
-            if (_tryb == 1) {
+            if (t == 1) {
                 _v.pusc(System.getDeviceSettings().screenWidth);
             }
-            _tryb = 0;
         }
         WatchUi.requestUpdate();
         return true;

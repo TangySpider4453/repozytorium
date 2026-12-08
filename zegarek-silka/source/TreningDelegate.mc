@@ -60,6 +60,9 @@ class TreningDelegate extends Przyciski {
     }
 
     function onSwipe(evt as WatchUi.SwipeEvent) as Boolean {
+        if (System.getTimer() - Akcje.zamknieto < 700) {
+            return true;
+        }
         var k = evt.getDirection();
         if (k == WatchUi.SWIPE_LEFT) {
             Akcje.przebieg(_t, false);
@@ -68,7 +71,7 @@ class TreningDelegate extends Przyciski {
                 Akcje.przebieg(_t, true);
             }
         } else if (k == WatchUi.SWIPE_UP) {
-            _v.podpowiedz = "Muzyka: przytrzymaj LIGHT";
+            _v.podpowiedz = "Muzyka: LIGHT (przytrzymaj) i ikona muzyki";
             _v.podpowiedzDo = System.getTimer() + 2500;
             WatchUi.requestUpdate();
         }
@@ -110,6 +113,8 @@ class TreningDelegate extends Przyciski {
 
 // Menu i wspolne akcje
 module Akcje {
+    var zamknieto as Number = -100000;           // ms zamkniecia panelu: koncowka tego gestu nie otwiera nic nowego
+
     // akcja ze strefy dotyku
     function wykonaj(t as Trening, akcja as Symbol, a, b) as Void {
         if (akcja == :edytuj) {

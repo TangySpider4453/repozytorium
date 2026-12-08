@@ -72,11 +72,12 @@ szacunek RIR, nagrywanie aktywności „trening siłowy” (lap = seria), log do
 - **Dotyk (wszystko klikalne):** nazwa ćwiczenia / karta „DALEJ” = szczegóły; liczba powt. i ramka kg = edytor;
   tętno = wykres 30 min (najwyższe/najniższe, `TetnoView`, historia zegarka + próbki z treningu co 5 s); w przerwie
   „8 × 60 kg” i „RIR” każdej serii = edytor na tym polu; na końcu statystyki = przebieg, pastylka = zapis.
-- **Gesty:** swipe w lewo = **panel boczny** (cały trening), swipe w dół = **panel górny** (bieżąca seria/multiseria),
-  swipe w górę = podpowiedź „Muzyka: przytrzymaj LIGHT” (apka nie może uruchomić Spotify: `System.exitTo` zakończyłby
-  nagrywanie). Panele: tap / START na wierszu = szczegóły, UP/DOWN = wybór, swipe = przewijanie. Przeciągnięcie wiersza
-  w prawo: w panelu bocznym trochę (18–55% szer.) = dołącz do multiserii z poprzednim, dalej = na koniec treningu;
-  w panelu górnym = usuń z multiserii.
+- **Gesty:** swipe w lewo = **panel boczny** (cały trening, wyjście swipe w prawo), swipe w dół = **panel górny**
+  (bieżąca seria/multiseria, wyjście swipe w górę); zawsze też BACK. Swipe w górę na ekranie treningu = podpowiedź
+  o muzyce: apka nie może otworzyć sterowania muzyką (brak API, `System.exitTo` zakończyłby nagrywanie), muzyka jest
+  w menu sterowania (przytrzymaj LIGHT). Panele: tap / START na wierszu = szczegóły, UP/DOWN = wybór, przeciąganie
+  pionowe = przewijanie. Przeciągnięcie wiersza w **lewo**: w panelu bocznym trochę (18–55% szer.) = dołącz do
+  multiserii z poprzednim, dalej = na koniec treningu; w panelu górnym = usuń z multiserii.
 - **Szczegóły ćwiczenia (`CwiczenieView`):** 3 strony (swipe/UP/DOWN): animowany schemat ruchu (własny ludzik, 14
   wzorców: wyciskanie, nad głowę, rozpiętki, przysiad, martwy/biodra, podciąganie, wiosłowanie, uginanie,
   prostowanie, wznosy, łydki, deska, brzuch, cardio), mapa mięśni przód/tył (główne pomarańczowe, pomocnicze ciemniejsze;
