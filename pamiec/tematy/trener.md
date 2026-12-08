@@ -19,6 +19,9 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
   `GET /activity-service/activity/<id>/exerciseSets` na ostatniej siłce i czy da się zapisać serie (PUT) — od tego
   zależy, czy Trener wpisze serie do Garmina. Potem: SDK Connect IQ + klucz dewelopera na komputerze Antka (Claude Code
   lokalnie), wgrywanie przez USB. Kolejność: plan+ręczne +/−+przerwy+superserie → auto powtórzenia → RIR → serie do Garmina.
+  Wydanie: testy przez kabel (`.prg` do `GARMIN/APPS/`; ustawienia z telefonu nie działają → token wbudowany z pliku
+  spoza repo albo parowanie kodem), potem sklep Connect IQ jako **beta** (tylko konto Antka, `.iq` z `monkeyc -e`,
+  instalacja i aktualizacje z apki Connect IQ, ustawienia w telefonie). Publicznie nie wydajemy.
 - [ ] Antek: po synchronizacji Edge 1050 sprawdzić Trening → Treningi (10.12, 12.12), czy fenix ich już nie ma; przy pierwszym trenażerze sprawdzić import .zwo w Zwift/MyWhoosh.
 - [ ] Antek: przejrzeć na fēniksie 7 trening „Test – tylne barki” (ćwiczenia A–G), które mają własną nazwę i animację.
   Potem zmienić mapowanie „odwodzenie ramion w opadzie” w `cwiczenia_antka.json` (teraz BENT_OVER_LATERAL_RAISE)
