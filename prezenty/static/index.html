@@ -13,7 +13,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
 <link rel="icon" href="/static/ikona-192.png">
-<link rel="stylesheet" href="/static/app.css?v=29">
+<link rel="stylesheet" href="/static/app.css?v=30">
 </head>
 <body>
 <canvas id="snieg" aria-hidden="true"></canvas>
@@ -107,6 +107,16 @@
       <button class="muz-graj" type="button" aria-label="Odtwórz piosenkę"><span class="glos-ikona">▶</span></button>
       <audio id="okno-muz-audio" preload="metadata" playsinline></audio>
     </div>
+    <div class="list ukryte" id="okno-list">
+      <div class="koperta" id="okno-koperta">
+        <div class="kop-tyl"></div>
+        <div class="kartka-listu" id="okno-list-kartka"><div class="list-tresc" id="okno-list-tresc"></div><div class="list-podpis" id="okno-list-podpis"></div></div>
+        <div class="kop-przod"></div>
+        <div class="kop-klapa"></div>
+        <button class="pieczec" id="okno-pieczec" type="button" aria-label="Złam pieczęć"><span>♥</span></button>
+      </div>
+      <p class="list-hint" id="okno-list-hint">Stuknij w pieczęć 💌</p>
+    </div>
     <div class="wrozby ukryte" id="okno-wroz">
       <div class="wroz-scena" id="okno-wroz-scena">
         <button class="wroz-ciastko" id="okno-wroz-ciastko" type="button" aria-label="Stuknij w ciasteczko"><span class="pol l">🥠</span><span class="pol p">🥠</span></button>
@@ -139,6 +149,6 @@
 </div>
 <canvas id="konfetti" aria-hidden="true"></canvas>
 
-<script src="/static/app.js?v=29"></script>
+<script src="/static/app.js?v=30"></script>
 </body>
 </html>

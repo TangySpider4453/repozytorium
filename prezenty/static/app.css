@@ -623,3 +623,38 @@ body:has(.otwieranie) .zegar, body:has(#okno:not(.ukryte)) .zegar { display: non
 .wroz-kartka p { margin: 0; }
 .wroz-podp { margin: 6px 0 0; min-height: 1.3em; font-size: 14px; color: var(--krem2); }
 .wroz-dalej { margin: 12px 0 0; border: 0; cursor: pointer; font: inherit; font-weight: 700; animation: wejscie .4s both; }
+
+/* list w kopercie */
+@font-face { font-family: "Caveat"; font-weight: 400 700; font-display: swap; src: url("/static/fonty/caveat-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Caveat"; font-weight: 400 700; font-display: swap; src: url("/static/fonty/caveat-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+.list { margin: 8px 0 22px; animation: wejscie .6s cubic-bezier(.2, .8, .2, 1) .65s both; }
+.koperta { position: relative; width: min(300px, 88%); height: 190px; margin: 0 auto; perspective: 900px;
+  filter: drop-shadow(0 16px 22px rgba(0, 0, 0, .45)); }
+.kop-tyl, .kop-przod, .kop-klapa { position: absolute; inset: 0; border-radius: 10px; }
+.kop-tyl { background: #d9c3a5; z-index: 0; }
+.kartka-listu { position: absolute; left: 14px; right: 14px; top: 12px; height: 160px; z-index: 1; overflow: hidden; border-radius: 6px;
+  padding: 18px 18px 16px; text-align: left; color: #3b1a20;
+  background: repeating-linear-gradient(180deg, transparent 0 31px, rgba(170, 120, 130, .18) 31px 32px), linear-gradient(180deg, #fffdf7, #fbf3e4); }
+.kop-przod { z-index: 2; background: linear-gradient(160deg, #f1e2cb, #e6d1b2);
+  clip-path: polygon(0 0, 50% 58%, 100% 0, 100% 100%, 0 100%); }
+.kop-przod::after { content: ""; position: absolute; inset: 0; background: linear-gradient(20deg, transparent 49.6%, rgba(120, 80, 40, .18) 50%, transparent 50.4%),
+  linear-gradient(-20deg, transparent 49.6%, rgba(120, 80, 40, .18) 50%, transparent 50.4%); clip-path: inherit; }
+.kop-klapa { z-index: 3; transform-origin: 50% 0; background: linear-gradient(180deg, #ead7bb, #dcc3a0);
+  clip-path: polygon(0 0, 100% 0, 50% 62%); backface-visibility: visible; }
+.koperta.klapa-z-tylu .kop-klapa { z-index: 0; }
+.pieczec { position: absolute; left: 50%; top: 60%; z-index: 4; width: 58px; height: 58px; transform: translate(-50%, -50%); border: 0; cursor: pointer;
+  border-radius: 50% 46% 52% 48%; background: radial-gradient(circle at 35% 30%, #e0465f, #a3112b 60%, #7a0a1e);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .45), inset 0 0 0 5px rgba(255, 255, 255, .08), inset 0 -3px 6px rgba(0, 0, 0, .3);
+  color: rgba(255, 220, 225, .85); font-size: 26px; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
+.list:not(.otwarty) .pieczec { animation: pieczecPuls 1.8s ease-in-out infinite; }
+@keyframes pieczecPuls { 0%, 100% { box-shadow: 0 3px 8px rgba(0, 0, 0, .45), 0 0 0 0 rgba(224, 70, 95, .5); } 50% { box-shadow: 0 3px 8px rgba(0, 0, 0, .45), 0 0 0 12px rgba(224, 70, 95, 0); } }
+.list-hint { margin: 14px 0 0; min-height: 1.3em; font-size: 14px; color: var(--krem2); }
+.list.otwarty .koperta { height: auto; width: 100%; perspective: none; }
+.list.otwarty .kop-tyl, .list.otwarty .kop-przod, .list.otwarty .kop-klapa, .list.otwarty .pieczec { display: none; }
+.list.otwarty .kartka-listu { position: relative; left: auto; right: auto; top: auto; height: auto; overflow: visible; padding: 22px 22px 18px;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, .35); transform: rotate(-.6deg); }
+.list-tresc p { margin: 0; font: 600 23px/32px "Caveat", "Segoe Print", cursive; color: #3b1a20; }
+.list-podpis { margin: 10px 0 0; text-align: right; font: 700 28px/1.2 "Caveat", cursive; color: #a3112b; min-height: 1.2em; transform: rotate(-4deg); }
+.list.czyta .list-podpis { opacity: 0; }

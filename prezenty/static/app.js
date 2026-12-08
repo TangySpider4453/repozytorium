@@ -466,6 +466,68 @@ function intro67(data) {                     // kartka z kalendarza „6” zryw
   });
 }
 
+// ---------------------------------------------------------------- list w kopercie (pieczęć → klapka → list, pismo odręczne)
+function ustawList(d, nr) {
+  const w = $("#okno-list"), kop = $("#okno-koperta"), kartka = $("#okno-list-kartka"), tresc = $("#okno-list-tresc"),
+    podpis = $("#okno-list-podpis"), hint = $("#okno-list-hint"), piecz = $("#okno-pieczec");
+  w.classList.toggle("ukryte", !d.list);
+  w.classList.remove("otwarty", "czyta");
+  [kop, kartka, piecz, ...kop.children].forEach(e => e.getAnimations().forEach(a => a.cancel()));
+  if (!d.list) return;
+  const linie = String(d.list).split("\n");
+  const pelny = () => {                                  // list już przeczytany: od razu cały
+    tresc.innerHTML = linie.map(l => `<p>${esc(l) || "&nbsp;"}</p>`).join("");
+    podpis.textContent = d.list_podpis || "";
+    w.classList.add("otwarty"); hint.textContent = "";
+  };
+  const klucz = `list_${S.adwent.rok}_${nr}`;
+  if (!S.test && !S.podglad && localStorage.getItem(klucz)) return pelny();
+  tresc.innerHTML = `<p>${esc(linie[0])}</p>`; podpis.textContent = ""; hint.textContent = "Stuknij w pieczęć 💌";   // w kopercie widać początek
+  let start = false;
+  piecz.onclick = async () => {
+    if (start) return; start = true; hint.textContent = "";
+    navigator.vibrate?.([20, 30, 40]);
+    await piecz.animate([{ transform: "translate(-50%,-50%) scale(1)" }, { transform: "translate(-50%,-50%) scale(1.15) rotate(-8deg)" },
+      { transform: "translate(-50%,-50%) scale(.9) rotate(6deg)" }, { transform: "translate(-50%,-50%) scale(1.4) rotate(0)", opacity: 0, filter: "blur(2px)" }],
+      { duration: 650, easing: "ease-in", fill: "forwards" }).finished;
+    if (!ruch()) return czytaj();
+    await kop.querySelector(".kop-klapa").animate([{ transform: "rotateX(0)" }, { transform: "rotateX(180deg)" }],
+      { duration: 550, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" }).finished;
+    kop.classList.add("klapa-z-tylu");
+    await kartka.animate([{ transform: "translateY(0)" }, { transform: "translateY(-62%)" }],
+      { duration: 800, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" }).finished;
+    await kop.animate([{ opacity: 1, transform: "translateY(0)" }, { opacity: 0, transform: "translateY(40px) scale(.96)" }],
+      { duration: 380, easing: "ease-in", fill: "forwards" }).finished;
+    czytaj();
+  };
+  const czytaj = async () => {
+    [kop, kartka, ...kop.children].forEach(e => e.getAnimations().forEach(a => a.cancel()));
+    kop.classList.remove("klapa-z-tylu");
+    w.classList.add("otwarty", "czyta");
+    const k = w.querySelector(".kartka-listu");
+    k.animate([{ transform: "scale(.7) rotate(-3deg)", opacity: 0 }, { transform: "scale(1.02) rotate(.5deg)", opacity: 1, offset: .7 },
+      { transform: "scale(1) rotate(0)" }], { duration: 650, easing: "cubic-bezier(.2,.8,.3,1)" });
+    tresc.innerHTML = "";
+    await czekaj(500);
+    for (const l of linie) {                             // pisze się linijka po linijce, od lewej do prawej
+      const p = document.createElement("p");
+      p.innerHTML = esc(l) || "&nbsp;";
+      tresc.appendChild(p);
+      if (!l.trim()) { await czekaj(250); continue; }
+      const t = Math.min(2600, 380 + l.length * 32);
+      await p.animate([{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0 0 0)" }], { duration: t, easing: "linear" }).finished;
+      const karta = $(".okno-karta"), r = p.getBoundingClientRect(), kr = karta.getBoundingClientRect();   // przewija tylko kartę okienka
+      if (r.bottom > kr.bottom - 50) karta.scrollBy({ top: r.bottom - kr.bottom + 90, behavior: "smooth" });
+    }
+    podpis.textContent = d.list_podpis || "";
+    podpis.animate([{ opacity: 0, transform: "translateY(8px) rotate(-4deg)" }, { opacity: 1, transform: "rotate(-4deg)" }], { duration: 700, fill: "forwards" });
+    navigator.vibrate?.([30, 60, 30]);
+    konfetti(["#c8102e", "#ff6b9d", "#ffd1dc", "#ffffff", "#e9c47d"]);
+    w.classList.remove("czyta");
+    if (!S.test && !S.podglad) localStorage.setItem(klucz, "1");
+  };
+}
+
 // ---------------------------------------------------------------- ciasteczka z wróżbą (3 stuknięcia → pęka → karteczka)
 function ustawWrozby(d) {
   const w = $("#okno-wroz"), lista = String(d.wrozby || "").split("\n").map(x => x.trim()).filter(Boolean);
@@ -813,6 +875,7 @@ async function otworz(nr, nakl = null) {
   ustawZdrapke(d, nr);
   ustawMilosometr(d);
   ustawWrozby(d);
+  ustawList(d, nr);
   const ciek = $("#okno-ciek");                    // składana ciekawostka pod tekstem (opcjonalna)
   ciek.classList.toggle("ukryte", !d.ciekawostka);
   ciek.open = false;
