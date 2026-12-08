@@ -65,6 +65,13 @@ szacunek RIR, nagrywanie aktywności „trening siłowy” (lap = seria), log do
   czas serii, tętno), przerwa z odliczaniem, superserie, łącz/rozłącz w trakcie, nagrywanie `SPORT_TRAINING`/
   `STRENGTH_TRAINING` z lapem na serię i przerwę, pola FIT reps/weight/exercise/rir_est, log do Trenera (kolejka, gdy
   brak telefonu). Napisy po polsku.
+- **Ekran startu:** `GET /api/zegarek/silka` bez parametrów = `silka_zegarek.stan_dnia`: pierwsza niezrobiona siłka
+  dnia albo `{brak, pow: zrobiony|inny|wolne, t, nast}` — zegarek pokazuje „Dziś zrobione” / „Dziś nie siłownia”
+  (tytuł innego treningu) / „Dziś wolne” + następną siłkę i nie pozwala zacząć (START = odśwież). Zrobione = log
+  z zegarka z `plan_id` albo aktywność Garmina tej kategorii tego dnia (kolejne zaliczają kolejne plany); offline
+  zegarek pamięta plan zapisany na nim dziś (Storage `zrobione`). Swipe z dołu do góry (albo DOWN) = **kalendarz**
+  7 dni (`GET /api/zegarek/kalendarz`, `KalendarzView`, kopia w Storage `kal` na offline); swipe w dół na górze listy
+  albo BACK = powrót.
 - **Przyciski:** **START** pauza + Wznów/Zapisz/Odrzuć; **BACK/LAP** koniec serii / start serii — tylko fizyczny
   przycisk na ekranie treningu (fenix wywołuje „Back”/„Select” też ze swipe'a i tapnięcia; apka rozróżnia je przez
   `onKeyPressed`, `source/Przyciski.mc`); w panelach, szczegółach i edytorze LAP tylko zamyka/zapisuje, nigdy seria.

@@ -308,6 +308,9 @@ class Trening {
         wyslijSurowe();
         s.save();
         _sesja = null;
+        if (planId != null) {
+            Siec.oznaczZrobiony(planId as Number);       // offline: zapisany plan nie pozwoli zaczac drugi raz
+        }
         return wynik();
     }
 

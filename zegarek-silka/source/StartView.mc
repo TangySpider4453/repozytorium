@@ -3,11 +3,13 @@ import Toybox.Lang;
 import Toybox.WatchUi;
 
 // Ekran startowy: pobiera plan z Trenera (albo bierze dzisiejszy z pamieci), START = zaczynamy.
+// Gdy dzis siłka zrobiona / trening innego sportu / wolne: komunikat, bez startu. Swipe w gore (DOWN) = kalendarz.
 class StartView extends WatchUi.View {
     var plan as Dictionary or Null = null;
     var stan as String = "Ładowanie...";
     var offline as Boolean = false;
     var demo as Boolean = false;
+    var brak as Dictionary or Null = null;      // {pow: zrobiony|inny|wolne, t, z, nast}
     private var _wyslane as String = "";
 
     function initialize() {
@@ -19,6 +21,7 @@ class StartView extends WatchUi.View {
     }
 
     function pobierz() as Void {
+        brak = null;
         if (!Siec.skonfigurowane()) {
             plan = Siec.planZPamieci();
             if (plan == null) {
@@ -38,7 +41,12 @@ class StartView extends WatchUi.View {
         if (kod == 200 && dane instanceof Dictionary) {
             var d = dane as Dictionary;
             if (d["brak"] != null) {
-                stan = "Dziś bez siłowni" + (d["nast"] != null ? "\nnastępna: " + d["nast"] : "");
+                brak = d;
+                plan = null;
+                stan = "";
+            } else if (Siec.zrobionyDzis(d["id"] as Number or Null)) {
+                brak = {"pow" => "zrobiony", "t" => d["t"]};   // zapisany tu, Trener jeszcze nie wie
+                stan = "";
             } else {
                 plan = d;
                 offline = false;
@@ -48,7 +56,11 @@ class StartView extends WatchUi.View {
         } else {
             plan = Siec.planZPamieci();
             offline = plan != null;
-            stan = plan != null ? "" : (kod == 401 ? "Zły token" : "Brak połączenia (" + kod + ")\nSTART: ponów");
+            if (plan != null && Siec.zrobionyDzis((plan as Dictionary)["id"] as Number or Null)) {
+                brak = {"pow" => "zrobiony", "t" => (plan as Dictionary)["t"]};
+                plan = null;
+            }
+            stan = plan != null || brak != null ? "" : (kod == 401 ? "Zły token" : "Brak połączenia (" + kod + ")\nSTART: ponów");
         }
         WatchUi.requestUpdate();
     }
@@ -66,7 +78,9 @@ class StartView extends WatchUi.View {
         Rys.hantel(dc, w / 2, (h * 0.19).toNumber(), Rys.POMARANCZ);
         Rys.tekst(dc, w / 2, h * 0.31, Graphics.FONT_XTINY, "SIŁOWNIA", Rys.POMARANCZ);
 
-        if (plan == null) {
+        if (brak != null) {
+            dzienBez(dc, w, h, brak as Dictionary);
+        } else if (plan == null) {
             Rys.tekst(dc, w / 2, h * 0.55, Graphics.FONT_TINY, stan, Graphics.COLOR_WHITE);
         } else {
             var p = plan as Dictionary;
@@ -102,21 +116,52 @@ class StartView extends WatchUi.View {
         }
         if (!_wyslane.equals("")) {
             Rys.tekst(dc, w / 2, h * 0.93, Graphics.FONT_XTINY, _wyslane, Rys.SZARY);
+        } else if (plan != null) {
+            Rys.strzalka(dc, w / 2, (h * 0.955).toNumber(), 1, Rys.SZARY);   // swipe w gore = kalendarz
         }
+    }
+
+    // dzis nie ma czego zaczac: zrobione / inny sport / wolne (+ nastepna siłka)
+    private function dzienBez(dc as Dc, w as Number, h as Number, b as Dictionary) as Void {
+        var pow = b["pow"];
+        if ("zrobiony".equals(pow)) {
+            Rys.ptaszek(dc, w / 2, (h * 0.45).toNumber(), 17);
+            Rys.tekst(dc, w / 2, h * 0.58, Graphics.FONT_SMALL, "Dziś zrobione", Graphics.COLOR_WHITE);
+            Rys.dopasowany(dc, h * 0.665, Graphics.FONT_XTINY, b["t"] != null ? b["t"] as String : "", Rys.SZARY, 0.8);
+        } else if ("inny".equals(pow)) {
+            Rys.tekst(dc, w / 2, h * 0.45, Graphics.FONT_SMALL, "Dziś nie siłownia", Graphics.COLOR_WHITE);
+            Rys.dopasowany(dc, h * 0.56, Graphics.FONT_XTINY, (b["t"] != null ? b["t"] as String : "")
+                + (b["z"] == 1 ? " (zrobiony)" : ""), b["z"] == 1 ? Rys.ZIELONY : Rys.NIEBIESKI, 0.85);
+        } else {
+            Rys.tekst(dc, w / 2, h * 0.50, Graphics.FONT_MEDIUM, "Dziś wolne", Graphics.COLOR_WHITE);
+        }
+        if (b["nast"] != null) {
+            Rys.tekst(dc, w / 2, h * 0.74, Graphics.FONT_XTINY, "następna siłka: " + Siec.dzienKrotko(b["nast"] as String),
+                Rys.POMARANCZ);
+        }
+        Rys.strzalka(dc, w / 2, (h * 0.835).toNumber(), 1, Graphics.COLOR_LT_GRAY);
+        Rys.tekst(dc, w / 2, h * 0.89, Graphics.FONT_XTINY, "kalendarz", Rys.SZARY);
     }
 }
 
-class StartDelegate extends WatchUi.BehaviorDelegate {
+class StartDelegate extends Przyciski {
     private var _v as StartView;
 
     function initialize(v as StartView) {
-        BehaviorDelegate.initialize();
+        Przyciski.initialize();
         _v = v;
     }
 
+    // swipe z dolu do gory albo DOWN: kalendarz najblizszych treningow
+    function onNextPage() as Boolean {
+        var k = new KalendarzView();
+        WatchUi.pushView(k, new KalendarzDelegate(k), WatchUi.SLIDE_UP);
+        return true;
+    }
+
     function onSelect() as Boolean {
-        if (_v.plan == null) {
-            _v.pobierz();
+        if (_v.plan == null || _v.brak != null) {
+            _v.pobierz();                            // bez planu / dzis nic do zrobienia: tylko odswiez
             return true;
         }
         var t = new Trening(_v.plan as Dictionary);

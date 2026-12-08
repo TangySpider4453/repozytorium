@@ -284,8 +284,9 @@ function testUstawienia(log as Test.Logger) as Boolean {
     ok = ok && Siec.url().equals(Konfig.URL);
     Application.Properties.setValue("url", stUrl == null ? "" : stUrl as String);
     Application.Properties.setValue("token", stTok == null ? "" : stTok as String);
+    ok = ok && Siec.dzienKrotko("2026-12-09").equals("śr 09.12") && Siec.dzienKrotko("2026-12-13").equals("nd 13.12");
     if (!ok) {
-        log.error("url '" + Siec.url() + "'");
+        log.error("url '" + Siec.url() + "' dzien " + Siec.dzienKrotko("2026-12-09"));
     }
     return ok;
 }

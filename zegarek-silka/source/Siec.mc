@@ -90,6 +90,47 @@ module Siec {
         }, cb);
     }
 
+    function pobierzKalendarz(cb as Method(kod as Number, dane as Dictionary or String or Null) as Void) as Void {
+        Communications.makeWebRequest(url() + "/api/zegarek/kalendarz", null, {
+            :method => Communications.HTTP_REQUEST_METHOD_GET,
+            :headers => naglowki(false),
+            :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
+        }, cb);
+    }
+
+    // plan zrobiony na tym zegarku dzisiaj (zapis treningu): [dzien, [id...]]
+    function oznaczZrobiony(id as Number) as Void {
+        var z = Application.Storage.getValue("zrobione") as Array or Null;
+        var ids = z != null && z[0] == dzis() ? z[1] as Array : [];
+        if (ids.indexOf(id) < 0) {
+            ids.add(id);
+        }
+        Application.Storage.setValue("zrobione", [dzis(), ids]);
+    }
+
+    function zrobionyDzis(id as Number or Null) as Boolean {
+        var z = Application.Storage.getValue("zrobione") as Array or Null;
+        return id != null && z != null && z[0] == dzis() && (z[1] as Array).indexOf(id) >= 0;
+    }
+
+    // "2026-12-09" -> "śr 09.12"
+    const DNI = ["nd", "pn", "wt", "śr", "cz", "pt", "sb"];
+
+    function dzienKrotko(d as String or Null) as String {
+        if (d == null || (d as String).length() < 10) {
+            return "";
+        }
+        var t = d as String;
+        var r = t.substring(0, 4).toNumber();
+        var m = t.substring(5, 7).toNumber();
+        var dd = t.substring(8, 10).toNumber();
+        if (r == null || m == null || dd == null) {
+            return t;
+        }
+        var i = Gregorian.info(Gregorian.moment({:year => r, :month => m, :day => dd, :hour => 12}), Time.FORMAT_SHORT);
+        return DNI[(i.day_of_week as Number) - 1] + " " + t.substring(8, 10) + "." + t.substring(5, 7);
+    }
+
     function zapamietajPlan(p as Dictionary) as Void {
         Application.Storage.setValue("plan", p);
     }

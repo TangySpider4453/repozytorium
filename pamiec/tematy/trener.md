@@ -37,6 +37,10 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - Pomysły: plan vs wykonanie w analizach, power curve, FTP z testu, pływanie.
 
 ## Dziennik (najnowsze na górze; starsze: `archiwum/sesje-*.md`)
+- 2026-12-08 (12): **Apka siłowa: dzień bez siłki + kalendarz.** Pi: `silka_zegarek.stan_dnia`/`kalendarz`
+  + `/api/zegarek/kalendarz` w `web.py` (md5 751fe866… i 83dbeb60…, kopia ~/kopie/2026-12-08-zegarek-kalendarz,
+  restart trener-web, sprawdzone curl-em: dziś „zrobiony” Siłka Pull — aktywność 25328580749 z rana). Zegarek: ekran
+  „Dziś zrobione / nie siłownia / wolne” bez startu, kalendarz 7 dni swipe w górę. Wgrane przez MTP (203 KB). Testy 10/10.
 - 2026-12-08 (11): **Apka siłowa na zegarku + beta Connect IQ.** Wgrana przez MTP (fenix 7 Pro bez litery dysku:
   Shell.Application → Internal Storage\GARMIN\Apps\silka.prg), działa. Adres/token jako ustawienia apki (properties +
   settings, `Siec.url()`/`token()`, `onSettingsChanged` pobiera plan), paczka `bin/silka.iq` bez sekretów (sprawdzone na
