@@ -61,8 +61,15 @@ Safari → adres apki → Share → **Add to Home Screen** → otwórz z ekranu 
 Własna watch-app na fēnix 7 Pro (id urządzenia `fenix7pro`, SDK 9.3.0) tylko do siłowni. Cel: plan siłki prosto
 z Trenera (bez slotów Garmin Workouts), serie/ciężar/powtórzenia, przerwy, superserie, powtórzenia z akcelerometru,
 szacunek RIR, nagrywanie aktywności „trening siłowy” (lap = seria), log do Trenera, a Trener wpisuje serie do Garmina.
-- **Stan (8.12):** endpointy w Trenerze działają; na zegarku szkielet: START = start / pauza z menu Resume/Save/Discard, BACK/LAP = następna seria (lap), tętno,
-  czas. Sport `SPORT_TRAINING` / `SUB_SPORT_STRENGTH_TRAINING`.
+- **Stan (8.12):** MVP. Plan z Trenera (offline: plan dnia zapamiętany), ekran serii (ćwiczenie, seria x/y, powt. × kg,
+  czas serii, tętno), przerwa z odliczaniem i wibracją, superserie (przerwa po rundzie), łącz/rozłącz w trakcie,
+  nagrywanie `SPORT_TRAINING`/`STRENGTH_TRAINING` z lapem na serię i przerwę, pola FIT reps/weight/exercise, log do
+  Trenera (kolejka, gdy brak telefonu). Przyciski: **START** pauza + Resume/Save/Discard, **BACK/LAP** koniec serii /
+  start serii, **UP/DOWN** powtórzenia (w przerwie poprawka ostatniej serii), **przytrzymaj UP (MENU)** = Weight,
+  Add set, Link with next, Unlink, Skip exercise, Finish workout; **tap** = ciężar.
+- **Adres i token na zegarku:** apka z USB nie ma ustawień w Garmin Connect, więc `zbuduj.ps1` wstrzykuje je przy
+  buildzie z lokalnego `silka.json` obok klucza (`{"url", "token"}`) do `bin/konfig/Konfig.mc` (poza gitem). Nowy token
+  na Pi = nowy `silka.json` + build + wgranie. Testy logiki: `.\zbuduj.ps1 -Testy`.
 - **Build (PC Windows):** `zegarek-silka\zbuduj.ps1` → `bin\silka.prg`; `-Symulator` uruchamia w symulatorze,
   `-Zegarek E:` kopiuje do `E:\GARMIN\APPS` (zegarek przez USB). Klucz dewelopera **poza repo** (domyślnie
   `Documents\Garmin\klucz\developer_key.der`, albo `-Klucz` / zmienna `GARMIN_KLUCZ`); `.gitignore` blokuje `*.der`, `bin/`.

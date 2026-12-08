@@ -15,8 +15,8 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
   z Trenera przez makeWebRequest (bez slotów Workouts), łączenie/rozłączanie serii, powtórzenia z akcelerometru
   (~25 Hz; maszyny na nogi = ręczne +/−), RIR ze spadku prędkości/szarpania (kalibracja z odpowiedzi „ile jeszcze?”),
   aktywność „trening siłowy” z lapem na serię, log do Trenera, serie do Garmina z Pi.
-  Zrobione: etap 0 (PUT serii działa), etap 1 (szkielet, build, symulator), etap 2 (endpointy na Pi).
-  **Dalej:** Antek testuje szkielet na zegarku (USB) → etap 3 (MVP; token do ustawień apki: `~/trener/dane/zegarek_token.txt`) → 4 (auto
+  Zrobione: etap 0 (PUT serii działa), etap 1 (szkielet, build, symulator), etap 2 (endpointy na Pi), etap 3 (MVP: logika + testy, plan z Trenera
+  w symulatorze). **Dalej:** Antek testuje MVP na zegarku (USB) i na siłce → czy aktywność CIQ ma `exerciseSets` → 4 (auto
   powtórzenia) → 5 (RIR) → 6 (serie do Garmina). Do sprawdzenia w etapie 3: czy aktywność z apki CIQ ma `exerciseSets`,
   które da się nadpisać PUT-em.
 - [ ] Antek: po synchronizacji Edge 1050 sprawdzić Trening → Treningi (10.12, 12.12), czy fenix ich już nie ma; przy pierwszym trenażerze sprawdzić import .zwo w Zwift/MyWhoosh.
@@ -33,6 +33,15 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - Pomysły: plan vs wykonanie w analizach, power curve, FTP z testu, pływanie.
 
 ## Dziennik (najnowsze na górze; starsze: `archiwum/sesje-*.md`)
+- 2026-12-08 (3): **Apka siłowa, etap 3 (MVP).** `zegarek-silka/source/`: `Trening.mc` (fazy przerwa/seria/koniec,
+  kolejność z superseriami: po A od razu B, przerwa po rundzie = `p` ostatniego; łącz/rozłącz w trakcie, pomiń,
+  +seria, poprawki powt./kg, log dla Trenera, lap na serię i na przerwę, pola FIT reps/weight/exercise + total_reps),
+  `Siec.mc` (GET planu, plan dnia w Storage = działa offline, log do kolejki max 5, wysyłka przy zapisie i przy starcie),
+  widoki Start/Trening/Ciężar/Koniec. Przyciski: START pauza+menu (Resume/Save/Discard z potwierdzeniem), BACK/LAP
+  seria/start serii, UP/DOWN powt., przytrzymaj UP = menu ćwiczenia, tap/swipe. Adres i token: lokalnie
+  `Documents\Garmin\klucz\silka.json` → `zbuduj.ps1` generuje `bin/konfig/Konfig.mc` (ustawienia z Garmin Connect
+  nie działają dla apek z USB). Testy jednostkowe `.\zbuduj.ps1 -Testy` (3/3). W symulatorze plan przyszedł z Trenera.
+  Ograniczenie: poprawka powt. po LAP nie zmienia już pola FIT tego lapa (log do Trenera ma poprawne).
 - 2026-12-08 (2): **Apka siłowa, etap 2.** `trener/silka_zegarek.py` + w `web.py`: `GET /api/zegarek/silka`
   (`?dzien=`, `?id=`; dzisiejsza siłka w zwartym JSON ~0,6 kB: `c` = ćwiczenia `{i,n,s,r|cs,kg,p,g,j}` + kroki na czas
   `{i,n,min}`; superseria = wspólne `g`, przerwa po rundzie = `p` ostatniego; brak siłki → `{brak, nast}`) i
@@ -54,8 +63,6 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - 2026-11-30: „Zdjęcie posiłku”: do 6 zdjęć (Aparat / Galeria z wyborem wielu; przepis, składniki, opakowania, garnek),
   pole „Ile z tego zjadłem” (całość…⅛). Przy części AI liczy cały przepis, `dieta.szacuj_posilek` skaluje kodem
   (`czesc`), apka pokazuje sumę całości. `web._jpgi` (pole `zdjecie` powtórzone, max 20 MB). CSS apki = `styl.css`.
-- 2026-11-26: liczba powiadomień na ikonie apki (Badging API): `sw.js` przy każdym push `setAppBadge(n)`, licznik
-  w Cache Storage („plakietka”); otwarcie apki zeruje (`zerujPlakietke` w `app.js`). iOS 16.4+, apka z ekranu głównego.
 - 2026-11-26: Modele: czat = Opus (`model_czat`, `ai.zapytaj(czat=True)`), wszystko w tle = Sonnet; Haiku wycofany
   (zamieniany na Sonneta); `dane/ustawienia.json` na Pi poprawione. Przy okazji: „tysiące kg” wróciły, bo trener-web
   po poprawce z 24.11 nie był zrestartowany (stary `budowa` w pamięci, treningi z czatu szły ×1000). Restart + 4 treningi
