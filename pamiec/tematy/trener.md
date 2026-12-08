@@ -9,19 +9,20 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
   Claude, treningi same idą na zegarek, push, czat, dziennik kalorii, tło per urządzenie.
 - Logowanie: to samo hasło co portal albo parowanie kodem (`python -m trener kod` na Pi). Z internetu przez Funnel.
 - Ustalenia osobiste (profil, strefy, wzór tygodnia) są tylko na Pi: `dane/ustawienia.json` → `wymagania`.
+- **Po zmianie .py w `trener/` zawsze restart trener-web** (inaczej działa stary kod z pamięci; wpadka 26.11).
 
 ## Otwarte
-- [ ] **Apka siłowa na fenixa (Connect IQ, start po szkole 8.12).** Ustalone: własna apka (nie datafield: datafield na
-  zegarku nie ma przycisków/dotyku i nie widzi natywnych serii). Plan z Trenera przez makeWebRequest (bez slotów
-  Workouts, limit 25), łączenie/rozłączanie serii w trakcie, liczenie powtórzeń z akcelerometru (~25 Hz; maszyny na
-  nogi = ręczne +/−), RIR ze spadku prędkości i szarpania vs pierwsze powtórzenia (uczy się z odpowiedzi „ile jeszcze?”),
-  nagrywa aktywność „trening siłowy” z okrążeniem na serię, wynik do Trenera. **Krok 1:** sprawdzić na Pi
-  `GET /activity-service/activity/<id>/exerciseSets` na ostatniej siłce i czy da się zapisać serie (PUT) — od tego
-  zależy, czy Trener wpisze serie do Garmina. Potem: SDK Connect IQ + klucz dewelopera na komputerze Antka (Claude Code
-  lokalnie), wgrywanie przez USB. Kolejność: plan+ręczne +/−+przerwy+superserie → auto powtórzenia → RIR → serie do Garmina.
-  Wydanie: testy przez kabel (`.prg` do `GARMIN/APPS/`; ustawienia z telefonu nie działają → token wbudowany z pliku
-  spoza repo albo parowanie kodem), potem sklep Connect IQ jako **beta** (tylko konto Antka, `.iq` z `monkeyc -e`,
-  instalacja i aktualizacje z apki Connect IQ, ustawienia w telefonie). Publicznie nie wydajemy.
+- [ ] **Apka siłowa na fenixa (Connect IQ, `zegarek-silka/`).** Ustalone: własna watch-app (nie datafield), plan
+  z Trenera przez makeWebRequest (bez slotów Workouts), łączenie/rozłączanie serii, powtórzenia z akcelerometru
+  (~25 Hz; maszyny na nogi = ręczne +/−), RIR ze spadku prędkości/szarpania (kalibracja z odpowiedzi „ile jeszcze?”),
+  aktywność „trening siłowy” z lapem na serię, log do Trenera, serie do Garmina z Pi.
+  Zrobione 8.12: etapy 0–6 (kod). **Dalej (Antek, prawdziwe serie):** wgrać na zegarek (USB), siłka z „Debug raw
+  data: On” → `strojenie.py` na nagraniach → parametry do `Powtorzenia.mc`; odpowiadać na „Reps left?”, żeby RIR się
+  skalibrował; po pierwszej siłce z apki sprawdzić `zegarek_wyniki.garmin_stan` (czy PUT serii przeszedł na aktywności
+  z CIQ) i zakładkę „Serie” w Garmin Connect.
+  Wydanie: testy przez kabel (`.prg` do `GARMIN/APPS/`; ustawienia z telefonu nie działają → token z pliku spoza repo
+  albo parowanie kodem), potem sklep Connect IQ jako **beta** (tylko konto Antka, `.iq` z `monkeyc -e`, instalacja
+  i aktualizacje z apki Connect IQ, ustawienia w telefonie). Publicznie nie wydajemy.
 - [ ] Antek: po synchronizacji Edge 1050 sprawdzić Trening → Treningi (10.12, 12.12), czy fenix ich już nie ma; przy pierwszym trenażerze sprawdzić import .zwo w Zwift/MyWhoosh.
 - [ ] Antek: przejrzeć na fēniksie 7 trening „Test – tylne barki” (ćwiczenia A–G), które mają własną nazwę i animację.
   Potem zmienić mapowanie „odwodzenie ramion w opadzie” w `cwiczenia_antka.json` (teraz BENT_OVER_LATERAL_RAISE)
@@ -36,37 +37,56 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - Pomysły: plan vs wykonanie w analizach, power curve, FTP z testu, pływanie.
 
 ## Dziennik (najnowsze na górze; starsze: `archiwum/sesje-*.md`)
+- 2026-12-08 (7): **Apka siłowa: cieńszy pierścień (4 px), tekst w kole.** `Rys.tekst` mierzy cięciwę koła wewnątrz
+  pierścienia na wysokości tekstu i w razie potrzeby zmniejsza czcionkę / ucina wielokropkiem; przebieg liczy lewą
+  krawędź wierszy z cięciwy. Testy 6/6.
+- 2026-12-08 (6): **Apka siłowa po polsku + F5.** Wszystkie napisy i menu po polsku (polskie znaki działają w
+  czcionkach fenixa), bez podpowiedzi „LAP set done”. `monkey.jungle` ma `demo/Konfig.mc` (pusty adres) → F5 w VS Code
+  buduje bez skryptu i pokazuje plan demo; `zbuduj.ps1` nadpisuje sourcePath na `source;bin/konfig`. Folder dodany
+  do `Documents\Garmin\Garmin.code-workspace`, `.vscode/launch.json` w `zegarek-silka`. Testy 6/6. Bez zmian na Pi.
+- 2026-12-08 (5): **Apka siłowa, nowa grafika + przebieg treningu.** `Rys.mc` (pierścień postępu, segmenty serii,
+  serce+tętno, hantel, ptaszek, strzałki, pastylki), przerysowane wszystkie ekrany (start, seria, przerwa, koniec,
+  ciężar, zapisano). Nowy `PrzebiegView.mc`: swipe w lewo / MENU → „Workout overview” = lista ćwiczeń z postępem;
+  swipe w prawo na ekranie treningu celowo nic nie robi (domyślnie byłby BACK = LAP). Podgląd z symulatora
+  `zegarek-silka/docs/ekrany.png`. Testy 6/6. Bez zmian na Pi.
+- 2026-12-08 (4): **Apka siłowa, etapy 4–6.** Zegarek: `Powtorzenia.mc` (akcelerometr 25 Hz tylko w serii; grawitacja
+  EMA, średnia 4 próbek, detektor pół-cykli z histerezą ±max(35 mg, 0,55·SD) na każdej osi, wynik = oś o największej
+  wariancji; < 2 wykryte = cel z planu, „Auto reps” Off per ćwiczenie dla maszyn). `Rir.mc`: cechy vl (spadek
+  „prędkości” ostatnie 2 vs pierwsze 2), dr, jr; RIR = a + b·vl (start 5,5 − 13·vl), od 4 odpowiedzi dopasowanie per
+  ćwiczenie (waga n/(n+4)). Po serii (w superserii po rundzie) menu „Reps left?” 0–5+ z podświetlonym szacunkiem.
+  Pole FIT `rir_est`. Debug: surowe x/y/z serii → `POST /api/zegarek/surowe` → `dane/zegarek_surowe/`;
+  `zegarek-silka/narzedzia/strojenie.py` (kopia algorytmu, `--szukaj`). Testy zegarka 6/6. Pi: `silka_zegarek.wpisz_serie`
+  w `cykl` (krok 7): log → aktywność siłowa ±5 min po `startTimeGMT` → kopia `dane/kopie_serii/<id>.json` → PUT serii
+  (ACTIVE + REST, waga w g, ćwiczenie przez `budowa.dopasuj`) → sprawdzenie GET → `garmin_stan` ok / czeka:N / blad /
+  brak_aktywnosci (2 dni). Test na sucho na siłce 8.12 poprawny. `cykl.py` w gicie = wersja z Pi + krok 7.
+  Kopia ~/kopie/2026-12-08-zegarek-etap4-6.
+- 2026-12-08 (3): **Apka siłowa, etap 3 (MVP).** `zegarek-silka/source/`: `Trening.mc` (fazy przerwa/seria/koniec,
+  kolejność z superseriami: po A od razu B, przerwa po rundzie = `p` ostatniego; łącz/rozłącz w trakcie, pomiń,
+  +seria, poprawki powt./kg, log dla Trenera, lap na serię i na przerwę, pola FIT reps/weight/exercise + total_reps),
+  `Siec.mc` (GET planu, plan dnia w Storage = działa offline, log do kolejki max 5, wysyłka przy zapisie i przy starcie),
+  widoki Start/Trening/Ciężar/Koniec. Przyciski: START pauza+menu (Resume/Save/Discard z potwierdzeniem), BACK/LAP
+  seria/start serii, UP/DOWN powt., przytrzymaj UP = menu ćwiczenia, tap/swipe. Adres i token: lokalnie
+  `Documents\Garmin\klucz\silka.json` → `zbuduj.ps1` generuje `bin/konfig/Konfig.mc` (ustawienia z Garmin Connect
+  nie działają dla apek z USB). Testy jednostkowe `.\zbuduj.ps1 -Testy` (3/3). W symulatorze plan przyszedł z Trenera.
+  Ograniczenie: poprawka powt. po LAP nie zmienia już pola FIT tego lapa (log do Trenera ma poprawne).
+- 2026-12-08 (2): **Apka siłowa, etap 2.** `trener/silka_zegarek.py` + w `web.py`: `GET /api/zegarek/silka`
+  (`?dzien=`, `?id=`; dzisiejsza siłka w zwartym JSON ~0,6 kB: `c` = ćwiczenia `{i,n,s,r|cs,kg,p,g,j}` + kroki na czas
+  `{i,n,min}`; superseria = wspólne `g`, przerwa po rundzie = `p` ostatniego; brak siłki → `{brak, nast}`) i
+  `POST /api/zegarek/wynik` (log → tabela `zegarek_wyniki`, `u` unikalne, powtórka nie dubluje, max 256 kB). Dostęp
+  ZAWSZE tokenem `Authorization: Bearer` (też z tailnetu), bez ciasteczek urządzenia; 5 złych w 5 min = 429 (`PROBY`).
+  Token: `python -m trener token-zegarka` (w bazie sha256 w kv `zegarek_token`; jawny tylko w `dane/zegarek_token.txt`,
+  600). Testy na kopii bazy + na żywo. Kopia ~/kopie/2026-12-08-zegarek-api. Uwaga: `cykl.py` na Pi różni się od gita
+  tylko komentarzem (nie ruszany).
+- 2026-12-08: **Apka siłowa, etap 0 i 1.** Etap 0: `GET /activity-service/activity/<id>/exerciseSets` (ostatnia siłka
+  25328580749: 61 serii, 27 ACTIVE) — `weight` w **gramach** (47500 = 47,5 kg; inaczej niż w treningach, tam kg),
+  `wktStepIndex` = krok treningu, są pola VBT (prędkość/moc/ROM fazy koncentrycznej, u nas null). Zapis:
+  `garminconnect.set_activity_exercise_sets` = `PUT` tego samego kształtu, podmienia całą tablicę; nieznane `name` → 400,
+  `name: null` przy znanej kategorii przechodzi. Test za zgodą Antka: PUT oryginału, zmiana 47,5→50 kg (widoczna w GET),
+  przywrócenie — wszystko zgodne; kopia oryginału `~/kopie/2026-12-08-exercisesets/`. Etap 1: SDK 9.3.0 + `fenix7pro`
+  na PC Antka, klucz dewelopera poza repo (`Documents\Garmin\klucz\`), projekt `zegarek-silka/` (START start/pauza +
+  menu Resume/Save/Discard, BACK/LAP = nowa seria/lap, tętno, SPORT_TRAINING/STRENGTH_TRAINING), `zbuduj.ps1`
+  (build / `-Symulator` / `-Zegarek E:`). Działa w symulatorze.
 - 2026-12-06: **Rower tylko na Edge 1050**: `zegarek.wyslij` dla sportu rower robi upload + `push_workout_to_device` (deviceId z ustawienia `rower_urzadzenie`, domyślnie „Edge 1050”, cache w kv `rower_urzadzenie_id`), bez kalendarza (`kalendarz_id` NULL), więc fenix go nie dostaje; nazwa z datą „dd.mm …”. Bieg i siłka jak dotąd przez kalendarz. Gdy Edge nie znaleziony → zapas: kalendarz. Treningi 10.12 i 12.12 przeniesione. Nowe: `trener/zwo.py` + `GET /api/plan/<id>/zwo` (plik Zwift/MyWhoosh, moc = ułamek FTP z `cel.ftp`), przycisk „⬇️ Pobierz do Zwift / MyWhoosh” w szczegółach treningu rowerowego. Kopia ~/kopie/2026-12-06-rower-edge.
 - 2026-11-30: „Zdjęcie posiłku”: do 6 zdjęć (Aparat / Galeria z wyborem wielu; przepis, składniki, opakowania, garnek),
   pole „Ile z tego zjadłem” (całość…⅛). Przy części AI liczy cały przepis, `dieta.szacuj_posilek` skaluje kodem
   (`czesc`), apka pokazuje sumę całości. `web._jpgi` (pole `zdjecie` powtórzone, max 20 MB). CSS apki = `styl.css`.
-- 2026-11-26: liczba powiadomień na ikonie apki (Badging API): `sw.js` przy każdym push `setAppBadge(n)`, licznik
-  w Cache Storage („plakietka”); otwarcie apki zeruje (`zerujPlakietke` w `app.js`). iOS 16.4+, apka z ekranu głównego.
-- 2026-11-26: Modele: czat = Opus (`model_czat`, `ai.zapytaj(czat=True)`), wszystko w tle = Sonnet; Haiku wycofany
-  (zamieniany na Sonneta); `dane/ustawienia.json` na Pi poprawione. Przy okazji: „tysiące kg” wróciły, bo trener-web
-  po poprawce z 24.11 nie był zrestartowany (stary `budowa` w pamięci, treningi z czatu szły ×1000). Restart + 4 treningi
-  siłowe wysłane ponownie (wszystkie 26.11–1.12 sprawdzone w Garminie). **Po zmianie .py w `trener/` zawsze restart trener-web.**
-- 2026-11-24: Siłka: Garmin pokazywał „15 000 kg” — `budowa._seria` mnożył `weightValue` ×1000, a Garmin bierze wartość
-  wprost w kg. Poprawione; przyszłe treningi siłowe (24–30.11) usunięte z Garmina i wysłane ponownie (sprawdzone: 15.0).
-- 2026-11-23: Jedzenie: karta „Ten tydzień” (pon–nd, `tydzienKcal`): słupki dni, średnia kcal/dzień z dni zamkniętych,
-  bilans vs cel, ile dziennie do niedzieli żeby tydzień wyszedł na cel; plus podsumowanie poprzedniego tygodnia.
-  (2) Ta sama karta też dla białka (`TYDZ` + `tydzienMakro`): „Łącznie: nadwyżka +X / brakło X” kcal i g (dni zamknięte),
-  poprzedni tydzień też z łącznym bilansem. `dieta.historia` zwraca też `cel_b` (cel białka z `makro_cel_<dzień>`).
-  (3) Kolejność w Jedzeniu: posiłki → Ostatnie 2 tygodnie → Cel na dziś → Ten tydzień (na samym dole).
-- 2026-11-22 (9): Progres: przełączniki „Średnia 7 dni” Wł./Wył. (`wagaTrend`) i „Skład” Razem/Osobno (`wagaSklad`,
-  osobno = dwa wykresy z jedną osią); oba w localStorage.
-- 2026-11-22 (8): Masa i skład na wspólnej osi dat (`osW`): ten sam zakres od–do; dni bez wartości puste, seria `lacz: true`
-  łączy punkty ponad brakami w `rysujLinie`.
-- 2026-11-22 (7): Progres: linia ciągła = każdy pomiar, przerywana = średnia 7 dni (masa, tłuszcz, mięśnie); w dymku i legendzie
-  kreski w stylu linii zamiast kropek, kropka średniej pusta w środku.
-- 2026-11-22 (6): Skład ciała na dwóch osiach (tłuszcz lewa, mięśnie prawa, każda na całą wysokość); `wyk` linia obsługuje `os: "prawa"`.
-- 2026-11-22 (5): wykresy wagi i składu: przełącznik Każdy pomiar / Średnia tyg. / Średnia mies. (zapamiętany).
-- 2026-11-22 (4): dotknięcie zdjęcia w podglądzie otwiera pełny ekran z przybliżaniem (szczypanie, przesuwanie, podwójne stuknięcie).
-- 2026-11-22 (3): Progres ma podzakładki Pomiary / Zdjęcia (zdjęcia pogrupowane po dniu pomiaru, „+ zdjęcie” do dnia); w „Nowy pomiar” wiele zdjęć naraz z wyborem strony.
-- 2026-11-22 (2): na pasku Progres (waga, skład, link do zdjęć) zamiast Planu; Plan otwiera się z Dziś jako ekran szczegółów.
-- 2026-11-22: logowanie hasłem (zakładki Trener / Zaloguj do panelu, parowanie w „details”), karta „🖥️ Panel serwera”
-  w Ustawieniach; mocniejszy Liquid Glass; karta „🎨 Tło” (tapeta, ułożenie, suwaki szkła); „Omów” wysyła analizę do czatu.
-- 2026-11-21: superserie: 10 s przerwy między ćwiczeniami bez własnej przerwy; test mapowania tylnych barków na zegarku.
-- 2026-11-19: menu Dziś · Plan · Jedzenie · Dane · Czat, tierlista, animacje, poprawka czarnego pasa iOS 26,
-  trener w czacie mówi tylko na podstawie planu.
-- 2026-11-17: start apki, ankieta, korekta po śnie, dziennik kalorii, Liquid Glass, auto-aktualizacja.

@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS kv (klucz TEXT PRIMARY KEY, wartosc TEXT);
 CREATE TABLE IF NOT EXISTS urzadzenia (hash TEXT PRIMARY KEY, opis TEXT, dodano TEXT, ostatnio TEXT);
 CREATE TABLE IF NOT EXISTS zadania (id INTEGER PRIMARY KEY AUTOINCREMENT, rodzaj TEXT, stan TEXT, wynik TEXT,
     utworzono TEXT, zakonczono TEXT);
+CREATE TABLE IF NOT EXISTS zegarek_wyniki (id INTEGER PRIMARY KEY AUTOINCREMENT, u TEXT UNIQUE, plan_id INTEGER,
+    start TEXT, odebrano TEXT, dane TEXT, aktywnosc_id INTEGER, garmin_stan TEXT);
 """
 
 

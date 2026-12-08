@@ -1,0 +1,173 @@
+import Toybox.Application;
+import Toybox.Lang;
+import Toybox.Math;
+import Toybox.Test;
+
+// Testy logiki treningu (tylko w buildzie testowym: .\zbuduj.ps1 -Testy)
+
+// pomocnicze (klasa z :test nie trafia do zwyklego builda)
+(:test)
+class Pom {
+static function planTestowy() as Dictionary {
+    return {"id" => 1, "t" => "Test", "c" => [
+        {"i" => 0, "n" => "Warm-up", "min" => 5},
+        {"i" => 1, "n" => "A", "s" => 2, "r" => 10, "kg" => 20, "p" => 60, "g" => 1, "j" => 0},
+        {"i" => 1, "n" => "B", "s" => 2, "r" => 12, "kg" => 10, "p" => 90, "g" => 1, "j" => 1},
+        {"i" => 2, "n" => "C", "s" => 1, "r" => 8, "kg" => 50, "p" => 120},
+        {"i" => 3, "n" => "D", "s" => 1, "r" => 15, "p" => 45}
+    ]};
+}
+
+static function krok(t as Trening, faza as Number, cur as Number, log as Test.Logger, opis as String) as Boolean {
+    var ok = t.faza == faza && (faza == FAZA_KONIEC || t.cur == cur);
+    if (!ok) {
+        log.error(opis + ": faza " + t.faza + " cur " + t.cur + " (oczekiwano " + faza + "/" + cur + ")");
+    }
+    return ok;
+}
+}
+
+// superseria A+B: po A od razu B, przerwa po rundzie = p ostatniego (B, 90 s)
+(:test)
+function testSuperseria(log as Test.Logger) as Boolean {
+    var t = new Trening(Pom.planTestowy());
+    t.bezNagrywania = true;
+    var ok = Pom.krok(t, FAZA_PRZERWA, 0, log, "start");
+    t.lap(); ok = ok && Pom.krok(t, FAZA_SERIA, 0, log, "rozgrzewka");
+    t.lap(); ok = ok && Pom.krok(t, FAZA_PRZERWA, 1, log, "po rozgrzewce") && t.przerwaDo == 0;
+    t.lap(); ok = ok && Pom.krok(t, FAZA_SERIA, 1, log, "A1");
+    t.lap(); ok = ok && Pom.krok(t, FAZA_SERIA, 2, log, "B1 bez przerwy");
+    t.lap(); ok = ok && Pom.krok(t, FAZA_PRZERWA, 1, log, "przerwa po rundzie");
+    ok = ok && t.przerwaDo == 90;
+    t.lap(); t.lap(); t.lap();           // A2, B2 -> przerwa przed C
+    ok = ok && Pom.krok(t, FAZA_PRZERWA, 3, log, "przed C");
+    t.lap(); t.lap(); ok = ok && Pom.krok(t, FAZA_PRZERWA, 4, log, "przed D") && t.przerwaDo == 120;
+    t.lap(); t.lap(); ok = ok && Pom.krok(t, FAZA_KONIEC, 0, log, "koniec");
+    ok = ok && t.log.size() == 7;        // rozgrzewka + 4 superserii + C + D
+    if (t.log.size() != 7) {
+        log.error("log: " + t.log.size());
+    }
+    t.odrzuc();
+    return ok;
+}
+
+// laczenie C z D w trakcie, potem rozlaczenie
+(:test)
+function testLaczenie(log as Test.Logger) as Boolean {
+    var t = new Trening(Pom.planTestowy());
+    t.bezNagrywania = true;
+    t.cur = 3;
+    var ok = !t.wGrupie(3) && t.moznaPolaczyc();
+    t.polaczZNastepnym();
+    ok = ok && t.wGrupie(3) && t.wGrupie(4);
+    var n = t.nastepny(3);
+    ok = ok && n[0] == 4 && n[1] == true;
+    t.rozlacz();
+    ok = ok && !t.wGrupie(3) && !t.wGrupie(4);
+    // superseria A+B: B wychodzi z grupy -> po A przerwa
+    t.cur = 2;
+    t.rozlacz();
+    n = t.nastepny(1);
+    ok = ok && n[0] == 1 && n[1] == false;
+    t.odrzuc();
+    if (!ok) {
+        log.error("laczenie/rozlaczanie");
+    }
+    return ok;
+}
+
+// poprawki: UP/DOWN w przerwie zmieniaja ostatnia serie, ciezar idzie tez do dalszych serii
+(:test)
+function testPoprawki(log as Test.Logger) as Boolean {
+    var t = new Trening(Pom.planTestowy());
+    t.bezNagrywania = true;
+    t.pominCwiczenie();                  // bez rozgrzewki
+    var ok = Pom.krok(t, FAZA_PRZERWA, 1, log, "po pominieciu");
+    t.lap(); t.zmienPowt(-2);            // cel A: 8
+    t.lap(); t.lap();                    // A1 (8), B1 -> przerwa
+    t.zmienPowt(1);                      // B1: 13
+    t.ustawCiezar(12.5);                 // B1 i dalsze B: 12,5
+    var a1 = t.log[0];
+    var b1 = t.log[1];
+    ok = ok && a1["r"] == 8 && b1["r"] == 13 && b1["kg"] == 12.5 && t.cw[2]["kg"] == 12.5;
+    if (!ok) {
+        log.error("A1 " + a1["r"] + ", B1 " + b1["r"] + " x " + b1["kg"]);
+    }
+    t.dodajSerie();                      // biezace = A: 3 serie
+    ok = ok && t.cw[1]["s"] == 3;
+    t.odrzuc();
+    return ok;
+}
+
+// licznik: 10 powtorzen (okres 2 s) na osi Y, grawitacja na Z, szum; potem spowalnianie i slabszy ruch -> vl > 0
+(:test)
+function testLicznik(log as Test.Logger) as Boolean {
+    var l = new LicznikPowtorzen();
+    var x = [] as Array<Number>;
+    var y = [] as Array<Number>;
+    var z = [] as Array<Number>;
+    var faza = 0.0;
+    for (var i = 0; i < 25 * 24; i++) {
+        var post = i.toFloat() / (25 * 24);                 // 0..1 przez serie
+        var okres = 2.0 + 1.2 * post;                       // powtorzenia coraz wolniejsze
+        var amp = 300.0 * (2.0 / okres) * (2.0 / okres);    // staly zakres ruchu: wolniej = mniejsze przyspieszenie
+        faza += 2 * Math.PI / (okres * 25);
+        if (faza > 2 * Math.PI * 10) {
+            faza = 2 * Math.PI * 10;                        // po 10 powt. stoi
+        }
+        var szum = ((i * 7919) % 41) - 20;
+        x.add(szum / 2);
+        y.add((amp * Math.sin(faza) + szum).toNumber());
+        z.add(1000 + szum);
+    }
+    // jak z czujnika: paczki po 25 probek
+    for (var i = 0; i < x.size(); i += 25) {
+        l.dodaj(x.slice(i, i + 25), y.slice(i, i + 25), z.slice(i, i + 25));
+    }
+    var f = l.cechy();
+    var ok = l.liczba() >= 9 && l.liczba() <= 11 && l.dominujaca() == 1 && f != null && (f["vl"] as Float) > 0.15;
+    if (!ok) {
+        log.error("powt " + l.liczba() + " os " + l.dominujaca() + " cechy " + f);
+    }
+    return ok;
+}
+
+// bez ruchu (maszyna na nogi): 0 powtorzen
+(:test)
+function testBezRuchu(log as Test.Logger) as Boolean {
+    var l = new LicznikPowtorzen();
+    var x = [] as Array<Number>;
+    for (var i = 0; i < 25 * 30; i++) {
+        x.add(((i * 7919) % 41) - 20);
+    }
+    l.dodaj(x, x, x);
+    if (l.liczba() != 0) {
+        log.error("powt " + l.liczba());
+    }
+    return l.liczba() == 0;
+}
+
+// RIR: model startowy i dopasowanie z odpowiedzi
+(:test)
+function testRir(log as Test.Logger) as Boolean {
+    var n = "_test_rir_";
+    var w = Application.Storage.getValue("rir") as Dictionary or Null;
+    if (w != null) {
+        w.remove(n);
+        Application.Storage.setValue("rir", w);
+    }
+    var ok = Rir.szacuj(n, {"vl" => 0.1}) == 4 && Rir.szacuj(n, {"vl" => 0.4}) == 0 && Rir.szacuj(n, null) == null;
+    // Antek ma wiecej zapasu niz model startowy: przy vl 0.3 mowi 4
+    for (var i = 0; i < 8; i++) {
+        Rir.zapamietaj(n, 0.1 + 0.03 * (i % 4), 5 - (i % 4) / 2);
+    }
+    var po = Rir.szacuj(n, {"vl" => 0.3});
+    ok = ok && po != null && (po as Number) >= 2;
+    w = Application.Storage.getValue("rir") as Dictionary;
+    w.remove(n);
+    Application.Storage.setValue("rir", w);
+    if (!ok) {
+        log.error("RIR po kalibracji: " + po + " model " + Rir.model(n));
+    }
+    return ok;
+}

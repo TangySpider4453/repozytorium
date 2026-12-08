@@ -1,4 +1,4 @@
-"""python -m trener <polecenie>: sync | historia | dzien RRRR-MM-DD | serwer | analiza [rano|tydzien] | plan | cykl | szybki | kod | login"""
+"""python -m trener <polecenie>: sync | historia | dzien RRRR-MM-DD | serwer | analiza [rano|tydzien] | plan | cykl | szybki | kod | token-zegarka | login"""
 import json
 import logging
 import sys
@@ -32,6 +32,9 @@ def main():
     elif a[0] == "kod":
         from .web import nowy_kod
         print(nowy_kod())
+    elif a[0] == "token-zegarka":
+        from . import baza, silka_zegarek
+        print(silka_zegarek.nowy_token(baza.polacz()))
     elif a[0] == "login":
         from .garmin import zaloguj_interaktywnie
         zaloguj_interaktywnie()
