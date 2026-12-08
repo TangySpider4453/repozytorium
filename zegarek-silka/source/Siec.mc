@@ -74,6 +74,18 @@ module Siec {
         }, cb);
     }
 
+    // surowe dane akcelerometru jednej serii (tryb debug, do strojenia na komputerze); bledy pomijane
+    function wyslijSurowe(s as Dictionary) as Void {
+        Communications.makeWebRequest(Konfig.URL + "/api/zegarek/surowe", s, {
+            :method => Communications.HTTP_REQUEST_METHOD_POST,
+            :headers => naglowki(true),
+            :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
+        }, new Method(Siec, :ignoruj));
+    }
+
+    function ignoruj(kod as Number, dane as Dictionary or String or Null) as Void {
+    }
+
     // wysyla po kolei wszystko z kolejki (przy starcie apki); bledy zostawiaja wpis w kolejce
     class Wysylacz {
         private var _cb as Method(ok as Number, zle as Number) as Void or Null;

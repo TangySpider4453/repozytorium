@@ -1,4 +1,6 @@
+import Toybox.Application;
 import Toybox.Lang;
+import Toybox.Math;
 import Toybox.Test;
 
 // Testy logiki treningu (tylko w buildzie testowym: .\zbuduj.ps1 -Testy)
@@ -94,5 +96,78 @@ function testPoprawki(log as Test.Logger) as Boolean {
     t.dodajSerie();                      // biezace = A: 3 serie
     ok = ok && t.cw[1]["s"] == 3;
     t.odrzuc();
+    return ok;
+}
+
+// licznik: 10 powtorzen (okres 2 s) na osi Y, grawitacja na Z, szum; potem spowalnianie i slabszy ruch -> vl > 0
+(:test)
+function testLicznik(log as Test.Logger) as Boolean {
+    var l = new LicznikPowtorzen();
+    var x = [] as Array<Number>;
+    var y = [] as Array<Number>;
+    var z = [] as Array<Number>;
+    var faza = 0.0;
+    for (var i = 0; i < 25 * 24; i++) {
+        var post = i.toFloat() / (25 * 24);                 // 0..1 przez serie
+        var okres = 2.0 + 1.2 * post;                       // powtorzenia coraz wolniejsze
+        var amp = 300.0 * (2.0 / okres) * (2.0 / okres);    // staly zakres ruchu: wolniej = mniejsze przyspieszenie
+        faza += 2 * Math.PI / (okres * 25);
+        if (faza > 2 * Math.PI * 10) {
+            faza = 2 * Math.PI * 10;                        // po 10 powt. stoi
+        }
+        var szum = ((i * 7919) % 41) - 20;
+        x.add(szum / 2);
+        y.add((amp * Math.sin(faza) + szum).toNumber());
+        z.add(1000 + szum);
+    }
+    // jak z czujnika: paczki po 25 probek
+    for (var i = 0; i < x.size(); i += 25) {
+        l.dodaj(x.slice(i, i + 25), y.slice(i, i + 25), z.slice(i, i + 25));
+    }
+    var f = l.cechy();
+    var ok = l.liczba() >= 9 && l.liczba() <= 11 && l.dominujaca() == 1 && f != null && (f["vl"] as Float) > 0.15;
+    if (!ok) {
+        log.error("powt " + l.liczba() + " os " + l.dominujaca() + " cechy " + f);
+    }
+    return ok;
+}
+
+// bez ruchu (maszyna na nogi): 0 powtorzen
+(:test)
+function testBezRuchu(log as Test.Logger) as Boolean {
+    var l = new LicznikPowtorzen();
+    var x = [] as Array<Number>;
+    for (var i = 0; i < 25 * 30; i++) {
+        x.add(((i * 7919) % 41) - 20);
+    }
+    l.dodaj(x, x, x);
+    if (l.liczba() != 0) {
+        log.error("powt " + l.liczba());
+    }
+    return l.liczba() == 0;
+}
+
+// RIR: model startowy i dopasowanie z odpowiedzi
+(:test)
+function testRir(log as Test.Logger) as Boolean {
+    var n = "_test_rir_";
+    var w = Application.Storage.getValue("rir") as Dictionary or Null;
+    if (w != null) {
+        w.remove(n);
+        Application.Storage.setValue("rir", w);
+    }
+    var ok = Rir.szacuj(n, {"vl" => 0.1}) == 4 && Rir.szacuj(n, {"vl" => 0.4}) == 0 && Rir.szacuj(n, null) == null;
+    // Antek ma wiecej zapasu niz model startowy: przy vl 0.3 mowi 4
+    for (var i = 0; i < 8; i++) {
+        Rir.zapamietaj(n, 0.1 + 0.03 * (i % 4), 5 - (i % 4) / 2);
+    }
+    var po = Rir.szacuj(n, {"vl" => 0.3});
+    ok = ok && po != null && (po as Number) >= 2;
+    w = Application.Storage.getValue("rir") as Dictionary;
+    w.remove(n);
+    Application.Storage.setValue("rir", w);
+    if (!ok) {
+        log.error("RIR po kalibracji: " + po + " model " + Rir.model(n));
+    }
     return ok;
 }

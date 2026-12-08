@@ -34,6 +34,9 @@ class TreningDelegate extends WatchUi.BehaviorDelegate {
             return true;
         }
         _t.lap();
+        if (_t.pytanieRir >= 0) {
+            Akcje.pytajRir(_t);
+        }
         WatchUi.requestUpdate();
         return true;
     }
@@ -82,6 +85,9 @@ module Akcje {
         if (!t.naCzas(c)) {
             m.addItem(new WatchUi.MenuItem("Weight", TreningView.kg(t.ciezarDoEdycji()) + " kg", :ciezar, null));
             m.addItem(new WatchUi.MenuItem("Add set", null, :seria, null));
+            if (c["cs"] == null) {
+                m.addItem(new WatchUi.MenuItem("Auto reps", t.auto(c) ? "On (accelerometer)" : "Off (manual)", :auto, null));
+            }
             if (t.moznaPolaczyc()) {
                 m.addItem(new WatchUi.MenuItem("Link with next", "superset", :polacz, null));
             }
@@ -90,8 +96,23 @@ module Akcje {
             }
         }
         m.addItem(new WatchUi.MenuItem("Skip exercise", null, :pomin, null));
+        m.addItem(new WatchUi.MenuItem("Ask RIR", t.pytajRir ? "On" : "Off", :pytaj, null));
+        m.addItem(new WatchUi.MenuItem("Debug raw data", t.debug ? "On (sends to Trener)" : "Off", :debug, null));
         m.addItem(new WatchUi.MenuItem("Finish workout", null, :zakoncz, null));
         WatchUi.pushView(m, new MenuCwiczeniaDelegate(t), WatchUi.SLIDE_UP);
+    }
+
+    // "ile jeszcze bys zrobil?" 0..5+; podswietlony szacunek z ruchu (albo 2)
+    function pytajRir(t as Trening) as Void {
+        var nr = t.pytanieRir;
+        t.pytanieRir = -1;
+        var re = t.log[nr]["re"];
+        var m = new WatchUi.Menu2({:title => "Reps left?", :focus => re != null ? re as Number : 2});
+        for (var i = 0; i <= 5; i++) {
+            m.addItem(new WatchUi.MenuItem(i == 5 ? "5+" : i.toString(),
+                re != null && re == i ? "estimate" : null, i, null));
+        }
+        WatchUi.pushView(m, new RirDelegate(t, nr), WatchUi.SLIDE_UP);
     }
 
     function edytujCiezar(t as Trening) as Void {
@@ -156,6 +177,26 @@ class OdrzucDelegate extends WatchUi.ConfirmationDelegate {
     }
 }
 
+class RirDelegate extends WatchUi.Menu2InputDelegate {
+    private var _t as Trening;
+    private var _nr as Number;
+
+    function initialize(t as Trening, nr as Number) {
+        Menu2InputDelegate.initialize();
+        _t = t;
+        _nr = nr;
+    }
+
+    function onSelect(item as WatchUi.MenuItem) as Void {
+        _t.ustawRir(_nr, item.getId() as Number);
+        WatchUi.popView(WatchUi.SLIDE_DOWN);
+    }
+
+    function onBack() as Void {
+        WatchUi.popView(WatchUi.SLIDE_DOWN);         // bez odpowiedzi
+    }
+}
+
 class MenuCwiczeniaDelegate extends WatchUi.Menu2InputDelegate {
     private var _t as Trening;
 
@@ -175,6 +216,12 @@ class MenuCwiczeniaDelegate extends WatchUi.Menu2InputDelegate {
             _t.polaczZNastepnym();
         } else if (id == :rozlacz) {
             _t.rozlacz();
+        } else if (id == :auto) {
+            _t.przelaczAuto();
+        } else if (id == :pytaj) {
+            _t.przelaczPytajRir();
+        } else if (id == :debug) {
+            _t.przelaczDebug();
         } else if (id == :pomin) {
             _t.pominCwiczenie();
         } else if (id == :zakoncz) {

@@ -66,13 +66,16 @@ class TreningView extends WatchUi.View {
             Graphics.COLOR_ORANGE);
         nazwa(dc, c["n"] as String, h * 0.31, Graphics.COLOR_WHITE);
 
-        // powtorzenia (albo czas serii) i ciezar
-        var lewa = c["cs"] != null ? czas((c["cs"] as Number) - sek) : (c["r"] != null ? c["r"].toString() : "-");
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        // powtorzenia (auto: liczone na zywo / cel; recznie: cel) albo czas serii, obok ciezar
+        var auto = _t.auto(c);
+        var cel = c["r"] != null ? c["r"].toString() : "-";
+        var lewa = c["cs"] != null ? czas((c["cs"] as Number) - sek) : (auto ? _t.licznik.liczba().toString() : cel);
+        dc.setColor(auto ? Graphics.COLOR_GREEN : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(w * 0.33, h * 0.55, Graphics.FONT_NUMBER_MEDIUM, lewa, J);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(w * 0.69, h * 0.55, Graphics.FONT_NUMBER_MEDIUM, kg(c["kg"]), J);
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w * 0.33, h * 0.68, Graphics.FONT_XTINY, c["cs"] != null ? "left" : "reps", J);
+        dc.drawText(w * 0.33, h * 0.68, Graphics.FONT_XTINY, c["cs"] != null ? "left" : (auto ? "auto / " + cel : "reps"), J);
         dc.drawText(w * 0.69, h * 0.68, Graphics.FONT_XTINY, "kg", J);
 
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
@@ -105,6 +108,11 @@ class TreningView extends WatchUi.View {
             var o = _t.log[_t.log.size() - 1];
             var tekst = o["r"] != null ? "Done: " + o["r"] + " x " + kg(o["kg"]) + " kg"
                 : (o["cs"] != null ? "Done: " + czas(o["cs"] as Number) : "Done");
+            if (o["rir"] != null) {
+                tekst += "  RIR " + o["rir"];
+            } else if (o["re"] != null) {
+                tekst += "  ~RIR " + o["re"];
+            }
             dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
             dc.drawText(w / 2, h * 0.46, Graphics.FONT_TINY, tekst, J);
         }

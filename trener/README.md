@@ -80,5 +80,15 @@ szacunek RIR, nagrywanie aktywności „trening siłowy” (lap = seria), log do
   `?id=`) i `POST /api/zegarek/wynik` (log treningu → tabela `zegarek_wyniki`, idempotentnie po `u`). Zawsze token
   `Authorization: Bearer …` (też z tailnetu), bez ciasteczek; 5 złych prób = 5 min blokady. Nowy token (stary przestaje
   działać): `python -m trener token-zegarka`; w bazie tylko sha256, jawnie tylko w `dane/zegarek_token.txt` na Pi.
-- **Plan etapów:** 3 MVP → 4 auto
+- **Powtórzenia (etap 4):** akcelerometr 25 Hz w trakcie serii, detektor pół-cykli na osi dominującej
+  (`source/Powtorzenia.mc`). Mniej niż 2 wykryte (np. maszyny na nogi) = cel z planu; MENU → „Auto reps: Off” wyłącza
+  liczenie dla ćwiczenia na stałe. Liczbę zawsze poprawisz UP/DOWN w przerwie.
+- **RIR (etap 5):** spadek „prędkości” powtórzeń (ostatnie 2 vs pierwsze 2) → szacunek 0–5 (`source/Rir.mc`). Po serii
+  pytanie **Reps left?** (podświetlony szacunek); odpowiedzi kalibrują model osobno dla każdego ćwiczenia. Wyłączenie:
+  MENU → „Ask RIR”. W logu: `ra` (licznik), `f` (cechy vl/dr/jr/v1/n), `re` (szacunek), `rir` (odpowiedź).
+- **Strojenie:** MENU → „Debug raw data: On” → surowe x/y/z każdej serii do `POST /api/zegarek/surowe`
+  (`dane/zegarek_surowe/`), potem `python zegarek-silka/narzedzia/strojenie.py <katalog> [--szukaj]`.
+- **Serie do Garmin Connect (etap 6, `silka_zegarek.wpisz_serie`, krok 7 w `cykl`):** log z zegarka → siłka w Garminie
+  ze startem ±5 min → kopia oryginału `dane/kopie_serii/<id>.json` → PUT serii (ACTIVE/REST, waga w g) → sprawdzenie.
+  Stan w `zegarek_wyniki.garmin_stan`. Ruszane są tylko aktywności, do których przyszedł log z apki.
   powtórzenia → 5 RIR → 6 serie do Garmina z Pi.

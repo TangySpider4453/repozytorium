@@ -2,7 +2,9 @@ import Toybox.Activity;
 import Toybox.ActivityRecording;
 import Toybox.Attention;
 import Toybox.FitContributor;
+import Toybox.Application;
 import Toybox.Lang;
+import Toybox.Sensor;
 import Toybox.System;
 import Toybox.Time;
 import Toybox.Time.Gregorian;
@@ -30,6 +32,14 @@ class Trening {
     var przerwaDo as Number = 0;          // s; 0 = bez odliczania ("Get ready")
     var log as Array<Dictionary> = [];
     var bezNagrywania as Boolean = false; // testy jednostkowe: logika bez sesji Garmina
+    var licznik as LicznikPowtorzen = new LicznikPowtorzen();
+    var pytanieRir as Number = -1;        // nr wpisu w logu, o ktory zapytac "ile jeszcze?" (-1 = nie)
+    var pytajRir as Boolean = true;       // ustawienia (Storage): pytanie o RIR, surowe dane do Trenera
+    var debug as Boolean = false;
+
+    private var _czujnik as Boolean = false;
+    private var _surowe as Array<Array<Number>> = [[], [], []];
+    private var _czekaSurowe as Dictionary or Null = null;
 
     private var _sesja as ActivityRecording.Session or Null = null;
     private var _startMs as Number = 0;   // System.getTimer() na starcie fazy
@@ -40,6 +50,7 @@ class Trening {
     private var _poleKg as FitContributor.Field or Null = null;
     private var _poleCw as FitContributor.Field or Null = null;
     private var _poleSuma as FitContributor.Field or Null = null;
+    private var _poleRir as FitContributor.Field or Null = null;
 
     function initialize(plan as Dictionary) {
         planId = plan["id"] as Number or Null;
@@ -63,6 +74,10 @@ class Trening {
             }
             cw.add(c);
         }
+        var u = Application.Storage.getValue("pytaj_rir");
+        pytajRir = u == null ? true : u as Boolean;
+        u = Application.Storage.getValue("debug");
+        debug = u == null ? false : u as Boolean;
         cur = pierwszaNiezrobiona(0);
         if (cur < 0) {
             faza = FAZA_KONIEC;
@@ -94,12 +109,118 @@ class Trening {
                 {:mesgType => FitContributor.MESG_TYPE_LAP});
             _poleSuma = s.createField("total_reps", 3, FitContributor.DATA_TYPE_UINT16,
                 {:mesgType => FitContributor.MESG_TYPE_SESSION, :units => "reps"});
+            _poleRir = s.createField("rir_est", 4, FitContributor.DATA_TYPE_UINT8,
+                {:mesgType => FitContributor.MESG_TYPE_LAP});
             _sesja = s;
             _startSesji = Time.now();
             _startMs = System.getTimer();
         }
         (_sesja as ActivityRecording.Session).start();
+        wlaczCzujnik();
         wibruj(300);
+    }
+
+    // ------------------------------------------------------------ akcelerometr (25 Hz, tylko w trakcie serii)
+    function wlaczCzujnik() as Void {
+        if (_czujnik || !(Sensor has :registerSensorDataListener)) {
+            return;
+        }
+        try {
+            Sensor.registerSensorDataListener(method(:daneCzujnika), {
+                :period => 1,
+                :accelerometer => {:enabled => true, :sampleRate => LicznikPowtorzen.HZ}
+            });
+            _czujnik = true;
+        } catch (e) {
+            _czujnik = false;
+        }
+    }
+
+    function wylaczCzujnik() as Void {
+        if (_czujnik) {
+            Sensor.unregisterSensorDataListener();
+            _czujnik = false;
+        }
+    }
+
+    function daneCzujnika(d as Sensor.SensorData) as Void {
+        var a = d.accelerometerData;
+        if (a == null || faza != FAZA_SERIA || naCzas(biezace())) {
+            return;
+        }
+        var x = a.x as Array<Number>;
+        var y = a.y as Array<Number>;
+        var z = a.z as Array<Number>;
+        if (x == null || y == null || z == null) {
+            return;
+        }
+        licznik.dodaj(x, y, z);
+        if (debug && _surowe[0].size() < 3000) {      // max 2 min serii
+            _surowe[0].addAll(x);
+            _surowe[1].addAll(y);
+            _surowe[2].addAll(z);
+        }
+    }
+
+    // czy powtorzenia tego cwiczenia liczy akcelerometr (wylaczane recznie np. dla maszyn na nogi)
+    function auto(c as Dictionary) as Boolean {
+        if (naCzas(c) || c["cs"] != null) {
+            return false;
+        }
+        var r = Application.Storage.getValue("reczne") as Dictionary or Null;
+        return r == null || r[c["n"]] == null;
+    }
+
+    function przelaczAuto() as Void {
+        var c = biezace();
+        var r = Application.Storage.getValue("reczne") as Dictionary or Null;
+        if (r == null) {
+            r = {};
+        }
+        if (r[c["n"]] == null) {
+            r[c["n"]] = true;
+        } else {
+            r.remove(c["n"]);
+        }
+        Application.Storage.setValue("reczne", r);
+    }
+
+    function przelaczPytajRir() as Void {
+        pytajRir = !pytajRir;
+        Application.Storage.setValue("pytaj_rir", pytajRir);
+    }
+
+    function przelaczDebug() as Void {
+        debug = !debug;
+        Application.Storage.setValue("debug", debug);
+    }
+
+    // odpowiedz na "ile jeszcze?": do logu + para do kalibracji modelu RIR tego cwiczenia
+    function ustawRir(nr as Number, rir as Number) as Void {
+        if (nr < 0 || nr >= log.size()) {
+            return;
+        }
+        var w = log[nr];
+        w["rir"] = rir;
+        var f = w["f"] as Dictionary or Null;
+        if (f != null && f["vl"] != null) {
+            Rir.zapamietaj(w["n"] as String, f["vl"] as Float, rir);
+        }
+    }
+
+    // surowe dane serii (tryb debug) ida do Trenera, gdy zaczyna sie nastepna seria (powt. juz poprawione)
+    private function wyslijSurowe() as Void {
+        var s = _czekaSurowe;
+        _czekaSurowe = null;
+        if (s == null || !Siec.skonfigurowane()) {
+            return;
+        }
+        var nr = s["x"] as Number;
+        if (nr < log.size()) {
+            s["r"] = log[nr]["r"];
+            s["rir"] = log[nr]["rir"];
+        }
+        Siec.wyslijSurowe(s);
     }
 
     function pauza() as Void {
@@ -128,6 +249,8 @@ class Trening {
         if (_poleSuma != null) {
             (_poleSuma as FitContributor.Field).setData(suma);
         }
+        wylaczCzujnik();
+        wyslijSurowe();
         s.save();
         _sesja = null;
         return wynik();
@@ -141,6 +264,7 @@ class Trening {
             }
             s.discard();
             _sesja = null;
+            wylaczCzujnik();
         }
     }
 
@@ -170,8 +294,9 @@ class Trening {
             return;
         }
         if (faza == FAZA_PRZERWA) {
-            zapiszPolaLap(0, 0.0, 0);
+            zapiszPolaLap(0, 0.0, 0, 255);
             nowyLap();
+            wyslijSurowe();
             faza = FAZA_SERIA;
             nowaFaza();
             wibruj(100);
@@ -182,13 +307,38 @@ class Trening {
         var dl = sekundyFazy();
         var t0 = (_startSesji != null) ? Time.now().value() - (_startSesji as Time.Moment).value() - dl : 0;
         var wpis = {"x" => cur, "i" => c["i"], "n" => c["n"], "t" => t0, "dt" => dl};
+        pytanieRir = -1;
         if (!naCzas(c)) {
-            wpis["r"] = c["cs"] != null ? null : c["r"];
-            wpis["cs"] = c["cs"] != null ? dl : null;
+            var powt = c["r"];
+            if (c["cs"] != null) {
+                powt = null;
+                wpis["cs"] = dl;
+            } else {
+                // akcelerometr: liczy, gdy wykryl >= 2 powt.; inaczej (maszyny, brak ruchu nadgarstka) cel z planu
+                var ra = licznik.liczba();
+                wpis["ra"] = ra;
+                if (auto(c) && ra >= 2) {
+                    powt = ra;
+                }
+                var f = licznik.cechy();
+                if (f != null) {
+                    wpis["f"] = f;
+                    var re = Rir.szacuj(c["n"] as String, f);
+                    if (re != null) {
+                        wpis["re"] = re;
+                    }
+                }
+            }
+            wpis["r"] = powt;
             wpis["kg"] = c["kg"];
-            zapiszPolaLap(c["r"] != null ? c["r"] as Number : 0, c["kg"] != null ? (c["kg"] as Numeric).toFloat() : 0.0, cur + 1);
+            zapiszPolaLap(powt != null ? powt as Number : 0, c["kg"] != null ? (c["kg"] as Numeric).toFloat() : 0.0,
+                cur + 1, wpis["re"] != null ? wpis["re"] as Number : 255);
+            if (debug && licznik.n > 0) {
+                _czekaSurowe = {"u" => wynik()["u"], "x" => log.size(), "n" => c["n"], "hz" => LicznikPowtorzen.HZ,
+                    "ra" => licznik.liczba(), "cel" => c["r"], "ax" => _surowe[0], "ay" => _surowe[1], "az" => _surowe[2]};
+            }
         } else {
-            zapiszPolaLap(0, 0.0, cur + 1);
+            zapiszPolaLap(0, 0.0, cur + 1, 255);
         }
         log.add(wpis);
         nowyLap();
@@ -203,6 +353,10 @@ class Trening {
             faza = FAZA_SERIA;
             wibruj(150);
         } else {
+            // "ile jeszcze?" po serii (w superserii dopiero po rundzie, zeby nie spowalniac)
+            if (pytajRir && wpis["r"] != null) {
+                pytanieRir = log.size() - 1;
+            }
             przerwaDo = naCzas(c) || c["p"] == null ? 0 : c["p"] as Number;
             cur = nast[0];
             faza = FAZA_PRZERWA;
@@ -376,6 +530,10 @@ class Trening {
     private function nowaFaza() as Void {
         _startMs = System.getTimer();
         _wibrowano = false;
+        if (faza == FAZA_SERIA) {
+            licznik.reset();
+            _surowe = [[], [], []];
+        }
     }
 
     private function nowyLap() as Void {
@@ -384,11 +542,12 @@ class Trening {
         }
     }
 
-    private function zapiszPolaLap(powt as Number, kg as Float, nr as Number) as Void {
+    private function zapiszPolaLap(powt as Number, kg as Float, nr as Number, rir as Number) as Void {
         if (_polePowt != null) {
             (_polePowt as FitContributor.Field).setData(powt);
             (_poleKg as FitContributor.Field).setData(kg);
             (_poleCw as FitContributor.Field).setData(nr);
+            (_poleRir as FitContributor.Field).setData(rir);
         }
     }
 

@@ -230,6 +230,17 @@ def api_zegarek_wynik():
     return jsonify({"ok": 1, "id": nid})
 
 
+@app.route("/api/zegarek/surowe", methods=["POST"])
+def api_zegarek_surowe():
+    """surowe dane akcelerometru jednej serii (tryb debug w apce) do strojenia licznika powtórzeń"""
+    from . import silka_zegarek
+    try:
+        plik = silka_zegarek.zapisz_surowe(request.get_data(cache=False, as_text=True))
+    except (ValueError, TypeError) as ex:
+        return jsonify({"blad": str(ex)[:100]}), 400
+    return jsonify({"ok": 1, "plik": plik})
+
+
 # ---------------------------------------------------------------- statyczne
 @app.route("/")
 def index():

@@ -9,16 +9,17 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
   Claude, treningi same idą na zegarek, push, czat, dziennik kalorii, tło per urządzenie.
 - Logowanie: to samo hasło co portal albo parowanie kodem (`python -m trener kod` na Pi). Z internetu przez Funnel.
 - Ustalenia osobiste (profil, strefy, wzór tygodnia) są tylko na Pi: `dane/ustawienia.json` → `wymagania`.
+- **Po zmianie .py w `trener/` zawsze restart trener-web** (inaczej działa stary kod z pamięci; wpadka 26.11).
 
 ## Otwarte
 - [ ] **Apka siłowa na fenixa (Connect IQ, `zegarek-silka/`).** Ustalone: własna watch-app (nie datafield), plan
   z Trenera przez makeWebRequest (bez slotów Workouts), łączenie/rozłączanie serii, powtórzenia z akcelerometru
   (~25 Hz; maszyny na nogi = ręczne +/−), RIR ze spadku prędkości/szarpania (kalibracja z odpowiedzi „ile jeszcze?”),
   aktywność „trening siłowy” z lapem na serię, log do Trenera, serie do Garmina z Pi.
-  Zrobione: etap 0 (PUT serii działa), etap 1 (szkielet, build, symulator), etap 2 (endpointy na Pi), etap 3 (MVP: logika + testy, plan z Trenera
-  w symulatorze). **Dalej:** Antek testuje MVP na zegarku (USB) i na siłce → czy aktywność CIQ ma `exerciseSets` → 4 (auto
-  powtórzenia) → 5 (RIR) → 6 (serie do Garmina). Do sprawdzenia w etapie 3: czy aktywność z apki CIQ ma `exerciseSets`,
-  które da się nadpisać PUT-em.
+  Zrobione 8.12: etapy 0–6 (kod). **Dalej (Antek, prawdziwe serie):** wgrać na zegarek (USB), siłka z „Debug raw
+  data: On” → `strojenie.py` na nagraniach → parametry do `Powtorzenia.mc`; odpowiadać na „Reps left?”, żeby RIR się
+  skalibrował; po pierwszej siłce z apki sprawdzić `zegarek_wyniki.garmin_stan` (czy PUT serii przeszedł na aktywności
+  z CIQ) i zakładkę „Serie” w Garmin Connect.
 - [ ] Antek: po synchronizacji Edge 1050 sprawdzić Trening → Treningi (10.12, 12.12), czy fenix ich już nie ma; przy pierwszym trenażerze sprawdzić import .zwo w Zwift/MyWhoosh.
 - [ ] Antek: przejrzeć na fēniksie 7 trening „Test – tylne barki” (ćwiczenia A–G), które mają własną nazwę i animację.
   Potem zmienić mapowanie „odwodzenie ramion w opadzie” w `cwiczenia_antka.json` (teraz BENT_OVER_LATERAL_RAISE)
@@ -33,6 +34,17 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - Pomysły: plan vs wykonanie w analizach, power curve, FTP z testu, pływanie.
 
 ## Dziennik (najnowsze na górze; starsze: `archiwum/sesje-*.md`)
+- 2026-12-08 (4): **Apka siłowa, etapy 4–6.** Zegarek: `Powtorzenia.mc` (akcelerometr 25 Hz tylko w serii; grawitacja
+  EMA, średnia 4 próbek, detektor pół-cykli z histerezą ±max(35 mg, 0,55·SD) na każdej osi, wynik = oś o największej
+  wariancji; < 2 wykryte = cel z planu, „Auto reps” Off per ćwiczenie dla maszyn). `Rir.mc`: cechy vl (spadek
+  „prędkości” ostatnie 2 vs pierwsze 2), dr, jr; RIR = a + b·vl (start 5,5 − 13·vl), od 4 odpowiedzi dopasowanie per
+  ćwiczenie (waga n/(n+4)). Po serii (w superserii po rundzie) menu „Reps left?” 0–5+ z podświetlonym szacunkiem.
+  Pole FIT `rir_est`. Debug: surowe x/y/z serii → `POST /api/zegarek/surowe` → `dane/zegarek_surowe/`;
+  `zegarek-silka/narzedzia/strojenie.py` (kopia algorytmu, `--szukaj`). Testy zegarka 6/6. Pi: `silka_zegarek.wpisz_serie`
+  w `cykl` (krok 7): log → aktywność siłowa ±5 min po `startTimeGMT` → kopia `dane/kopie_serii/<id>.json` → PUT serii
+  (ACTIVE + REST, waga w g, ćwiczenie przez `budowa.dopasuj`) → sprawdzenie GET → `garmin_stan` ok / czeka:N / blad /
+  brak_aktywnosci (2 dni). Test na sucho na siłce 8.12 poprawny. `cykl.py` w gicie = wersja z Pi + krok 7.
+  Kopia ~/kopie/2026-12-08-zegarek-etap4-6.
 - 2026-12-08 (3): **Apka siłowa, etap 3 (MVP).** `zegarek-silka/source/`: `Trening.mc` (fazy przerwa/seria/koniec,
   kolejność z superseriami: po A od razu B, przerwa po rundzie = `p` ostatniego; łącz/rozłącz w trakcie, pomiń,
   +seria, poprawki powt./kg, log dla Trenera, lap na serię i na przerwę, pola FIT reps/weight/exercise + total_reps),
@@ -63,7 +75,3 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - 2026-11-30: „Zdjęcie posiłku”: do 6 zdjęć (Aparat / Galeria z wyborem wielu; przepis, składniki, opakowania, garnek),
   pole „Ile z tego zjadłem” (całość…⅛). Przy części AI liczy cały przepis, `dieta.szacuj_posilek` skaluje kodem
   (`czesc`), apka pokazuje sumę całości. `web._jpgi` (pole `zdjecie` powtórzone, max 20 MB). CSS apki = `styl.css`.
-- 2026-11-26: Modele: czat = Opus (`model_czat`, `ai.zapytaj(czat=True)`), wszystko w tle = Sonnet; Haiku wycofany
-  (zamieniany na Sonneta); `dane/ustawienia.json` na Pi poprawione. Przy okazji: „tysiące kg” wróciły, bo trener-web
-  po poprawce z 24.11 nie był zrestartowany (stary `budowa` w pamięci, treningi z czatu szły ×1000). Restart + 4 treningi
-  siłowe wysłane ponownie (wszystkie 26.11–1.12 sprawdzone w Garminie). **Po zmianie .py w `trener/` zawsze restart trener-web.**

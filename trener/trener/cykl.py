@@ -149,8 +149,14 @@ def cykl():
     # 5) zaległe zmiany planu (np. błąd sieci)
     if u["auto_zegarek"] and db.execute("SELECT 1 FROM plan WHERE stan IN ('nowy','do_usuniecia')").fetchone():
         zegarek.synchronizuj_plan(g, db)
-    # 6) treningi 2 dni po terminie schodzą z zegarka (limit treningów), brakujące zaplanowane idą ponownie
+    # 6) zrobione / minione treningi schodzą z zegarka (limit treningów na zegarku)
     try:
         zegarek.sprzataj(g, db)
     except Exception:
         log.exception("sprzątanie zegarka")
+    # 7) apka siłowa z zegarka: serie z logu do aktywności w Garmin Connect (tylko aktywności z apki)
+    try:
+        from . import silka_zegarek
+        silka_zegarek.wpisz_serie(g, db)
+    except Exception:
+        log.exception("serie z apki siłowej")
