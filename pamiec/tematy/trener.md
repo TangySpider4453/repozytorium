@@ -11,6 +11,14 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - Ustalenia osobiste (profil, strefy, wzór tygodnia) są tylko na Pi: `dane/ustawienia.json` → `wymagania`.
 
 ## Otwarte
+- [ ] **Apka siłowa na fenixa (Connect IQ, start po szkole 8.12).** Ustalone: własna apka (nie datafield: datafield na
+  zegarku nie ma przycisków/dotyku i nie widzi natywnych serii). Plan z Trenera przez makeWebRequest (bez slotów
+  Workouts, limit 25), łączenie/rozłączanie serii w trakcie, liczenie powtórzeń z akcelerometru (~25 Hz; maszyny na
+  nogi = ręczne +/−), RIR ze spadku prędkości i szarpania vs pierwsze powtórzenia (uczy się z odpowiedzi „ile jeszcze?”),
+  nagrywa aktywność „trening siłowy” z okrążeniem na serię, wynik do Trenera. **Krok 1:** sprawdzić na Pi
+  `GET /activity-service/activity/<id>/exerciseSets` na ostatniej siłce i czy da się zapisać serie (PUT) — od tego
+  zależy, czy Trener wpisze serie do Garmina. Potem: SDK Connect IQ + klucz dewelopera na komputerze Antka (Claude Code
+  lokalnie), wgrywanie przez USB. Kolejność: plan+ręczne +/−+przerwy+superserie → auto powtórzenia → RIR → serie do Garmina.
 - [ ] Antek: po synchronizacji Edge 1050 sprawdzić Trening → Treningi (10.12, 12.12), czy fenix ich już nie ma; przy pierwszym trenażerze sprawdzić import .zwo w Zwift/MyWhoosh.
 - [ ] Antek: przejrzeć na fēniksie 7 trening „Test – tylne barki” (ćwiczenia A–G), które mają własną nazwę i animację.
   Potem zmienić mapowanie „odwodzenie ramion w opadzie” w `cwiczenia_antka.json` (teraz BENT_OVER_LATERAL_RAISE)
