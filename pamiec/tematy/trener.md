@@ -44,7 +44,7 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
   `dolaczDoPoprzedniego`, `usunZGrupy`, ćwiczenia mają `id`, log `x` = id). `CwiczenieView` + `Cwiczenia.mc`: własny
   animowany ludzik (14 wzorców) i mapa mięśni. `TetnoView`: wykres 30 min z min/max (uprawnienie SensorHistory).
   Przerwa do tętna `ph`; auto-start serii tylko z ekranu treningu/edytora. Powtórzenia: 6 kanałów (akcel. + żyroskop),
-  nauka kanału/progu po poprawce. Segmenty serii cieńsze (4 px), nagłówek „MULTISERIA x/y”. Spotify: nie da się
+  nauka kanału/progu po poprawce. Segmenty serii cieńsze (4 px), nagłówek „MULTISERIA x/y”, w edytorze ciężar z przecinkiem mniejszą czcionką (nie nachodzi na kolumny). Spotify: nie da się
   uruchomić z apki (exitTo kończy nagrywanie) → podpowiedź LIGHT. Testy 9/9. Pi: `plan.py` (pole `przerwa_tetno`
   + zasada w prompcie, md5 870a499c…) i `silka_zegarek.py` (`ph`, `k` = kategoria Garmina, md5 e2a040fe…), kopia
   ~/kopie/2026-12-08-przerwa-tetno, restart trener-web.

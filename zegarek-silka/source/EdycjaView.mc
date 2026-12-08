@@ -167,7 +167,7 @@ class EdycjaView extends WatchUi.View {
         Rys.dopasowany(dc, h * 0.25, Graphics.FONT_TINY, d["n"] as String, Graphics.COLOR_WHITE, 0.80);
 
         var n = pola.size();
-        _xs = n == 3 ? [w * 0.25, w * 0.50, w * 0.75] : (n == 2 ? [w * 0.34, w * 0.66] : [w * 0.50]);
+        _xs = n == 3 ? [w * 0.23, w * 0.50, w * 0.77] : (n == 2 ? [w * 0.34, w * 0.66] : [w * 0.50]);
         _xWyb = _xWyb < 0 ? _xs[_wyb] : Rys.zbliz(_xWyb, _xs[_wyb]);
         _dy = Rys.zbliz(_dy, 0.0);
 
@@ -190,8 +190,18 @@ class EdycjaView extends WatchUi.View {
                 Rys.strzalka(dc, x.toNumber(), (h * 0.73).toNumber(), -1, Graphics.COLOR_WHITE);
             }
             // liczba wybranej kolumny wjezdza po zmianie
-            Rys.klip(dc, (x - w * 0.13).toNumber(), (h * 0.44).toNumber(), (w * 0.26).toNumber(), (h * 0.21).toNumber());
-            Rys.tekst(dc, x, h * 0.545 + (wyb ? _dy : 0.0), Graphics.FONT_NUMBER_MILD, wart, kolor);
+            // "22.5" nie miesci sie w kolumnie cyframi NUMBER_MILD: wtedy mniejsza czcionka (bez nachodzenia na sasiadow)
+            var kol = n == 3 ? w * 0.25 : w * 0.30;
+            var f = Graphics.FONT_NUMBER_MILD as Graphics.FontDefinition;
+            if (dc.getTextWidthInPixels(wart, f) > kol) {
+                f = Graphics.FONT_LARGE;
+                if (dc.getTextWidthInPixels(wart, f) > kol) {
+                    f = Graphics.FONT_MEDIUM;
+                }
+            }
+            Rys.klip(dc, (x - kol / 2).toNumber(), (h * 0.44).toNumber(), kol.toNumber(), (h * 0.21).toNumber());
+            dc.setColor(kolor, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(x, h * 0.545 + (wyb ? _dy : 0.0), f, wart, Rys.J);
             Rys.koniecKlipu(dc);
             var opis = p == POLE_POWT ? "powt." : (p == POLE_KG ? "kg" : (_rirSzac ? "RIR ~" : "RIR"));
             Rys.tekst(dc, x, h * 0.79, Graphics.FONT_XTINY, opis, wyb ? Graphics.COLOR_LT_GRAY : Rys.SZARY);
