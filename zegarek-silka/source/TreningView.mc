@@ -1,36 +1,50 @@
 import Toybox.Activity;
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.System;
 import Toybox.WatchUi;
 
-// Ekran treningu.
-//   Seria:   pierscien = serie cwiczenia (pomaranczowe zrobione, biala biezaca), nazwa, duze powtorzenia
-//            (zielone = liczy akcelerometr), ciezar, czas serii, tetno.
-//   Przerwa: pierscien = uplyw przerwy (niebieski, zielony po czasie), duzy czas, ostatnia seria, karta "Next".
-//   Koniec:  podsumowanie.
+// Ekran treningu. Prawie wszystko da sie dotknac (strefy w _strefy, obsluga w TreningDelegate.onTap):
+//   Seria:   nazwa -> szczegoly cwiczenia, powtorzenia / kg -> edytor, tetno -> wykres 30 min.
+//   Przerwa: odliczanie (albo tetno do progu), serie do poprawienia ("8 × 60 kg" i "RIR"), karta "dalej" -> szczegoly.
+//   Koniec:  podsumowanie -> przebieg, "START zapisz" -> zapis.
 class TreningView extends WatchUi.View {
     private var _t as Trening;
-    private var _strefy as Array<Array> = [];    // przerwa: [y0, y1, xPodzial, nrLogu, czyRir] do dotyku
+    private var _strefy as Array<Array> = [];    // [x0, y0, x1, y1, akcja, a, b]
+    var podpowiedz as String or Null = null;      // krotki komunikat na dole (np. o muzyce)
+    var podpowiedzDo as Number = 0;
 
     function initialize(t as Trening) {
         View.initialize();
         _t = t;
     }
 
-    // dotkniety element przerwy -> [nr wpisu w logu, pole edytora] albo null
+    function onShow() as Void {
+        _t.glownyWidoczny = true;
+    }
+
+    function onHide() as Void {
+        _t.glownyWidoczny = false;
+    }
+
+    // dotkniety element -> [akcja, a, b] albo null
     function strefa(x as Number, y as Number) as Array or Null {
-        for (var i = 0; i < _strefy.size(); i++) {
+        for (var i = _strefy.size() - 1; i >= 0; i--) {
             var z = _strefy[i];
-            if (y >= z[0] && y <= z[1]) {
-                var rir = z[4] && x >= z[2];
-                return [z[3], rir ? EdycjaView.POLE_RIR : EdycjaView.POLE_POWT];
+            if (x >= z[0] && x <= z[2] && y >= z[1] && y <= z[3]) {
+                return [z[4], z[5], z[6]];
             }
         }
         return null;
     }
 
+    private function dodajStrefe(x as Numeric, y as Numeric, sz as Numeric, wy as Numeric, akcja as Symbol, a, b) as Void {
+        _strefy.add([x - sz / 2, y - wy / 2, x + sz / 2, y + wy / 2, akcja, a, b]);
+    }
+
     function onUpdate(dc as Dc) as Void {
         Rys.tlo(dc);
+        _strefy = [];
         if (_t.faza == FAZA_KONIEC) {
             rysujKoniec(dc);
         } else if (_t.faza == FAZA_SERIA) {
@@ -41,6 +55,11 @@ class TreningView extends WatchUi.View {
         if (!_t.trwa() && _t.istnieje()) {
             Rys.pastylka(dc, dc.getWidth() / 2, (dc.getHeight() * 0.09).toNumber(), "PAUZA", Graphics.FONT_XTINY,
                 Graphics.COLOR_YELLOW, Graphics.COLOR_BLACK);
+        }
+        if (podpowiedz != null && System.getTimer() < podpowiedzDo) {
+            Rys.pastylka(dc, dc.getWidth() / 2, (dc.getHeight() * 0.62).toNumber(), podpowiedz as String,
+                Graphics.FONT_XTINY, Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
+            Rys.dalej();
         }
     }
 
@@ -60,19 +79,22 @@ class TreningView extends WatchUi.View {
             Rys.tekst(dc, w / 2, h * 0.56, Graphics.FONT_NUMBER_HOT, czas(zostalo < 0 ? -zostalo : zostalo),
                 zostalo < 0 ? Rys.ZIELONY : Graphics.COLOR_WHITE);
             Rys.tetno(dc, w / 2, (h * 0.78).toNumber(), hr());
+            dodajStrefe(w / 2, h * 0.34, w * 0.8, h * 0.12, :cwiczenie, _t.cur, null);
+            dodajStrefe(w / 2, h * 0.78, w * 0.4, h * 0.12, :tetno, null, null);
             return;
         }
 
         Rys.segmenty(dc, c["s"] as Number, c["d"] as Number);
 
-        // naglowek: seria x/y (+ superseria) i nazwa
+        // naglowek: seria x/y (+ multiseria) i nazwa
         var grupa = _t.wGrupie(_t.cur);
         Rys.tekst(dc, w / 2, h * 0.14, Graphics.FONT_XTINY,
-            "SERIA " + ((c["d"] as Number) + 1) + "/" + c["s"] + (grupa ? "  ·  SUPERSERIA" : ""),
+            (grupa ? "MULTISERIA  " : "SERIA ") + ((c["d"] as Number) + 1) + "/" + c["s"],
             grupa ? Rys.NIEBIESKI : Rys.POMARANCZ);
         Rys.dopasowany(dc, h * 0.27, Graphics.FONT_TINY, c["n"] as String, Graphics.COLOR_WHITE, 0.74);
+        dodajStrefe(w / 2, h * 0.22, w * 0.8, h * 0.18, :cwiczenie, _t.cur, null);
 
-        // powtorzenia: duza liczba (zielona, gdy liczy akcelerometr), pod spodem cel
+        // powtorzenia: duza liczba (zielona, gdy liczy zegarek), pod spodem cel
         var auto = _t.auto(c);
         var cel = c["r"] != null ? c["r"].toString() : "-";
         if (c["cs"] != null) {
@@ -82,31 +104,45 @@ class TreningView extends WatchUi.View {
             Rys.tekst(dc, w * 0.36, h * 0.52, Graphics.FONT_NUMBER_HOT,
                 auto ? _t.licznik.liczba().toString() : cel, auto ? Rys.ZIELONY : Graphics.COLOR_WHITE);
             Rys.tekst(dc, w * 0.36, h * 0.69, Graphics.FONT_XTINY, auto ? "z " + cel + "  auto" : "powt.", Rys.SZARY);
+            dodajStrefe(w * 0.36, h * 0.56, w * 0.36, h * 0.30, :edytuj, -1, EdycjaView.POLE_POWT);
         }
 
-        // ciezar
-        dc.setColor(Rys.CIEMNY, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle((w * 0.58).toNumber(), (h * 0.42).toNumber(), (w * 0.30).toNumber(), (h * 0.22).toNumber(), 10);
+        // ciezar (obrys = mozna dotknac)
+        Rys.ramka(dc, (w * 0.73).toNumber(), (h * 0.53).toNumber(), (w * 0.30).toNumber(), (h * 0.24).toNumber(), Rys.SZARY);
         Rys.tekst(dc, w * 0.73, h * 0.50, Graphics.FONT_NUMBER_MILD, kg(c["kg"]), Graphics.COLOR_WHITE);
         Rys.tekst(dc, w * 0.73, h * 0.60, Graphics.FONT_XTINY, "kg", Rys.SZARY);
+        dodajStrefe(w * 0.73, h * 0.53, w * 0.32, h * 0.28, :edytuj, -1, EdycjaView.POLE_KG);
 
         // dol: czas serii i tetno
         Rys.tekst(dc, w * 0.36, h * 0.80, Graphics.FONT_SMALL, czas(sek), Graphics.COLOR_LT_GRAY);
         Rys.tetno(dc, (w * 0.66).toNumber(), (h * 0.80).toNumber(), hr());
+        dodajStrefe(w * 0.66, h * 0.80, w * 0.30, h * 0.14, :tetno, null, null);
     }
 
     // ------------------------------------------------------------ przerwa
-    // Gora: odliczanie. Srodek: serie do poprawienia (po superserii cala runda), kazda z dwoma polami do dotkniecia:
-    // "8 × 60 kg" (powtorzenia/ciezar) i "RIR". Dol: co dalej.
+    // Gora: odliczanie (albo tetno do progu). Srodek: serie do poprawienia (po multiserii cala runda), kazda z dwoma
+    // polami: "8 × 60 kg" (powtorzenia/ciezar) i "RIR". Dol: co dalej.
     private function rysujPrzerwe(dc as Dc) as Void {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var sek = _t.sekundyFazy();
         var c = _t.biezace();
-        _strefy = [];
 
         var naglowek = _t.przejscie ? "PRZEJŚCIE" : "PRZERWA";
-        if (_t.przerwaDo > 0) {
+        if (_t.przerwaTetno > 0) {
+            // przerwa do tetna: duze biezace tetno, cel, pierscien = ile juz spadlo
+            var teraz = _t.tetno();
+            var start = _t.hrStartPrzerwy > _t.przerwaTetno ? _t.hrStartPrzerwy : _t.przerwaTetno + 30;
+            var post = teraz > 0 ? (start - teraz).toFloat() / (start - _t.przerwaTetno) : 0.0;
+            post = post < 0.0 ? 0.0 : (post > 1.0 ? 1.0 : post);
+            var blisko = teraz > 0 && teraz <= _t.przerwaTetno + 8;
+            Rys.pierscien(dc, post, blisko ? Rys.ZIELONY : Graphics.COLOR_RED, Rys.CIEMNY);
+            Rys.tekst(dc, w / 2, h * 0.13, Graphics.FONT_XTINY, "PRZERWA DO TĘTNA " + _t.przerwaTetno, blisko ? Rys.ZIELONY : Graphics.COLOR_RED);
+            Rys.tekst(dc, w * 0.42, h * 0.29, Graphics.FONT_NUMBER_HOT, teraz > 0 ? teraz.toString() : "--",
+                blisko ? Rys.ZIELONY : Graphics.COLOR_WHITE);
+            Rys.tekst(dc, w * 0.76, h * 0.29, Graphics.FONT_XTINY, czas(sek), Rys.SZARY);
+            dodajStrefe(w / 2, h * 0.29, w * 0.6, h * 0.2, :tetno, null, null);
+        } else if (_t.przerwaDo > 0) {
             var zostalo = _t.przerwaDo - sek;
             Rys.pierscien(dc, sek.toFloat() / _t.przerwaDo, zostalo <= 5 ? Rys.ZIELONY : Rys.NIEBIESKI, Rys.CIEMNY);
             Rys.tekst(dc, w / 2, h * 0.13, Graphics.FONT_XTINY, naglowek, zostalo <= 5 ? Rys.ZIELONY : Rys.NIEBIESKI);
@@ -126,38 +162,42 @@ class TreningView extends WatchUi.View {
             wierszSerii(dc, lista[i], y + i * krok, k > 1);
         }
 
-        // co dalej
+        // co dalej (dotknij = szczegoly cwiczenia)
         var dalejY = k > 1 ? y + k * krok + 2 : h * 0.66;
         var cel = c["cs"] != null ? czas(c["cs"] as Number) : (c["r"] != null ? c["r"].toString() : "-");
         if (k > 1) {
             Rys.dopasowany(dc, dalejY, Graphics.FONT_XTINY, "DALEJ: " + (c["n"] as String), Graphics.COLOR_LT_GRAY, 0.80);
+            dodajStrefe(w / 2, dalejY, w * 0.8, h * 0.1, :cwiczenie, _t.cur, null);
         } else if (_t.naCzas(c)) {
             Rys.tekst(dc, w / 2, dalejY - h * 0.05, Graphics.FONT_XTINY, "DALEJ", Rys.SZARY);
             Rys.dopasowany(dc, dalejY + h * 0.04, Graphics.FONT_TINY, (c["n"] as String) + "  " + c["min"] + " min",
                 Graphics.COLOR_WHITE, 0.74);
+            dodajStrefe(w / 2, dalejY, w * 0.8, h * 0.18, :cwiczenie, _t.cur, null);
         } else {
             Rys.tekst(dc, w / 2, dalejY - h * 0.05, Graphics.FONT_XTINY,
-                "DALEJ  ·  SERIA " + ((c["d"] as Number) + 1) + "/" + c["s"] + (_t.wGrupie(_t.cur) ? "  ·  SS" : ""), Rys.SZARY);
+                "DALEJ  ·  SERIA " + ((c["d"] as Number) + 1) + "/" + c["s"] + (_t.wGrupie(_t.cur) ? "  ·  MS" : ""), Rys.SZARY);
             Rys.dopasowany(dc, dalejY + h * 0.04, Graphics.FONT_TINY, c["n"] as String, Graphics.COLOR_WHITE, 0.74);
             Rys.tekst(dc, w / 2, dalejY + h * 0.13, Graphics.FONT_XTINY, cel + " × " + kg(c["kg"]) + " kg", Rys.POMARANCZ);
+            dodajStrefe(w / 2, dalejY + h * 0.04, w * 0.8, h * 0.26, :cwiczenie, _t.cur, null);
         }
         if (k <= 1) {
             Rys.tetno(dc, w / 2, (h * 0.91).toNumber(), hr());
+            dodajStrefe(w / 2, h * 0.91, w * 0.36, h * 0.12, :tetno, null, null);
         }
     }
 
-    // wpisy logu do poprawienia: po przejsciu ostatnia seria, po rundzie superserii wszystkie jej serie
+    // wpisy logu do poprawienia: po przejsciu ostatnia seria, po rundzie multiserii wszystkie jej serie
     private function doPoprawki() as Array<Number> {
         var lista = [] as Array<Number>;
         var n = _t.log.size();
         if (n == 0) {
             return lista;
         }
-        var g = _t.cw[_t.log[n - 1]["x"] as Number]["g"];
+        var g = _t.cwId(_t.log[n - 1]["x"] as Number)["g"];
         var byly = [] as Array;
         for (var k = n - 1; k >= 0; k--) {
             var x = _t.log[k]["x"];
-            if (_t.cw[x as Number]["g"] != g || byly.indexOf(x) >= 0 || (_t.przejscie && lista.size() > 0)) {
+            if (_t.cwId(x as Number)["g"] != g || byly.indexOf(x) >= 0 || (_t.przejscie && lista.size() > 0)) {
                 break;
             }
             byly.add(x);
@@ -201,18 +241,19 @@ class TreningView extends WatchUi.View {
         var xw = x0 + sw / 2;
         Rys.ramka(dc, xw.toNumber(), y.toNumber(), sw, fh + 2, Rys.SZARY);
         Rys.tekst(dc, xw, y, f, wartosci, Graphics.COLOR_YELLOW);
-        var podzial = w;
+        dodajStrefe(xw, y, sw + odstep, fh + 8, :edytuj, nr, EdycjaView.POLE_POWT);
         if (rirTekst != null) {
             var xr = x0 + sw + odstep + rw / 2;
             Rys.ramka(dc, xr.toNumber(), y.toNumber(), rw, fh + 2, Rys.SZARY);
             Rys.tekst(dc, xr, y, f, rirTekst as String, rirKolor);
-            podzial = (x0 + sw + odstep / 2).toNumber();
+            dodajStrefe(xr, y, rw + odstep, fh + 8, :edytuj, nr, EdycjaView.POLE_RIR);
         }
         if (zNazwa) {
             var lewo = w / 2 - p + 2;
             Rys.napis(dc, lewo, y, Graphics.FONT_XTINY, o["n"] as String, Graphics.COLOR_LT_GRAY, x0 - lewo - 6, true);
+            var ost = _t.cwId(o["x"] as Number);
+            dodajStrefe((lewo + x0) / 2, y, x0 - lewo, fh + 8, :cwiczenie, _t.cw.indexOf(ost), null);
         }
-        _strefy.add([y - fh / 2 - 4, y + fh / 2 + 4, podzial, nr, rirTekst != null]);
     }
 
     // ------------------------------------------------------------ koniec
@@ -241,13 +282,15 @@ class TreningView extends WatchUi.View {
         Rys.tekst(dc, w * 0.32, h * 0.65, Graphics.FONT_XTINY, "serii", Rys.SZARY);
         Rys.tekst(dc, w * 0.68, h * 0.65, Graphics.FONT_XTINY, "powt.", Rys.SZARY);
         Rys.tekst(dc, w / 2, h * 0.74, Graphics.FONT_XTINY, (tonaz / 1000).format("%.1f") + " t podniesione", Graphics.COLOR_LT_GRAY);
+        dodajStrefe(w / 2, h * 0.6, w * 0.8, h * 0.24, :przebieg, null, null);
         Rys.pastylka(dc, w / 2, (h * 0.86).toNumber(), "START  zapisz", Graphics.FONT_XTINY, Rys.ZIELONY, Graphics.COLOR_BLACK);
+        dodajStrefe(w / 2, h * 0.86, w * 0.5, h * 0.12, :zapisz, null, null);
     }
 
     // ------------------------------------------------------------ pomocnicze
     private function hr() as Number or Null {
-        var info = Activity.getActivityInfo();
-        return info != null ? info.currentHeartRate : null;
+        var t = _t.tetno();
+        return t > 0 ? t : null;
     }
 
     static function czas(s as Number) as String {

@@ -201,3 +201,57 @@ function testPytanieRir(log as Test.Logger) as Boolean {
     }
     return ok;
 }
+
+// zrob teraz / na koniec / multiseria z przeciagniecia / usuniecie z multiserii; cur sledzi id
+(:test)
+function testKolejnosc(log as Test.Logger) as Boolean {
+    var t = new Trening(Pom.planTestowy());
+    t.bezNagrywania = true;
+    t.lap(); t.lap();                                   // rozgrzewka zrobiona, przerwa przed A (cur 1)
+    var ok = Pom.krok(t, FAZA_PRZERWA, 1, log, "przed A");
+    t.zrobTeraz(4);                                     // D przed A+B
+    ok = ok && t.cur == 1 && t.cw[1]["n"].equals("D") && t.cw[2]["n"].equals("A");
+    t.naKoniec(1);                                      // D z powrotem na koniec, biezace = A
+    ok = ok && t.cw[4]["n"].equals("D") && t.cw[t.cur]["n"].equals("A");
+    t.dolaczDoPoprzedniego(4);                          // D dolacza do C
+    ok = ok && t.wGrupie(3) && t.wGrupie(4) && t.cw[4]["g"] == t.cw[3]["g"];
+    t.usunZGrupy(1);                                    // A wychodzi z A+B: staje za B
+    ok = ok && t.cw[1]["n"].equals("B") && t.cw[2]["n"].equals("A") && !t.wGrupie(2) && !t.wGrupie(1);
+    ok = ok && (t.cwId(t.cw[2]["id"] as Number)["n"] as String).equals("A");
+    if (!ok) {
+        var s = "";
+        for (var i = 0; i < t.cw.size(); i++) {
+            s += t.cw[i]["n"] + "/" + t.cw[i]["g"] + " ";
+        }
+        log.error("kolejnosc: " + s + " cur " + t.cur);
+    }
+    t.odrzuc();
+    return ok;
+}
+
+// nauka: przeliczenie jednego kanalu tym samym algorytmem; wzorce ruchu z nazwy / kategorii
+(:test)
+function testNaukaIWzorce(log as Test.Logger) as Boolean {
+    var p = [] as Array<Number>;
+    for (var i = 0; i < 25 * 20; i++) {
+        p.add((300 * Math.sin(2 * Math.PI * i / 50.0) + ((i * 7919) % 41) - 20).toNumber());
+    }
+    var n = PowtNauka.licz(p, 0.55, 15);
+    var ok = n >= 9 && n <= 11;
+    if (!ok) {
+        log.error("licz " + n);
+    }
+    var w1 = Cwiczenia.wzorzec({"n" => "Wyciskanie hantli skos"});
+    var w2 = Cwiczenia.wzorzec({"n" => "Przysiad ze sztangą"});
+    var w3 = Cwiczenia.wzorzec({"n" => "Cokolwiek", "k" => "row/Dumbbell Row"});
+    var w4 = Cwiczenia.wzorzec({"n" => "Wyciskanie nad głowę"});
+    var w5 = Cwiczenia.wzorzec({"n" => "x", "k" => "calf_raise/Standing Calf Raise"});
+    var w6 = Cwiczenia.wzorzec({"n" => "Prostowanie nóg na maszynie"});
+    ok = ok && Cwiczenia.glowne(w5).indexOf(Cwiczenia.LYDKI) >= 0 && Cwiczenia.glowne(w6).indexOf(Cwiczenia.CZWOROGLOWE) >= 0;
+    ok = ok && Cwiczenia.glowne(w1).indexOf(Cwiczenia.KLATKA) >= 0 && Cwiczenia.glowne(w2).indexOf(Cwiczenia.CZWOROGLOWE) >= 0
+        && Cwiczenia.glowne(w3).indexOf(Cwiczenia.PLECY) >= 0 && Cwiczenia.glowne(w4).indexOf(Cwiczenia.BARKI) >= 0;
+    if (!ok) {
+        log.error("wzorce " + w1 + " " + w2 + " " + w3 + " " + w4);
+    }
+    return ok;
+}

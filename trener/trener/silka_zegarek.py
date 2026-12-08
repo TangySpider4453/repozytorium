@@ -68,6 +68,11 @@ def _cwiczenie(k, i, serie=None, grupa=None, nr=None):
     for klucz, pole in (("kg", "kg"), ("przerwa_s", "p")):
         if k.get(klucz):
             c[pole] = _liczba(k[klucz])
+    if k.get("przerwa_tetno"):
+        c["ph"] = int(k["przerwa_tetno"])            # przerwa do spadku tętna (bpm); "p" = maks.
+    kat = (k.get("garmin") or "").split("/")[0].strip().lower()
+    if kat:
+        c["k"] = kat[:24]                             # kategoria Garmina: rysunek ruchu i mięśni na zegarku
     if grupa is not None:
         c["g"], c["j"] = grupa, nr
     return c

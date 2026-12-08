@@ -2,25 +2,28 @@ import Toybox.Lang;
 import Toybox.System;
 import Toybox.WatchUi;
 
-// Przyciski fenixa w trakcie treningu:
+// Przyciski i gesty w trakcie treningu (rozroznienie przycisk / dotyk: klasa Przyciski):
 //   START       pauza + menu (Wznow / Zapisz / Odrzuc); na ekranie konca = zapis
-//   BACK/LAP    koniec serii / start serii po przerwie (TYLKO fizyczny przycisk, swipe nigdy nie robi LAP)
+//   BACK/LAP    koniec serii / start serii (tylko fizyczny przycisk)
 //   UP / DOWN   powtorzenia +1 / -1 (w serii: cel, w przerwie: ostatnia seria)
 //   MENU (przytrzymaj UP)   menu cwiczenia
-//   dotyk       seria: edycja planu serii; przerwa: dotknij "8 × 60 kg" albo "RIR" przy serii, ktora chcesz poprawic
-//   swipe w lewo  przebieg calego treningu
-class TreningDelegate extends WatchUi.BehaviorDelegate {
+//   dotyk       prawie wszystko: nazwa -> szczegoly, powt./kg/RIR -> edytor, tetno -> wykres, ... (TreningView)
+//   swipe w lewo  przebieg treningu (panel z prawej), swipe w dol  biezaca seria / multiseria (panel z gory),
+//   swipe w gore  podpowiedz o muzyce (apka Connect IQ nie moze otworzyc Spotify bez zamkniecia treningu)
+class TreningDelegate extends Przyciski {
     private var _t as Trening;
     private var _v as TreningView;
-    private var _escMs as Number = -100000;   // kiedy ostatnio fizycznie wcisnieto BACK/LAP
 
     function initialize(t as Trening, v as TreningView) {
-        BehaviorDelegate.initialize();
+        Przyciski.initialize();
         _t = t;
         _v = v;
     }
 
     function onSelect() as Boolean {
+        if (!przycisk(WatchUi.KEY_ENTER)) {
+            return false;                            // dotyk: trafi do onTap
+        }
         if (_t.faza == FAZA_KONIEC) {
             Akcje.zapisz(_t);
             return true;
@@ -32,21 +35,10 @@ class TreningDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // Na fenixie swipe tez wywoluje zachowanie "Back". Fizyczny przycisk daje wczesniej onKeyPressed,
-    // swipe nie, wiec LAP robimy tylko po prawdziwym wcisnieciu.
-    function onKeyPressed(evt as WatchUi.KeyEvent) as Boolean {
-        var k = evt.getKey();
-        if (k == WatchUi.KEY_ESC || k == WatchUi.KEY_LAP) {
-            _escMs = System.getTimer();
-        }
-        return false;
-    }
-
     function onBack() as Boolean {
-        if (System.getTimer() - _escMs > 1500) {
-            return false;                            // to byl swipe: niech trafi do onSwipe
+        if (!przycisk(WatchUi.KEY_ESC) && !przycisk(WatchUi.KEY_LAP)) {
+            return false;                            // swipe: trafi do onSwipe
         }
-        _escMs = -100000;
         if (!_t.trwa()) {
             Akcje.menuPauzy(_t);
             return true;
@@ -61,7 +53,7 @@ class TreningDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // KEY_ESC, ktory nie przeszedl przez onBack jako LAP (np. swipe w prawo na niektorych zegarkach): nic
+    // KEY_ESC, ktory nie byl LAP-em (np. swipe w prawo na niektorych zegarkach): nic
     function onKey(evt as WatchUi.KeyEvent) as Boolean {
         var k = evt.getKey();
         return k == WatchUi.KEY_ESC || k == WatchUi.KEY_LAP;
@@ -70,19 +62,32 @@ class TreningDelegate extends WatchUi.BehaviorDelegate {
     function onSwipe(evt as WatchUi.SwipeEvent) as Boolean {
         var k = evt.getDirection();
         if (k == WatchUi.SWIPE_LEFT) {
-            Akcje.przebieg(_t);
-            return true;
+            Akcje.przebieg(_t, false);
+        } else if (k == WatchUi.SWIPE_DOWN) {
+            if (_t.faza != FAZA_KONIEC) {
+                Akcje.przebieg(_t, true);
+            }
+        } else if (k == WatchUi.SWIPE_UP) {
+            _v.podpowiedz = "Muzyka: przytrzymaj LIGHT";
+            _v.podpowiedzDo = System.getTimer() + 2500;
+            WatchUi.requestUpdate();
         }
-        return k == WatchUi.SWIPE_RIGHT;
+        return true;
     }
 
     function onPreviousPage() as Boolean {
+        if (!przycisk(WatchUi.KEY_UP)) {
+            return false;
+        }
         _t.zmienPowt(1);
         WatchUi.requestUpdate();
         return true;
     }
 
     function onNextPage() as Boolean {
+        if (!przycisk(WatchUi.KEY_DOWN)) {
+            return false;
+        }
         _t.zmienPowt(-1);
         WatchUi.requestUpdate();
         return true;
@@ -94,16 +99,10 @@ class TreningDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onTap(evt as WatchUi.ClickEvent) as Boolean {
-        if (_t.faza == FAZA_SERIA) {
-            if (!_t.naCzas(_t.biezace())) {
-                Akcje.edytuj(_t, -1, EdycjaView.POLE_KG, false);
-            }
-        } else if (_t.faza == FAZA_PRZERWA) {
-            var xy = evt.getCoordinates();
-            var s = _v.strefa(xy[0], xy[1]);
-            if (s != null) {
-                Akcje.edytuj(_t, s[0], s[1], false);
-            }
+        var xy = evt.getCoordinates();
+        var s = _v.strefa(xy[0], xy[1]);
+        if (s != null) {
+            Akcje.wykonaj(_t, s[0] as Symbol, s[1], s[2]);
         }
         return true;
     }
@@ -111,6 +110,25 @@ class TreningDelegate extends WatchUi.BehaviorDelegate {
 
 // Menu i wspolne akcje
 module Akcje {
+    // akcja ze strefy dotyku
+    function wykonaj(t as Trening, akcja as Symbol, a, b) as Void {
+        if (akcja == :edytuj) {
+            edytuj(t, a as Number, b as Number, false);
+        } else if (akcja == :cwiczenie) {
+            if (a != null && (a as Number) >= 0) {
+                var v = new CwiczenieView(t, a as Number);
+                WatchUi.pushView(v, new CwiczenieDelegate(v), WatchUi.SLIDE_UP);
+            }
+        } else if (akcja == :tetno) {
+            var v = new TetnoView(t);
+            WatchUi.pushView(v, new ZamknijDelegate(), WatchUi.SLIDE_UP);
+        } else if (akcja == :przebieg) {
+            przebieg(t, false);
+        } else if (akcja == :zapisz) {
+            zapisz(t);
+        }
+    }
+
     function menuPauzy(t as Trening) as Void {
         var m = new WatchUi.Menu2({:title => "Pauza"});
         m.addItem(new WatchUi.MenuItem("Wznów", null, :wznow, null));
@@ -124,22 +142,24 @@ module Akcje {
         m.addItem(new WatchUi.MenuItem("Przebieg treningu", null, :przebieg, null));
         if (t.faza != FAZA_KONIEC) {
             var c = t.biezace();
+            m.addItem(new WatchUi.MenuItem("Szczegóły", c["n"] as String, :szczegoly, null));
             if (!t.naCzas(c)) {
                 m.addItem(new WatchUi.MenuItem("Edytuj serię", t.faza == FAZA_SERIA ? "plan tej serii" : "ostatnia seria",
                     :edytuj, null));
                 m.addItem(new WatchUi.MenuItem("Dodaj serię", null, :seria, null));
                 if (c["cs"] == null) {
-                    m.addItem(new WatchUi.MenuItem("Auto powtórzenia", t.auto(c) ? "Wł. (akcelerometr)" : "Wył. (ręcznie)", :auto, null));
+                    m.addItem(new WatchUi.MenuItem("Auto powtórzenia", t.auto(c) ? "Wł. (czujniki)" : "Wył. (ręcznie)", :auto, null));
                 }
                 if (t.moznaPolaczyc()) {
-                    m.addItem(new WatchUi.MenuItem("Połącz z następnym", "superseria", :polacz, null));
+                    m.addItem(new WatchUi.MenuItem("Połącz z następnym", "multiseria", :polacz, null));
                 }
                 if (t.wGrupie(t.cur)) {
-                    m.addItem(new WatchUi.MenuItem("Rozłącz", "wyjdź z superserii", :rozlacz, null));
+                    m.addItem(new WatchUi.MenuItem("Rozłącz", "wyjdź z multiserii", :rozlacz, null));
                 }
             }
             m.addItem(new WatchUi.MenuItem("Pomiń ćwiczenie", null, :pomin, null));
         }
+        m.addItem(new WatchUi.MenuItem("Wykres tętna", "ostatnie 30 min", :tetno, null));
         m.addItem(new WatchUi.MenuItem("Pytaj o RIR", t.pytajRir ? "Wł." : "Wył.", :pytaj, null));
         m.addItem(new WatchUi.MenuItem("Surowe dane", t.debug ? "Wł. (do Trenera)" : "Wył.", :debug, null));
         m.addItem(new WatchUi.MenuItem("Zakończ trening", null, :zakoncz, null));
@@ -154,9 +174,10 @@ module Akcje {
         }
     }
 
-    function przebieg(t as Trening) as Void {
-        var v = new PrzebiegView(t);
-        WatchUi.pushView(v, new PrzebiegDelegate(v), WatchUi.SLIDE_LEFT);
+    // panel z prawej: caly trening; panel z gory (grupa = true): biezaca seria / multiseria
+    function przebieg(t as Trening, grupa as Boolean) as Void {
+        var v = new PrzebiegView(t, grupa);
+        WatchUi.pushView(v, new PrzebiegDelegate(v), grupa ? WatchUi.SLIDE_DOWN : WatchUi.SLIDE_LEFT);
     }
 
     // zapis aktywnosci + log do kolejki, potem ekran wysylki
@@ -168,6 +189,22 @@ module Akcje {
         }
         var v = new KoniecView();
         WatchUi.switchToView(v, new KoniecDelegate(), WatchUi.SLIDE_UP);
+    }
+}
+
+// prosty ekran: BACK, swipe w prawo albo dotyk zamyka
+class ZamknijDelegate extends WatchUi.BehaviorDelegate {
+    function initialize() {
+        BehaviorDelegate.initialize();
+    }
+
+    function onBack() as Boolean {
+        WatchUi.popView(WatchUi.SLIDE_DOWN);
+        return true;
+    }
+
+    function onSelect() as Boolean {
+        return onBack();
     }
 }
 
@@ -228,7 +265,11 @@ class MenuCwiczeniaDelegate extends WatchUi.Menu2InputDelegate {
         var id = item.getId();
         WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
         if (id == :przebieg) {
-            Akcje.przebieg(_t);
+            Akcje.przebieg(_t, false);
+        } else if (id == :szczegoly) {
+            Akcje.wykonaj(_t, :cwiczenie, _t.cur, null);
+        } else if (id == :tetno) {
+            Akcje.wykonaj(_t, :tetno, null, null);
         } else if (id == :edytuj) {
             Akcje.edytuj(_t, _t.faza == FAZA_SERIA ? -1 : _t.log.size() - 1, EdycjaView.POLE_POWT, false);
         } else if (id == :seria) {
@@ -236,7 +277,7 @@ class MenuCwiczeniaDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :polacz) {
             _t.polaczZNastepnym();
         } else if (id == :rozlacz) {
-            _t.rozlacz();
+            _t.usunZGrupy(_t.cur);
         } else if (id == :auto) {
             _t.przelaczAuto();
         } else if (id == :pytaj) {

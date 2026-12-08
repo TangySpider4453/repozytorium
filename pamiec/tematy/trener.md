@@ -37,6 +37,17 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - Pomysły: plan vs wykonanie w analizach, power curve, FTP z testu, pływanie.
 
 ## Dziennik (najnowsze na górze; starsze: `archiwum/sesje-*.md`)
+- 2026-12-08 (9): **Apka siłowa: panele, szczegóły ćwiczeń, przerwa do tętna, nauka powtórzeń.** `Przyciski.mc`:
+  tap/swipe nie udają już START/LAP (naprawia „dotyk w przerwie otwiera pauzę”). Edytor: START = następna kolumna
+  w kółko, BACK = zapis (przy pytaniu o RIR da się zmienić powt./kg). Panel boczny (swipe w lewo) i górny (swipe w dół):
+  wybór, tap = szczegóły, przeciąganie w prawo = multiseria / na koniec / usuń z multiserii (`zrobTeraz`, `naKoniec`,
+  `dolaczDoPoprzedniego`, `usunZGrupy`, ćwiczenia mają `id`, log `x` = id). `CwiczenieView` + `Cwiczenia.mc`: własny
+  animowany ludzik (14 wzorców) i mapa mięśni. `TetnoView`: wykres 30 min z min/max (uprawnienie SensorHistory).
+  Przerwa do tętna `ph`; auto-start serii tylko z ekranu treningu/edytora. Powtórzenia: 6 kanałów (akcel. + żyroskop),
+  nauka kanału/progu po poprawce. Segmenty serii cieńsze (4 px), nagłówek „MULTISERIA x/y”. Spotify: nie da się
+  uruchomić z apki (exitTo kończy nagrywanie) → podpowiedź LIGHT. Testy 9/9. Pi: `plan.py` (pole `przerwa_tetno`
+  + zasada w prompcie, md5 870a499c…) i `silka_zegarek.py` (`ph`, `k` = kategoria Garmina, md5 e2a040fe…), kopia
+  ~/kopie/2026-12-08-przerwa-tetno, restart trener-web.
 - 2026-12-08 (8): **Apka siłowa: edytor serii, sygnały przerwy, superserie, dokładne czasy.** Własny `EdycjaView`
   (powt./kg/RIR) zamiast `CiezarView` i menu RIR; w przerwie dotyk na „8 × 60 kg” / „RIR” każdej serii (po rundzie
   superserii wszystkie). LAP tylko z fizycznego przycisku (`onKeyPressed`; fenix daje „Back” też ze swipe'a). Przerwa:

@@ -1,22 +1,68 @@
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.System;
 import Toybox.WatchUi;
 
-// Przebieg calego treningu (swipe w lewo z ekranu treningu albo menu "Przebieg treningu").
-// Wiersz = cwiczenie: kropka stanu (zielona zrobione, pomaranczowa biezace, szara czeka),
-// niebieska kreska = superseria, nazwa, serie x/y i zrobione powtorzenia.
-// UP/DOWN (swipe gora/dol) przewija, BACK albo swipe w prawo = powrot. Przewijanie plynne (animacja co klatke).
+// Panel boczny (swipe w lewo) = caly trening; panel gorny (swipe w dol) = biezaca seria / multiseria.
+// Wiersz = cwiczenie: kropka stanu (zielona zrobione, pomaranczowa biezace, szara czeka), niebieska kreska =
+// multiseria, nazwa, serie x/y i zrobione powtorzenia.
+// Dotkniecie wiersza / START na wybranym = szczegoly. UP/DOWN = wybor, swipe gora/dol = przewijanie.
+// Przeciagniecie wiersza w prawo: panel boczny - troche (do polowy) = dolacz do multiserii z poprzednim,
+// do konca = na koniec treningu; panel gorny = usun z multiserii. BACK / LAP / swipe = powrot (LAP nie robi serii).
+// Plynne przewijanie: klatki tylko w trakcie animacji (Rys.zbliz).
 class PrzebiegView extends WatchUi.View {
     const WIERSZ = 40;
+    const OKNO = 4;
     private var _t as Trening;
+    var grupa as Boolean;
     var gora as Number = 0;
-    private var _y as Float = -1.0;           // przewiniecie w px (plynnie dazy do gora * WIERSZ)
+    var wybrany as Number = 0;                // pozycja na liscie (nie indeks cw)
+    private var _y as Float = -1.0;
+    private var _lista as Array<Number> = [];
+    private var _y0 as Number = 60;
+    // przeciaganie
+    var ciagnie as Number = -1;               // pozycja ciagnietego wiersza
+    var dx as Number = 0;
 
-    function initialize(t as Trening) {
+    function initialize(t as Trening, g as Boolean) {
         View.initialize();
         _t = t;
-        gora = t.cur > 0 ? t.cur - 1 : 0;
+        grupa = g;
+        lista();
+        for (var i = 0; i < _lista.size(); i++) {
+            if (_lista[i] == t.cur) {
+                wybrany = i;
+            }
+        }
+        gora = wybrany > 0 ? wybrany - 1 : 0;
         przytnij();
+    }
+
+    function lista() as Array<Number> {
+        _lista = [];
+        if (grupa) {
+            var g = _t.grupa(_t.cur);
+            for (var k = g[0]; k <= g[1]; k++) {
+                _lista.add(k);
+            }
+        } else {
+            for (var k = 0; k < _t.cw.size(); k++) {
+                _lista.add(k);
+            }
+        }
+        return _lista;
+    }
+
+    function trening() as Trening {
+        return _t;
+    }
+
+    function rozmiar() as Number {
+        return _lista.size();
+    }
+
+    function indeks(poz as Number) as Number {
+        return _lista[poz];
     }
 
     function przewin(o as Number) as Void {
@@ -25,8 +71,25 @@ class PrzebiegView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
+    function wybierz(o as Number) as Void {
+        wybrany += o;
+        if (wybrany < 0) {
+            wybrany = 0;
+        }
+        if (wybrany >= _lista.size()) {
+            wybrany = _lista.size() - 1;
+        }
+        if (wybrany < gora) {
+            gora = wybrany;
+        } else if (wybrany >= gora + OKNO) {
+            gora = wybrany - OKNO + 1;
+        }
+        przytnij();
+        WatchUi.requestUpdate();
+    }
+
     private function przytnij() as Void {
-        var max = _t.cw.size() - 4;
+        var max = _lista.size() - OKNO;
         if (gora > max) {
             gora = max;
         }
@@ -35,61 +98,135 @@ class PrzebiegView extends WatchUi.View {
         }
     }
 
+    // pozycja wiersza pod punktem y (-1 = zaden)
+    function wierszPod(y as Number) as Number {
+        if (y < _y0 || y > _y0 + OKNO * WIERSZ) {
+            return -1;
+        }
+        var poz = ((y - _y0 + (_y < 0 ? gora * WIERSZ : _y)) / WIERSZ).toNumber();
+        return poz < _lista.size() ? poz : -1;
+    }
+
+    // co zrobi puszczenie wiersza przeciagnietego o dx: null, :multi, :koniec, :usun
+    function akcjaPrzeciagniecia(w as Number) as Symbol or Null {
+        if (ciagnie < 0) {
+            return null;
+        }
+        var k = _lista[ciagnie];
+        if (grupa) {
+            return dx > w * 0.25 && _t.wGrupie(k) ? :usun : null;
+        }
+        if (dx > w * 0.55) {
+            return _t.zostalo(k) && _t.faza != FAZA_KONIEC ? :koniec : null;
+        }
+        if (dx > w * 0.18 && k > 0 && !_t.naCzas(_t.cw[k]) && !_t.naCzas(_t.cw[k - 1])
+                && _t.cw[k]["g"] != _t.cw[k - 1]["g"]) {
+            return :multi;
+        }
+        return null;
+    }
+
+    function pusc(w as Number) as Void {
+        var a = akcjaPrzeciagniecia(w);
+        if (a != null) {
+            var k = _lista[ciagnie];
+            if (a == :usun) {
+                _t.usunZGrupy(k);
+            } else if (a == :koniec) {
+                _t.naKoniec(k);
+            } else {
+                _t.dolaczDoPoprzedniego(k);
+            }
+            _t.wibruj(40);
+        }
+        ciagnie = -1;
+        dx = 0;
+        lista();
+        if (_lista.size() == 0 || grupa && _lista.size() <= 1 && a == :usun) {
+            WatchUi.popView(WatchUi.SLIDE_UP);
+            return;
+        }
+        wybierz(0);
+    }
+
     function onUpdate(dc as Dc) as Void {
         var w = dc.getWidth();
         var h = dc.getHeight();
+        lista();
         Rys.tlo(dc);
 
-        // postep calosci: zrobione serie / wszystkie
         var wszystkie = 0;
         var zrobione = 0;
-        for (var k = 0; k < _t.cw.size(); k++) {
-            var s = _t.cw[k]["s"] as Number;
-            var d = _t.cw[k]["d"] as Number;
+        for (var i = 0; i < _lista.size(); i++) {
+            var c = _t.cw[_lista[i]];
+            var s = c["s"] as Number;
+            var d = c["d"] as Number;
             wszystkie += s;
             zrobione += d < s ? d : s;
         }
-        Rys.pierscien(dc, wszystkie > 0 ? zrobione.toFloat() / wszystkie : 0.0, Rys.POMARANCZ, Rys.CIEMNY);
-        Rys.tekst(dc, w / 2, h * 0.10, Graphics.FONT_XTINY, "PRZEBIEG", Rys.POMARANCZ);
+        Rys.pierscien(dc, wszystkie > 0 ? zrobione.toFloat() / wszystkie : 0.0, grupa ? Rys.NIEBIESKI : Rys.POMARANCZ,
+            Rys.CIEMNY);
+        var tytul = grupa ? (_lista.size() > 1 ? "MULTISERIA" : "SERIA") : "PRZEBIEG";
+        Rys.tekst(dc, w / 2, h * 0.10, Graphics.FONT_XTINY, tytul, grupa ? Rys.NIEBIESKI : Rys.POMARANCZ);
         Rys.tekst(dc, w / 2, h * 0.17, Graphics.FONT_XTINY, zrobione + "/" + wszystkie + " serii", Graphics.COLOR_LT_GRAY);
 
-        var y0 = (h * 0.23).toNumber();
-        var okno = 4 * WIERSZ;
+        _y0 = (h * 0.23).toNumber();
+        var okno = OKNO * WIERSZ;
         var cel = (gora * WIERSZ).toFloat();
         _y = _y < 0 ? cel : Rys.zbliz(_y, cel);
-        // wspolna lewa krawedz: najwezszy z widocznych wierszy (gorny albo dolny) miesci sie w kole
         var x0 = (w * 0.12).toNumber();
-        for (var i = 0; i < 4; i++) {
-            var lewo = (w / 2 - Rys.polowa(dc, y0 + i * WIERSZ + 2, y0 + (i + 1) * WIERSZ - 2)).toNumber();
+        for (var i = 0; i < OKNO; i++) {
+            var lewo = (w / 2 - Rys.polowa(dc, _y0 + i * WIERSZ + 2, _y0 + (i + 1) * WIERSZ - 2)).toNumber();
             if (lewo > x0) {
                 x0 = lewo;
             }
         }
-        // wiersze w oknie [y0, y0 + okno], przesuwane o _y (w trakcie animacji widac kawalki sasiednich)
-        Rys.klip(dc, 0, y0, w, okno);
+        Rys.klip(dc, 0, _y0, w, okno);
         var pierwszy = (_y / WIERSZ).toNumber();
-        for (var k = pierwszy; k <= pierwszy + 4 && k < _t.cw.size(); k++) {
-            wiersz(dc, k, x0, (y0 + k * WIERSZ - _y).toNumber(), w);
+        for (var p = pierwszy; p <= pierwszy + OKNO && p < _lista.size(); p++) {
+            var y = (_y0 + p * WIERSZ - _y).toNumber();
+            if (p == ciagnie) {
+                podklad(dc, y, x0, w);
+            }
+            if (p == wybrany && ciagnie < 0) {
+                dc.setColor(Rys.SZARY, Graphics.COLOR_TRANSPARENT);
+                dc.fillRoundedRectangle(x0 - 4, y + 2, w - 2 * x0 + 8, WIERSZ - 4, 8);
+            }
+            wiersz(dc, p, x0 + (p == ciagnie ? dx : 0), y, w);
         }
         Rys.koniecKlipu(dc);
 
-        // strzalki przewijania
         if (gora > 0) {
             Rys.strzalka(dc, (w / 2 + Rys.polowa(dc, h * 0.22, h * 0.26) - 12).toNumber(), (h * 0.24).toNumber(), 1, Rys.SZARY);
         }
-        if (gora + 4 < _t.cw.size()) {
+        if (gora + OKNO < _lista.size()) {
             Rys.strzalka(dc, (w / 2 + Rys.polowa(dc, h * 0.82, h * 0.86) - 12).toNumber(), (h * 0.84).toNumber(), -1, Rys.SZARY);
+        }
+        if (grupa && _lista.size() > 1 && ciagnie < 0) {
+            Rys.tekst(dc, w / 2, h * 0.89, Graphics.FONT_XTINY, "w prawo = usuń", Rys.SZARY);
         }
     }
 
-    private function wiersz(dc as Dc, k as Number, x as Number, y as Number, w as Number) as Void {
+    // napis pod ciagnietym wierszem: co sie stanie po puszczeniu
+    private function podklad(dc as Dc, y as Number, x0 as Number, w as Number) as Void {
+        var a = akcjaPrzeciagniecia(w);
+        var t = grupa ? "USUŃ" : (dx > w * 0.55 ? "NA KONIEC" : "MULTISERIA");
+        var kolor = a == null ? Rys.SZARY : (a == :usun ? 0xFF0000 : (a == :koniec ? Rys.POMARANCZ : Rys.NIEBIESKI));
+        dc.setColor(kolor, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(0, y + 2, x0 + dx - 4, WIERSZ - 4);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x0 + dx - 10, y + WIERSZ / 2, Graphics.FONT_XTINY, t,
+            Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    private function wiersz(dc as Dc, p as Number, x as Number, y as Number, w as Number) as Void {
+        var k = _lista[p];
         var c = _t.cw[k];
         var s = c["s"] as Number;
         var d = c["d"] as Number;
         var biezace = k == _t.cur && _t.faza != FAZA_KONIEC;
         var gotowe = d >= s;
 
-        // superseria: kreska laczaca wiersze z tym samym "g"
         if (_t.wGrupie(k)) {
             var g = c["g"];
             var gorny = k > 0 && _t.cw[k - 1]["g"] == g;
@@ -97,21 +234,23 @@ class PrzebiegView extends WatchUi.View {
             dc.setColor(Rys.NIEBIESKI, Graphics.COLOR_TRANSPARENT);
             dc.fillRectangle(x - 2, gorny ? y : y + 8, 3, WIERSZ - (gorny ? 0 : 8) - (dolny ? 0 : 8));
         }
-        // kropka stanu
-        var kolor = gotowe ? Rys.ZIELONY : (biezace ? Rys.POMARANCZ : Rys.SZARY);
-        dc.setColor(kolor, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(gotowe ? Rys.ZIELONY : (biezace ? Rys.POMARANCZ : Rys.CIEMNY), Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(x + 9, y + WIERSZ / 2, 5);
+        if (!gotowe && !biezace) {
+            dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+            dc.drawCircle(x + 9, y + WIERSZ / 2, 5);
+        }
 
-        // szerokosc z cieciwy kola na wysokosci wiersza
-        var p = Rys.polowa(dc, y + 2, y + WIERSZ - 2);
-        var szer = (w / 2 + p - x - 22 - 14).toNumber();
+        var pol = Rys.polowa(dc, y + 2, y + WIERSZ - 2);
+        var szer = (w / 2 + pol - x - 22 - 14).toNumber();
         Rys.napis(dc, x + 22, y + 11, Graphics.FONT_XTINY, c["n"] as String,
             gotowe ? Graphics.COLOR_LT_GRAY : Graphics.COLOR_WHITE, szer, true);
-        Rys.napis(dc, x + 22, y + 30, Graphics.FONT_XTINY, opis(k, c), biezace ? Rys.POMARANCZ : Rys.SZARY, szer, true);
+        Rys.napis(dc, x + 22, y + 30, Graphics.FONT_XTINY, opis(c), biezace ? Rys.POMARANCZ : Graphics.COLOR_LT_GRAY,
+            szer, true);
     }
 
     // "2/4  10 10 8  60kg" albo plan "4×10  60kg"; na czas: "5 min"
-    private function opis(k as Number, c as Dictionary) as String {
+    private function opis(c as Dictionary) as String {
         if (c["min"] != null) {
             return c["min"] + " min" + ((c["d"] as Number) > 0 ? "  zrobione" : "");
         }
@@ -119,7 +258,7 @@ class PrzebiegView extends WatchUi.View {
         var kg = null;
         for (var i = 0; i < _t.log.size(); i++) {
             var o = _t.log[i];
-            if (o["x"] == k) {
+            if (o["x"] == c["id"]) {
                 powt += (powt.equals("") ? "" : " ") + (o["r"] != null ? o["r"].toString()
                     : (o["cs"] != null ? TreningView.czas(o["cs"] as Number) : "ok"));
                 if (o["kg"] != null) {
@@ -136,37 +275,119 @@ class PrzebiegView extends WatchUi.View {
     }
 }
 
-class PrzebiegDelegate extends WatchUi.BehaviorDelegate {
+class PrzebiegDelegate extends Przyciski {
     private var _v as PrzebiegView;
+    private var _x0 as Number = 0;
+    private var _yStart as Number = 0;
+    private var _gora0 as Number = 0;
+    private var _tryb as Number = 0;          // 0 nic, 1 poziomo (wiersz), 2 pionowo (przewijanie)
+    private var _poz as Number = -1;
 
     function initialize(v as PrzebiegView) {
-        BehaviorDelegate.initialize();
+        Przyciski.initialize();
         _v = v;
     }
 
+    private function zamknij() as Boolean {
+        WatchUi.popView(_v.grupa ? WatchUi.SLIDE_UP : WatchUi.SLIDE_RIGHT);
+        return true;
+    }
+
     function onPreviousPage() as Boolean {
-        _v.przewin(-1);
+        if (przycisk(WatchUi.KEY_UP)) {
+            _v.wybierz(-1);
+        } else if (!swipeZablokowany()) {
+            _v.przewin(-1);
+        }
         return true;
     }
 
     function onNextPage() as Boolean {
-        _v.przewin(1);
-        return true;
-    }
-
-    function onSwipe(evt as WatchUi.SwipeEvent) as Boolean {
-        if (evt.getDirection() == WatchUi.SWIPE_RIGHT) {
-            return onBack();
+        if (przycisk(WatchUi.KEY_DOWN)) {
+            _v.wybierz(1);
+        } else if (swipeZablokowany()) {
+            return true;
+        } else if (_v.grupa) {
+            return zamknij();                   // panel gorny: swipe w gore chowa go
+        } else {
+            _v.przewin(1);
         }
-        return false;
+        return true;
     }
 
+    // BACK, LAP i swipe w prawo: powrot (nigdy seria)
     function onBack() as Boolean {
-        WatchUi.popView(WatchUi.SLIDE_RIGHT);
-        return true;
+        if (swipeZablokowany()) {
+            return true;
+        }
+        return zamknij();
+    }
+
+    function onKey(evt as WatchUi.KeyEvent) as Boolean {
+        return evt.getKey() == WatchUi.KEY_LAP ? zamknij() : false;
     }
 
     function onSelect() as Boolean {
-        return onBack();
+        if (!przycisk(WatchUi.KEY_ENTER)) {
+            return false;
+        }
+        szczegoly(_v.wybrany);
+        return true;
+    }
+
+    private function szczegoly(poz as Number) as Void {
+        if (poz < 0 || poz >= _v.rozmiar()) {
+            return;
+        }
+        var cv = new CwiczenieView(_v.trening(), _v.indeks(poz));
+        WatchUi.pushView(cv, new CwiczenieDelegate(cv), WatchUi.SLIDE_UP);
+    }
+
+    function onTap(evt as WatchUi.ClickEvent) as Boolean {
+        if (swipeZablokowany()) {
+            return true;
+        }
+        var poz = _v.wierszPod(evt.getCoordinates()[1]);
+        if (poz >= 0) {
+            _v.wybrany = poz;
+            szczegoly(poz);
+        }
+        return true;
+    }
+
+    function onDrag(evt as WatchUi.DragEvent) as Boolean {
+        var xy = evt.getCoordinates();
+        var typ = evt.getType();
+        if (typ == WatchUi.DRAG_TYPE_START) {
+            _x0 = xy[0];
+            _yStart = xy[1];
+            _gora0 = _v.gora;
+            _tryb = 0;
+            _poz = _v.wierszPod(xy[1]);
+            return true;
+        }
+        var ddx = xy[0] - _x0;
+        var ddy = xy[1] - _yStart;
+        if (_tryb == 0 && (ddx.abs() > 12 || ddy.abs() > 12)) {
+            _tryb = ddx.abs() > ddy.abs() && ddx > 0 && _poz >= 0 ? 1 : 2;
+        }
+        if (_tryb == 1) {
+            _v.ciagnie = _poz;
+            _v.dx = ddx > 0 ? ddx : 0;
+        } else if (_tryb == 2) {
+            _v.gora = _gora0;
+            _v.przewin((-ddy / 40.0).toNumber());
+        }
+        if (typ == WatchUi.DRAG_TYPE_STOP) {
+            if (_tryb != 0) {
+                przeciagnieto();
+            }
+            if (_tryb == 1) {
+                _v.pusc(System.getDeviceSettings().screenWidth);
+            }
+            _tryb = 0;
+        }
+        WatchUi.requestUpdate();
+        return true;
     }
 }

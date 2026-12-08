@@ -50,10 +50,10 @@ module Rys {
         }
         var cx = dc.getWidth() / 2;
         var cy = dc.getHeight() / 2;
-        var r = cx - 6;
+        var r = cx - GRUBOSC / 2 - 1;
         var przerwa = ile > 1 ? 5 : 0;
         var dl = 360.0 / ile;
-        dc.setPenWidth(8);
+        dc.setPenWidth(GRUBOSC);
         for (var i = 0; i < ile; i++) {
             var kolor = i < zrobione ? POMARANCZ : (i == zrobione ? Graphics.COLOR_WHITE : SZARY);
             dc.setColor(kolor, Graphics.COLOR_TRANSPARENT);
@@ -219,6 +219,7 @@ module Rys {
 
     const STOI = 2000;      // ms na poczatku
     const KONIEC = 1500;    // ms na koncu
+    const PAUZA = 5000;     // ms postoju przed kolejnymi przejazdami
     const PX_S = 28;        // predkosc przewijania [px/s]
     var _start as Dictionary = {};
 
@@ -232,13 +233,26 @@ module Rys {
             _start[t] = teraz;
         }
         var jazda = (przes * 1000 / PX_S).toNumber();
-        var faza = (teraz - (_start[t] as Number)) % (STOI + jazda + KONIEC);
-        dalej();
-        if (faza < STOI) {
+        var od = teraz - (_start[t] as Number);
+        // pierwszy przejazd po 2 s postoju, kolejne po 5 s
+        var postoj = STOI;
+        var faza = od;
+        if (od >= STOI + jazda + KONIEC) {
+            postoj = PAUZA;
+            faza = (od - STOI - jazda - KONIEC) % (PAUZA + jazda + KONIEC);
+        }
+        // tekst stoi: jedna klatka na koniec postoju zamiast 20 kl./s (bateria)
+        if (faza < postoj) {
+            dalejZa(postoj - faza);
             return 0;
         }
-        faza -= STOI;
-        return faza >= jazda ? przes.toNumber() : (faza * PX_S / 1000);
+        faza -= postoj;
+        if (faza >= jazda) {
+            dalejZa(KONIEC - (faza - jazda));
+            return przes.toNumber();
+        }
+        dalej();
+        return faza * PX_S / 1000;
     }
 
     // ------------------------------------------------------------ animacje
@@ -248,15 +262,30 @@ module Rys {
     var _timer as Timer.Timer or Null = null;
     var _czeka as Boolean = false;
 
+    var _czekaDo as Number = 0;
+
     function dalej() as Void {
-        if (_czeka) {
+        dalejZa(KLATKA);
+    }
+
+    // nastepna klatka za ms (wygrywa najwczesniejsza z zamowionych)
+    function dalejZa(ms as Number) as Void {
+        if (ms < KLATKA) {
+            ms = KLATKA;
+        }
+        var kiedy = System.getTimer() + ms;
+        if (_czeka && kiedy >= _czekaDo) {
             return;
         }
         if (_timer == null) {
             _timer = new Timer.Timer();
         }
+        if (_czeka) {
+            (_timer as Timer.Timer).stop();
+        }
         _czeka = true;
-        (_timer as Timer.Timer).start(new Lang.Method(Rys, :klatka), KLATKA, false);
+        _czekaDo = kiedy;
+        (_timer as Timer.Timer).start(new Lang.Method(Rys, :klatka), ms, false);
     }
 
     function klatka() as Void {

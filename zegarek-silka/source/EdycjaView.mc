@@ -4,8 +4,8 @@ import Toybox.System;
 import Toybox.WatchUi;
 
 // Edytor serii (zamiast menu Garmina): powtorzenia, ciezar i RIR w jednym ekranie.
-//   UP/DOWN albo swipe gora/dol: zmiana wybranego pola (plynnie), START: nastepne pole / OK na ostatnim,
-//   dotyk: wybor kolumny, na wybranej kolumnie gorna polowa +, dolna -, "OK" zapisuje, BACK = bez zmian.
+//   UP/DOWN albo swipe gora/dol: zmiana wybranego pola (plynnie), START: nastepne pole (w kolko),
+//   BACK/LAP albo "OK" na dole albo swipe w prawo: zapis. Dotyk: wybor kolumny, na wybranej gorna polowa +, dolna -.
 // Uzywany do: poprawek serii z logu, planu biezacej serii (w trakcie serii) i pytania "ile jeszcze?" (RIR).
 // Gdy przerwa sama sie skonczy i seria wystartuje, edytor zapisuje to, co jest, i sie zamyka.
 class EdycjaView extends WatchUi.View {
@@ -110,17 +110,16 @@ class EdycjaView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
-    // START: nastepne pole, na ostatnim zapis
+    // START: nastepne pole (w kolko)
     function dalej() as Void {
-        if (_wyb < pola.size() - 1) {
-            wybierz(_wyb + 1);
-        } else {
-            zapisz();
-        }
+        wybierz((_wyb + 1) % pola.size());
     }
 
     function dotyk(x as Number, y as Number, h as Number) as Void {
         if (y > h * 0.83) {
+            if (pola[_wyb] == POLE_RIR) {
+                _rirRuszony = true;
+            }
             zapisz();
             return;
         }
@@ -204,8 +203,7 @@ class EdycjaView extends WatchUi.View {
                 Rir.nauczony(d["n"] as String) ? "zegarek zna to ćwiczenie" : "uczę się " + (ile < Rir.UCZY_SIE ? ile : Rir.UCZY_SIE) + "/" + Rir.UCZY_SIE,
                 Rys.SZARY);
         }
-        Rys.pastylka(dc, w / 2, (h * 0.90).toNumber(), _wyb < n - 1 ? "START  dalej" : "OK", Graphics.FONT_XTINY,
-            Rys.ZIELONY, Graphics.COLOR_BLACK);
+        Rys.pastylka(dc, w / 2, (h * 0.90).toNumber(), "BACK  OK", Graphics.FONT_XTINY, Rys.ZIELONY, Graphics.COLOR_BLACK);
     }
 
     private function numerSerii() as Number {
@@ -224,25 +222,46 @@ class EdycjaView extends WatchUi.View {
     }
 }
 
-class EdycjaDelegate extends WatchUi.BehaviorDelegate {
+class EdycjaDelegate extends Przyciski {
     private var _v as EdycjaView;
 
     function initialize(v as EdycjaView) {
-        BehaviorDelegate.initialize();
+        Przyciski.initialize();
         _v = v;
     }
 
     function onPreviousPage() as Boolean {
+        if (!przycisk(WatchUi.KEY_UP)) {
+            return false;                            // swipe: onSwipe
+        }
         _v.zmien(1);
         return true;
     }
 
     function onNextPage() as Boolean {
+        if (!przycisk(WatchUi.KEY_DOWN)) {
+            return false;
+        }
         _v.zmien(-1);
         return true;
     }
 
+    function onSwipe(evt as WatchUi.SwipeEvent) as Boolean {
+        var k = evt.getDirection();
+        if (k == WatchUi.SWIPE_UP) {
+            _v.zmien(1);
+        } else if (k == WatchUi.SWIPE_DOWN) {
+            _v.zmien(-1);
+        } else if (k == WatchUi.SWIPE_RIGHT) {
+            _v.zapisz();
+        }
+        return true;
+    }
+
     function onSelect() as Boolean {
+        if (!przycisk(WatchUi.KEY_ENTER)) {
+            return false;                            // dotyk: onTap
+        }
         _v.dalej();
         return true;
     }
@@ -254,7 +273,10 @@ class EdycjaDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onBack() as Boolean {
-        WatchUi.popView(WatchUi.SLIDE_DOWN);
+        if (!przycisk(WatchUi.KEY_ESC) && !przycisk(WatchUi.KEY_LAP)) {
+            return false;                            // swipe w prawo: onSwipe
+        }
+        _v.zapisz();
         return true;
     }
 }
