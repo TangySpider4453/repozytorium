@@ -15,8 +15,8 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
   z Trenera przez makeWebRequest (bez slotów Workouts), łączenie/rozłączanie serii, powtórzenia z akcelerometru
   (~25 Hz; maszyny na nogi = ręczne +/−), RIR ze spadku prędkości/szarpania (kalibracja z odpowiedzi „ile jeszcze?”),
   aktywność „trening siłowy” z lapem na serię, log do Trenera, serie do Garmina z Pi.
-  Zrobione: etap 0 (PUT serii działa), etap 1 (szkielet, build, symulator). **Dalej:** Antek testuje szkielet na
-  zegarku (USB) → etap 2 (endpointy `/api/zegarek/silka` i `/api/zegarek/wynik` z tokenem) → etap 3 (MVP) → 4 (auto
+  Zrobione: etap 0 (PUT serii działa), etap 1 (szkielet, build, symulator), etap 2 (endpointy na Pi).
+  **Dalej:** Antek testuje szkielet na zegarku (USB) → etap 3 (MVP; token do ustawień apki: `~/trener/dane/zegarek_token.txt`) → 4 (auto
   powtórzenia) → 5 (RIR) → 6 (serie do Garmina). Do sprawdzenia w etapie 3: czy aktywność z apki CIQ ma `exerciseSets`,
   które da się nadpisać PUT-em.
 - [ ] Antek: po synchronizacji Edge 1050 sprawdzić Trening → Treningi (10.12, 12.12), czy fenix ich już nie ma; przy pierwszym trenażerze sprawdzić import .zwo w Zwift/MyWhoosh.
@@ -33,6 +33,14 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - Pomysły: plan vs wykonanie w analizach, power curve, FTP z testu, pływanie.
 
 ## Dziennik (najnowsze na górze; starsze: `archiwum/sesje-*.md`)
+- 2026-12-08 (2): **Apka siłowa, etap 2.** `trener/silka_zegarek.py` + w `web.py`: `GET /api/zegarek/silka`
+  (`?dzien=`, `?id=`; dzisiejsza siłka w zwartym JSON ~0,6 kB: `c` = ćwiczenia `{i,n,s,r|cs,kg,p,g,j}` + kroki na czas
+  `{i,n,min}`; superseria = wspólne `g`, przerwa po rundzie = `p` ostatniego; brak siłki → `{brak, nast}`) i
+  `POST /api/zegarek/wynik` (log → tabela `zegarek_wyniki`, `u` unikalne, powtórka nie dubluje, max 256 kB). Dostęp
+  ZAWSZE tokenem `Authorization: Bearer` (też z tailnetu), bez ciasteczek urządzenia; 5 złych w 5 min = 429 (`PROBY`).
+  Token: `python -m trener token-zegarka` (w bazie sha256 w kv `zegarek_token`; jawny tylko w `dane/zegarek_token.txt`,
+  600). Testy na kopii bazy + na żywo. Kopia ~/kopie/2026-12-08-zegarek-api. Uwaga: `cykl.py` na Pi różni się od gita
+  tylko komentarzem (nie ruszany).
 - 2026-12-08: **Apka siłowa, etap 0 i 1.** Etap 0: `GET /activity-service/activity/<id>/exerciseSets` (ostatnia siłka
   25328580749: 61 serii, 27 ACTIVE) — `weight` w **gramach** (47500 = 47,5 kg; inaczej niż w treningach, tam kg),
   `wktStepIndex` = krok treningu, są pola VBT (prędkość/moc/ROM fazy koncentrycznej, u nas null). Zapis:
@@ -52,5 +60,3 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
   (zamieniany na Sonneta); `dane/ustawienia.json` na Pi poprawione. Przy okazji: „tysiące kg” wróciły, bo trener-web
   po poprawce z 24.11 nie był zrestartowany (stary `budowa` w pamięci, treningi z czatu szły ×1000). Restart + 4 treningi
   siłowe wysłane ponownie (wszystkie 26.11–1.12 sprawdzone w Garminie). **Po zmianie .py w `trener/` zawsze restart trener-web.**
-- 2026-11-24: Siłka: Garmin pokazywał „15 000 kg” — `budowa._seria` mnożył `weightValue` ×1000, a Garmin bierze wartość
-  wprost w kg. Poprawione; przyszłe treningi siłowe (24–30.11) usunięte z Garmina i wysłane ponownie (sprawdzone: 15.0).

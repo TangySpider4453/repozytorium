@@ -153,8 +153,27 @@ def api_paruj():
     return r
 
 
+def _zegarek():
+    return request.path.startswith("/api/zegarek/")
+
+
 @app.before_request
 def dostep():
+    if _zegarek():
+        # apka na zegarku: ZAWSZE token w nagłówku (też z tailnetu), ciasteczka nie liczą się
+        import time
+        from . import silka_zegarek
+        ip, t = _ip(), time.time()
+        with PROBY_LOCK:
+            p = PROBY[ip] = [x for x in PROBY.get(ip, []) if x > t - 300]
+            if len(p) >= 5:
+                return jsonify({"blad": "za duzo prob"}), 429
+        if not silka_zegarek.token_ok(db(), request.headers.get("Authorization")):
+            with PROBY_LOCK:
+                PROBY.setdefault(ip, []).append(t)
+            log.warning("zegarek: zły token z %s", ip)
+            return jsonify({"blad": "token"}), 401
+        return None
     if not request.path.startswith("/api/") or request.path in ("/api/paruj", "/api/logowanie"):
         return None                                   # strona/ikony/sw bez danych — publiczne
     if _z_internetu() and not _sesja() and not _portal_sesja():
@@ -167,8 +186,8 @@ def bez_cache(r):
     if request.path.startswith("/api/"):
         if not request.path.startswith("/api/waga/plik/"):
             r.headers["Cache-Control"] = "no-store"
-        if request.path in ("/api/paruj", "/api/logowanie"):
-            pass
+        if request.path in ("/api/paruj", "/api/logowanie") or _zegarek():
+            pass                                      # zegarek nie dostaje ciasteczek urządzenia
         elif not _z_internetu() and not _sesja():     # tailnet/lokalnie: zapamiętaj urządzenie
             _zapamietaj(r)
         elif request.cookies.get(CIASTKO):            # przedłużenie ważności
@@ -185,6 +204,30 @@ def api_urzadzenia():
         d.commit()
     return jsonify([{"opis": r["opis"], "dodano": r["dodano"], "ostatnio": r["ostatnio"]}
                     for r in d.execute("SELECT * FROM urzadzenia ORDER BY ostatnio DESC")])
+
+
+# ---------------------------------------------------------------- apka siłowa na zegarku (token, bez ciasteczek)
+@app.route("/api/zegarek/silka")
+def api_zegarek_silka():
+    from . import silka_zegarek
+    d = db()
+    pid = request.args.get("id", type=int)
+    p = silka_zegarek.plan(d, request.args.get("dzien") or None, pid)
+    if not p:
+        return jsonify({"brak": 1, "nast": silka_zegarek.nastepna(d)})
+    return app.response_class(json.dumps(p, ensure_ascii=False, separators=(",", ":")),
+                              mimetype="application/json")
+
+
+@app.route("/api/zegarek/wynik", methods=["POST"])
+def api_zegarek_wynik():
+    from . import silka_zegarek
+    try:
+        nid, nowy = silka_zegarek.zapisz_wynik(db(), request.get_data(cache=False, as_text=True))
+    except (ValueError, TypeError) as ex:
+        return jsonify({"blad": str(ex)[:100]}), 400
+    log.info("zegarek: wynik %s (%s)", nid, "nowy" if nowy else "powtórka")
+    return jsonify({"ok": 1, "id": nid})
 
 
 # ---------------------------------------------------------------- statyczne
