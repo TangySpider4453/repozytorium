@@ -56,20 +56,19 @@ class StartView extends WatchUi.View {
     function onUpdate(dc as Dc) as Void {
         var w = dc.getWidth();
         var h = dc.getHeight();
-        var j = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
-        dc.clear();
-        dc.setColor(Graphics.COLOR_ORANGE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 0.15, Graphics.FONT_SMALL, "STRENGTH", j);
+        Rys.tlo(dc);
+        Rys.pierscien(dc, 1.0, Rys.POMARANCZ, Rys.POMARANCZ);
+        Rys.hantel(dc, w / 2, (h * 0.19).toNumber(), Rys.POMARANCZ);
+        Rys.tekst(dc, w / 2, h * 0.31, Graphics.FONT_XTINY, "STRENGTH", Rys.POMARANCZ);
 
         if (plan == null) {
-            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w / 2, h / 2, Graphics.FONT_TINY, stan, j);
+            Rys.tekst(dc, w / 2, h * 0.55, Graphics.FONT_TINY, stan, Graphics.COLOR_WHITE);
         } else {
             var p = plan as Dictionary;
             var c = p["c"] as Array or Null;
             var ile = 0;
             var serii = 0;
+            var minut = 0;
             if (c != null) {
                 for (var k = 0; k < c.size(); k++) {
                     var e = c[k] as Dictionary;
@@ -79,21 +78,23 @@ class StartView extends WatchUi.View {
                     }
                 }
             }
-            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w / 2, h * 0.36, Graphics.FONT_MEDIUM,
-                Graphics.fitTextToArea(p["t"] as String, Graphics.FONT_MEDIUM, w * 0.8, h * 0.2, true), j);
-            dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w / 2, h * 0.55, Graphics.FONT_TINY, ile + " exercises, " + serii + " sets", j);
-            if (offline) {
-                dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
-                dc.drawText(w / 2, h * 0.66, Graphics.FONT_XTINY, "offline (saved plan)", j);
+            minut = serii * 2 + 10;                     // z grubsza: seria + przerwa ~2 min, plus rozgrzewka
+            Rys.dopasowany(dc, h * 0.44, Graphics.FONT_MEDIUM, p["t"] as String, Graphics.COLOR_WHITE, 0.78);
+            // trzy liczby: cwiczenia, serie, ~minuty
+            var xs = [w * 0.27, w * 0.50, w * 0.73];
+            var wart = [ile.toString(), serii.toString(), "~" + minut];
+            var opis = ["exercises", "sets", "min"];
+            for (var i = 0; i < 3; i++) {
+                Rys.tekst(dc, xs[i], h * 0.59, Graphics.FONT_SMALL, wart[i], Graphics.COLOR_WHITE);
+                Rys.tekst(dc, xs[i], h * 0.67, Graphics.FONT_XTINY, opis[i], Rys.SZARY);
             }
-            dc.setColor(Graphics.COLOR_GREEN, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w / 2, h * 0.78, Graphics.FONT_SMALL, "START", j);
+            if (offline) {
+                Rys.tekst(dc, w / 2, h * 0.75, Graphics.FONT_XTINY, "offline · saved plan", Graphics.COLOR_YELLOW);
+            }
+            Rys.pastylka(dc, w / 2, (h * 0.84).toNumber(), "START", Graphics.FONT_SMALL, Rys.ZIELONY, Graphics.COLOR_BLACK);
         }
         if (!_wyslane.equals("")) {
-            dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w / 2, h * 0.90, Graphics.FONT_XTINY, _wyslane, j);
+            Rys.tekst(dc, w / 2, h * 0.93, Graphics.FONT_XTINY, _wyslane, Rys.SZARY);
         }
     }
 }

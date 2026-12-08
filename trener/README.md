@@ -67,6 +67,12 @@ szacunek RIR, nagrywanie aktywności „trening siłowy” (lap = seria), log do
   Trenera (kolejka, gdy brak telefonu). Przyciski: **START** pauza + Resume/Save/Discard, **BACK/LAP** koniec serii /
   start serii, **UP/DOWN** powtórzenia (w przerwie poprawka ostatniej serii), **przytrzymaj UP (MENU)** = Weight,
   Add set, Link with next, Unlink, Skip exercise, Finish workout; **tap** = ciężar.
+- **Wygląd (8.12):** pierścień na krawędzi = postęp (seria: segmenty serii ćwiczenia, przerwa: upływ czasu, niebieski →
+  zielony „GO!” po czasie), duże powtórzenia (zielone = liczy akcelerometr), ciężar, tętno, karta „NEXT” w przerwie.
+  **Swipe w lewo** (albo MENU → „Workout overview”) = przebieg całego treningu: lista ćwiczeń z kropką stanu, kreską
+  superserii, serie x/y i zrobione powtórzenia; UP/DOWN przewija, BACK / swipe w prawo wraca. Podgląd ekranów:
+  `zegarek-silka/docs/ekrany.png`. Wspólne rysowanie w `source/Rys.mc` (MIP: tylko 4 poziomy na kanał, więc bez szarości
+  ciemniejszych niż 0x555555).
 - **Adres i token na zegarku:** apka z USB nie ma ustawień w Garmin Connect, więc `zbuduj.ps1` wstrzykuje je przy
   buildzie z lokalnego `silka.json` obok klucza (`{"url", "token"}`) do `bin/konfig/Konfig.mc` (poza gitem). Nowy token
   na Pi = nowy `silka.json` + build + wgranie. Testy logiki: `.\zbuduj.ps1 -Testy`.

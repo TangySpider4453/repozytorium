@@ -8,6 +8,7 @@ import Toybox.WatchUi;
 //   UP / DOWN   powtorzenia +1 / -1 (w serii: cel, w przerwie: ostatnia seria); swipe tak samo
 //   MENU (przytrzymaj UP)   menu cwiczenia: ciezar, seria wiecej, pomin, polacz/rozlacz superserie, zakoncz
 //   dotyk (tap)  edycja ciezaru
+//   swipe w lewo  przebieg calego treningu (swipe w prawo nic nie robi, zeby przypadkiem nie bylo LAP)
 class TreningDelegate extends WatchUi.BehaviorDelegate {
     private var _t as Trening;
 
@@ -58,6 +59,15 @@ class TreningDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
+    function onSwipe(evt as WatchUi.SwipeEvent) as Boolean {
+        var k = evt.getDirection();
+        if (k == WatchUi.SWIPE_LEFT) {
+            Akcje.przebieg(_t);
+            return true;
+        }
+        return k == WatchUi.SWIPE_RIGHT;
+    }
+
     function onTap(evt as WatchUi.ClickEvent) as Boolean {
         if (_t.faza != FAZA_KONIEC && !_t.naCzas(_t.biezace())) {
             Akcje.edytujCiezar(_t);
@@ -82,6 +92,7 @@ module Akcje {
         }
         var c = t.biezace();
         var m = new WatchUi.Menu2({:title => "Exercise"});
+        m.addItem(new WatchUi.MenuItem("Workout overview", null, :przebieg, null));
         if (!t.naCzas(c)) {
             m.addItem(new WatchUi.MenuItem("Weight", TreningView.kg(t.ciezarDoEdycji()) + " kg", :ciezar, null));
             m.addItem(new WatchUi.MenuItem("Add set", null, :seria, null));
@@ -113,6 +124,11 @@ module Akcje {
                 re != null && re == i ? "estimate" : null, i, null));
         }
         WatchUi.pushView(m, new RirDelegate(t, nr), WatchUi.SLIDE_UP);
+    }
+
+    function przebieg(t as Trening) as Void {
+        var v = new PrzebiegView(t);
+        WatchUi.pushView(v, new PrzebiegDelegate(v), WatchUi.SLIDE_LEFT);
     }
 
     function edytujCiezar(t as Trening) as Void {
@@ -208,7 +224,9 @@ class MenuCwiczeniaDelegate extends WatchUi.Menu2InputDelegate {
     function onSelect(item as WatchUi.MenuItem) as Void {
         var id = item.getId();
         WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
-        if (id == :ciezar) {
+        if (id == :przebieg) {
+            Akcje.przebieg(_t);
+        } else if (id == :ciezar) {
             Akcje.edytujCiezar(_t);
         } else if (id == :seria) {
             _t.dodajSerie();

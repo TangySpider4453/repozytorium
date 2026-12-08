@@ -25,18 +25,14 @@ class CiezarView extends WatchUi.View {
     function onUpdate(dc as Dc) as Void {
         var w = dc.getWidth();
         var h = dc.getHeight();
-        var j = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
-        dc.clear();
-        dc.setColor(Graphics.COLOR_ORANGE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 0.17, Graphics.FONT_SMALL, "WEIGHT", j);
-        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 0.32, Graphics.FONT_SMALL, "+", j);
-        dc.drawText(w / 2, h * 0.70, Graphics.FONT_SMALL, "-", j);
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 0.51, Graphics.FONT_NUMBER_HOT, kg == 0.0 ? "-" : TreningView.kg(kg), j);
-        dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 0.88, Graphics.FONT_XTINY, "START: OK", j);
+        Rys.tlo(dc);
+        Rys.pierscien(dc, 1.0, Rys.POMARANCZ, Rys.POMARANCZ);
+        Rys.tekst(dc, w / 2, h * 0.16, Graphics.FONT_XTINY, "WEIGHT", Rys.POMARANCZ);
+        Rys.strzalka(dc, w / 2, (h * 0.29).toNumber(), 1, Graphics.COLOR_WHITE);
+        Rys.tekst(dc, w / 2, h * 0.50, Graphics.FONT_NUMBER_THAI_HOT, kg == 0.0 ? "-" : TreningView.kg(kg), Graphics.COLOR_WHITE);
+        Rys.strzalka(dc, w / 2, (h * 0.71).toNumber(), -1, Graphics.COLOR_WHITE);
+        Rys.tekst(dc, w / 2, h * 0.79, Graphics.FONT_XTINY, "kg", Rys.SZARY);
+        Rys.pastylka(dc, w / 2, (h * 0.89).toNumber(), "START  OK", Graphics.FONT_XTINY, Rys.ZIELONY, Graphics.COLOR_BLACK);
     }
 }
 

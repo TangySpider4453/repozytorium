@@ -34,6 +34,11 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - Pomysły: plan vs wykonanie w analizach, power curve, FTP z testu, pływanie.
 
 ## Dziennik (najnowsze na górze; starsze: `archiwum/sesje-*.md`)
+- 2026-12-08 (5): **Apka siłowa, nowa grafika + przebieg treningu.** `Rys.mc` (pierścień postępu, segmenty serii,
+  serce+tętno, hantel, ptaszek, strzałki, pastylki), przerysowane wszystkie ekrany (start, seria, przerwa, koniec,
+  ciężar, zapisano). Nowy `PrzebiegView.mc`: swipe w lewo / MENU → „Workout overview” = lista ćwiczeń z postępem;
+  swipe w prawo na ekranie treningu celowo nic nie robi (domyślnie byłby BACK = LAP). Podgląd z symulatora
+  `zegarek-silka/docs/ekrany.png`. Testy 6/6. Bez zmian na Pi.
 - 2026-12-08 (4): **Apka siłowa, etapy 4–6.** Zegarek: `Powtorzenia.mc` (akcelerometr 25 Hz tylko w serii; grawitacja
   EMA, średnia 4 próbek, detektor pół-cykli z histerezą ±max(35 mg, 0,55·SD) na każdej osi, wynik = oś o największej
   wariancji; < 2 wykryte = cel z planu, „Auto reps” Off per ćwiczenie dla maszyn). `Rir.mc`: cechy vl (spadek

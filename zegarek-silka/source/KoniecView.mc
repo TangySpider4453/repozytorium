@@ -24,15 +24,13 @@ class KoniecView extends WatchUi.View {
     function onUpdate(dc as Dc) as Void {
         var w = dc.getWidth();
         var h = dc.getHeight();
-        var j = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
-        dc.clear();
-        dc.setColor(Graphics.COLOR_GREEN, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 0.25, Graphics.FONT_MEDIUM, "SAVED", j);
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 0.52, Graphics.FONT_TINY, _stan, j);
-        dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 0.85, Graphics.FONT_XTINY, "BACK: exit", j);
+        Rys.tlo(dc);
+        var ok = _stan.equals("Sent to Trener");
+        Rys.pierscien(dc, 1.0, ok ? Rys.ZIELONY : Rys.NIEBIESKI, Rys.CIEMNY);
+        Rys.ptaszek(dc, w / 2, (h * 0.30).toNumber(), 26);
+        Rys.tekst(dc, w / 2, h * 0.50, Graphics.FONT_MEDIUM, "SAVED", Graphics.COLOR_WHITE);
+        Rys.tekst(dc, w / 2, h * 0.65, Graphics.FONT_XTINY, _stan, ok ? Rys.ZIELONY : Graphics.COLOR_LT_GRAY);
+        Rys.tekst(dc, w / 2, h * 0.85, Graphics.FONT_XTINY, "BACK  exit", Rys.SZARY);
     }
 }
 
