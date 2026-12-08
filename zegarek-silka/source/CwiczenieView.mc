@@ -60,10 +60,11 @@ class CwiczenieView extends WatchUi.View {
         if (_t.zostalo(i) && gk[1] < _t.cw.size() - 1) {
             a.add([:koniec, "NA KONIEC"]);
         }
-        if (_t.wGrupie(i)) {
+        if (_t.moznaUsunac(i)) {
             a.add([:usun, "USUŃ Z MULTISERII"]);
-        } else if (i > 0 && !_t.naCzas(_t.cw[i]) && !_t.naCzas(_t.cw[i - 1])) {
-            a.add([:polacz, "POŁĄCZ Z POPRZ."]);
+        }
+        if (_t.moznaDolaczyc(i)) {
+            a.add([:polacz, "DO BIEŻĄCEGO"]);
         }
         return a;
     }
@@ -77,7 +78,7 @@ class CwiczenieView extends WatchUi.View {
         } else if (akcja == :usun) {
             _t.usunZGrupy(i);
         } else if (akcja == :polacz) {
-            _t.dolaczDoPoprzedniego(i);
+            _t.dolaczDoBiezacego(i);
         }
     }
 

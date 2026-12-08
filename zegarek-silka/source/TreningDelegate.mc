@@ -8,8 +8,7 @@ import Toybox.WatchUi;
 //   UP / DOWN   powtorzenia +1 / -1 (w serii: cel, w przerwie: ostatnia seria)
 //   MENU (przytrzymaj UP)   menu cwiczenia
 //   dotyk       prawie wszystko: nazwa -> szczegoly, powt./kg/RIR -> edytor, tetno -> wykres, ... (TreningView)
-//   swipe w lewo  przebieg treningu (panel z prawej), swipe w dol  biezaca seria / multiseria (panel z gory),
-//   swipe w gore  podpowiedz o muzyce (apka Connect IQ nie moze otworzyc Spotify bez zamkniecia treningu)
+//   swipe w lewo  przebieg treningu (panel z prawej), swipe w dol  biezaca seria / multiseria (panel z gory)
 class TreningDelegate extends Przyciski {
     private var _t as Trening;
     private var _v as TreningView;
@@ -70,10 +69,6 @@ class TreningDelegate extends Przyciski {
             if (_t.faza != FAZA_KONIEC) {
                 Akcje.przebieg(_t, true);
             }
-        } else if (k == WatchUi.SWIPE_UP) {
-            _v.podpowiedz = "Muzyka: LIGHT (przytrzymaj) i ikona muzyki";
-            _v.podpowiedzDo = System.getTimer() + 2500;
-            WatchUi.requestUpdate();
         }
         return true;
     }
@@ -158,7 +153,7 @@ module Akcje {
                 if (t.moznaPolaczyc()) {
                     m.addItem(new WatchUi.MenuItem("Połącz z następnym", "multiseria", :polacz, null));
                 }
-                if (t.wGrupie(t.cur)) {
+                if (t.moznaUsunac(t.cur)) {
                     m.addItem(new WatchUi.MenuItem("Rozłącz", "wyjdź z multiserii", :rozlacz, null));
                 }
             }

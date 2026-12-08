@@ -8,7 +8,8 @@ import Toybox.WatchUi;
 // multiseria, nazwa, serie x/y i zrobione powtorzenia.
 // Dotkniecie wiersza / START na wybranym = szczegoly. UP/DOWN = wybor, swipe gora/dol = przewijanie.
 // Wyjscie odwrotnym gestem: panel boczny swipe w prawo, gorny swipe w gore (i zawsze BACK).
-// Przeciagniecie wiersza w LEWO: panel boczny - troche (do polowy) = dolacz do multiserii z poprzednim,
+// Przeciagniecie wiersza w LEWO: panel boczny - troche (do polowy) = dolacz do multiserii z biezacym cwiczeniem
+// (nie do multiserii od Trenera),
 // do konca = na koniec treningu; panel gorny = usun z multiserii. BACK / LAP / swipe = powrot (LAP nie robi serii).
 // Plynne przewijanie: klatki tylko w trakcie animacji (Rys.zbliz).
 class PrzebiegView extends WatchUi.View {
@@ -115,13 +116,12 @@ class PrzebiegView extends WatchUi.View {
         }
         var k = _lista[ciagnie];
         if (grupa) {
-            return dx > w * 0.25 && _t.wGrupie(k) ? :usun : null;
+            return dx > w * 0.25 && _t.moznaUsunac(k) ? :usun : null;
         }
         if (dx > w * 0.55) {
             return _t.zostalo(k) && _t.faza != FAZA_KONIEC ? :koniec : null;
         }
-        if (dx > w * 0.18 && k > 0 && !_t.naCzas(_t.cw[k]) && !_t.naCzas(_t.cw[k - 1])
-                && _t.cw[k]["g"] != _t.cw[k - 1]["g"]) {
+        if (dx > w * 0.18 && _t.moznaDolaczyc(k)) {
             return :multi;
         }
         return null;
@@ -136,7 +136,7 @@ class PrzebiegView extends WatchUi.View {
             } else if (a == :koniec) {
                 _t.naKoniec(k);
             } else {
-                _t.dolaczDoPoprzedniego(k);
+                _t.dolaczDoBiezacego(k);
             }
             _t.wibruj(40);
         }
@@ -204,14 +204,17 @@ class PrzebiegView extends WatchUi.View {
             Rys.strzalka(dc, (w / 2 + Rys.polowa(dc, h * 0.82, h * 0.86) - 12).toNumber(), (h * 0.84).toNumber(), -1, Rys.SZARY);
         }
         if (grupa && _lista.size() > 1 && ciagnie < 0) {
-            Rys.tekst(dc, w / 2, h * 0.89, Graphics.FONT_XTINY, "w lewo = usuń", Rys.SZARY);
+            var k0 = _lista[0];
+            Rys.tekst(dc, w / 2, h * 0.89, Graphics.FONT_XTINY,
+                _t.moznaUsunac(k0) ? (_t.odTrenera(k0) ? "od Trenera · w lewo = usuń" : "w lewo = usuń") : "od Trenera",
+                Rys.SZARY);
         }
     }
 
     // napis pod ciagnietym wierszem: co sie stanie po puszczeniu
     private function podklad(dc as Dc, y as Number, x0 as Number, w as Number) as Void {
         var a = akcjaPrzeciagniecia(w);
-        var t = grupa ? "USUŃ" : (dx > w * 0.55 ? "NA KONIEC" : "MULTISERIA");
+        var t = grupa ? "USUŃ" : (dx > w * 0.55 ? "NA KONIEC" : "DO BIEŻĄCEGO");
         var kolor = a == null ? Rys.SZARY : (a == :usun ? 0xFF0000 : (a == :koniec ? Rys.POMARANCZ : Rys.NIEBIESKI));
         dc.setColor(kolor, Graphics.COLOR_TRANSPARENT);
         var x = w - x0 - dx;                    // prawa krawedz przesunietego wiersza

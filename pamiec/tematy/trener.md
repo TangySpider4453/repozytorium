@@ -39,7 +39,9 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 ## Dziennik (najnowsze na górze; starsze: `archiwum/sesje-*.md`)
 - 2026-12-08 (10): **Apka siłowa: gesty paneli.** Wyjście z paneli odwrotnym gestem (boczny: w prawo, górny: w górę;
   wcześniej pionowy drag blokował swipe), przeciąganie wierszy w lewo, jedno zamknięcie na gest (`Akcje.zamknieto`).
-  Muzyka: brak API do sterowania muzyką z watch-appa — podpowiedź o menu LIGHT.
+  Muzyka: brak API do sterowania muzyką z watch-appa — podpowiedź usunięta, swipe w górę nic nie robi.
+  Multiseria: przeciągnięte ćwiczenie dołącza do bieżącego (`dolaczDoBiezacego`), nie do grup od Trenera (`gt`);
+  z grupy od Trenera usuwanie tylko przed jej startem (`moznaUsunac`, `grupaRuszyla`).
 - 2026-12-08 (9): **Apka siłowa: panele, szczegóły ćwiczeń, przerwa do tętna, nauka powtórzeń.** `Przyciski.mc`:
   tap/swipe nie udają już START/LAP (naprawia „dotyk w przerwie otwiera pauzę”). Edytor: START = następna kolumna
   w kółko, BACK = zapis (przy pytaniu o RIR da się zmienić powt./kg). Panel boczny (swipe w lewo) i górny (swipe w dół):

@@ -73,11 +73,12 @@ szacunek RIR, nagrywanie aktywności „trening siłowy” (lap = seria), log do
   tętno = wykres 30 min (najwyższe/najniższe, `TetnoView`, historia zegarka + próbki z treningu co 5 s); w przerwie
   „8 × 60 kg” i „RIR” każdej serii = edytor na tym polu; na końcu statystyki = przebieg, pastylka = zapis.
 - **Gesty:** swipe w lewo = **panel boczny** (cały trening, wyjście swipe w prawo), swipe w dół = **panel górny**
-  (bieżąca seria/multiseria, wyjście swipe w górę); zawsze też BACK. Swipe w górę na ekranie treningu = podpowiedź
-  o muzyce: apka nie może otworzyć sterowania muzyką (brak API, `System.exitTo` zakończyłby nagrywanie), muzyka jest
-  w menu sterowania (przytrzymaj LIGHT). Panele: tap / START na wierszu = szczegóły, UP/DOWN = wybór, przeciąganie
+  (bieżąca seria/multiseria, wyjście swipe w górę); zawsze też BACK. Muzyki apka nie otwiera (brak API, `System.exitTo`
+  zakończyłby nagrywanie) — jest w systemowym menu sterowania (przytrzymaj LIGHT). Panele: tap / START na wierszu = szczegóły, UP/DOWN = wybór, przeciąganie
   pionowe = przewijanie. Przeciągnięcie wiersza w **lewo**: w panelu bocznym trochę (18–55% szer.) = dołącz do
-  multiserii z poprzednim, dalej = na koniec treningu; w panelu górnym = usuń z multiserii.
+  multiserii z **bieżącym** ćwiczeniem (staje za jego grupą; nie do multiserii od Trenera), dalej = na koniec
+  treningu; w panelu górnym = usuń z multiserii. Multiseria od Trenera (`g` z planu, `gt`): nic się do niej nie
+  dołącza, a ćwiczenie można z niej usunąć tylko przed jej pierwszą serią; własne multiserie — zawsze.
 - **Szczegóły ćwiczenia (`CwiczenieView`):** 3 strony (swipe/UP/DOWN): animowany schemat ruchu (własny ludzik, 14
   wzorców: wyciskanie, nad głowę, rozpiętki, przysiad, martwy/biodra, podciąganie, wiosłowanie, uginanie,
   prostowanie, wznosy, łydki, deska, brzuch, cardio), mapa mięśni przód/tył (główne pomarańczowe, pomocnicze ciemniejsze;

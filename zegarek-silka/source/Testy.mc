@@ -202,7 +202,7 @@ function testPytanieRir(log as Test.Logger) as Boolean {
     return ok;
 }
 
-// zrob teraz / na koniec / multiseria z przeciagniecia / usuniecie z multiserii; cur sledzi id
+// zrob teraz / na koniec / dolaczenie do biezacego / usuniecie z multiserii; multiseria od Trenera; cur sledzi id
 (:test)
 function testKolejnosc(log as Test.Logger) as Boolean {
     var t = new Trening(Pom.planTestowy());
@@ -213,19 +213,35 @@ function testKolejnosc(log as Test.Logger) as Boolean {
     ok = ok && t.cur == 1 && t.cw[1]["n"].equals("D") && t.cw[2]["n"].equals("A");
     t.naKoniec(1);                                      // D z powrotem na koniec, biezace = A
     ok = ok && t.cw[4]["n"].equals("D") && t.cw[t.cur]["n"].equals("A");
-    t.dolaczDoPoprzedniego(4);                          // D dolacza do C
-    ok = ok && t.wGrupie(3) && t.wGrupie(4) && t.cw[4]["g"] == t.cw[3]["g"];
-    t.usunZGrupy(1);                                    // A wychodzi z A+B: staje za B
-    ok = ok && t.cw[1]["n"].equals("B") && t.cw[2]["n"].equals("A") && !t.wGrupie(2) && !t.wGrupie(1);
-    ok = ok && (t.cwId(t.cw[2]["id"] as Number)["n"] as String).equals("A");
+    // A+B jest od Trenera: nie da sie do niej dolaczyc, a usunac tylko przed startem
+    ok = ok && t.odTrenera(1) && !t.moznaDolaczyc(3) && t.moznaUsunac(2);
+    t.lap();                                            // start serii A: grupa ruszyla
+    ok = ok && !t.moznaUsunac(1) && !t.moznaUsunac(2);
+    t.lap(); t.lap(); t.lap();                          // A1, przejscie, B1 -> przerwa przed A2
+    t.usunZGrupy(2);
+    ok = ok && t.wGrupie(1) && t.wGrupie(2);            // nadal razem
+    if (!ok) {
+        log.error("trener: cur " + t.cur + " faza " + t.faza);
+    }
+    // C jako biezace (wlasne), D dolacza do niego, potem wychodzi
+    var t2 = new Trening(Pom.planTestowy());
+    t2.bezNagrywania = true;
+    t2.cur = 3;
+    ok = ok && t2.moznaDolaczyc(4) && !t2.moznaDolaczyc(0) && !t2.moznaDolaczyc(3);
+    t2.dolaczDoBiezacego(4);
+    ok = ok && t2.wGrupie(3) && t2.cw[4]["g"] == t2.cw[3]["g"] && t2.cw[4]["n"].equals("D") && t2.moznaUsunac(4);
+    t2.usunZGrupy(3);                                   // C wychodzi: staje za D
+    ok = ok && t2.cw[3]["n"].equals("D") && t2.cw[4]["n"].equals("C") && !t2.wGrupie(3) && t2.cur == 4;
+    ok = ok && (t2.cwId(t2.cw[4]["id"] as Number)["n"] as String).equals("C");
     if (!ok) {
         var s = "";
-        for (var i = 0; i < t.cw.size(); i++) {
-            s += t.cw[i]["n"] + "/" + t.cw[i]["g"] + " ";
+        for (var i = 0; i < t2.cw.size(); i++) {
+            s += t2.cw[i]["n"] + "/" + t2.cw[i]["g"] + " ";
         }
-        log.error("kolejnosc: " + s + " cur " + t.cur);
+        log.error("kolejnosc: " + s + " cur " + t2.cur);
     }
     t.odrzuc();
+    t2.odrzuc();
     return ok;
 }
 

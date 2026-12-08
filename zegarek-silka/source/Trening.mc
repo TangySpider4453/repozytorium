@@ -93,6 +93,9 @@ class Trening {
             var g = c["g"];
             // superserie z planu: 1..n; pojedyncze dostaja wlasny numer
             c["g"] = g != null ? g : 1000 + k;
+            if (g != null) {
+                c["gt"] = true;                         // multiseria od Trenera
+            }
             c["d"] = 0;
             c["id"] = k;
             if (c["min"] != null) {
@@ -771,25 +774,64 @@ class Trening {
         }
     }
 
-    // przeciagniecie w prawo "troche": cwiczenie dolacza do multiserii z poprzednim w liscie
-    function dolaczDoPoprzedniego(k as Number) as Void {
-        if (k <= 0 || naCzas(cw[k]) || naCzas(cw[k - 1])) {
-            return;
+    // multiseria ulozona przez Trenera (g z planu): nie da sie do niej dolaczac
+    function odTrenera(k as Number) as Boolean {
+        var g = grupa(k);
+        for (var j = g[0]; j <= g[1]; j++) {
+            if (cw[j]["gt"] == true) {
+                return true;
+            }
         }
-        var g = cw[k - 1]["g"];
-        var gk = grupa(k);
-        for (var j = gk[0]; j <= gk[1]; j++) {         // cala grupa k (gdy byla) wchodzi do grupy poprzedniego
-            cw[j]["g"] = g;
-        }
+        return false;
     }
 
-    // usuniecie z multiserii: cwiczenie dostaje wlasna grupe i staje za nia (grupa zostaje ciagla)
+    // czy grupa cwiczenia k juz ruszyla (jest zrobiona seria albo wlasnie trwa)
+    function grupaRuszyla(k as Number) as Boolean {
+        var g = grupa(k);
+        for (var j = g[0]; j <= g[1]; j++) {
+            if ((cw[j]["d"] as Number) > 0 || faza == FAZA_SERIA && j == cur) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // przeciagniecie w lewo "troche": cwiczenie k dolacza do multiserii z BIEZACYM cwiczeniem (staje za jego grupa)
+    function moznaDolaczyc(k as Number) as Boolean {
+        if (faza == FAZA_KONIEC || !zostalo(k) || naCzas(cw[k]) || naCzas(cw[cur])) {
+            return false;
+        }
+        var gc = grupa(cur);
+        if (k >= gc[0] && k <= gc[1] || odTrenera(cur)) {
+            return false;
+        }
+        return !wGrupie(k) || moznaUsunac(k);
+    }
+
+    function dolaczDoBiezacego(k as Number) as Boolean {
+        if (!moznaDolaczyc(k)) {
+            return false;
+        }
+        var gc = grupa(cur);
+        cw[k]["g"] = cw[cur]["g"];
+        cw[k].remove("gt");
+        przenies(k, k, k < gc[0] ? gc[1] : gc[1] + 1);
+        return true;
+    }
+
+    // usuniecie z multiserii: wlasna dowolnie, od Trenera tylko zanim ruszy
+    function moznaUsunac(k as Number) as Boolean {
+        return wGrupie(k) && (!odTrenera(k) || !grupaRuszyla(k));
+    }
+
+    // cwiczenie dostaje wlasna grupe i staje za nia (grupa zostaje ciagla)
     function usunZGrupy(k as Number) as Void {
-        if (!wGrupie(k)) {
+        if (!moznaUsunac(k)) {
             return;
         }
         var gk = grupa(k);
         cw[k]["g"] = _nastepnaGrupa;
+        cw[k].remove("gt");
         _nastepnaGrupa++;
         przenies(k, k, gk[1]);
     }
@@ -822,7 +864,8 @@ class Trening {
         while (doo < cw.size() - 1 && cw[doo + 1]["g"] == g) {
             doo++;
         }
-        return doo < cw.size() - 1 && !naCzas(cw[cur]) && !naCzas(cw[doo + 1]);
+        return doo < cw.size() - 1 && !naCzas(cw[cur]) && !naCzas(cw[doo + 1]) && !odTrenera(cur)
+            && !odTrenera(doo + 1);
     }
 
     // "Link with next": nastepna grupa (albo cwiczenie) dolacza do grupy biezacego

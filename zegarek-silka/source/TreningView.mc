@@ -11,8 +11,6 @@ import Toybox.WatchUi;
 class TreningView extends WatchUi.View {
     private var _t as Trening;
     private var _strefy as Array<Array> = [];    // [x0, y0, x1, y1, akcja, a, b]
-    var podpowiedz as String or Null = null;      // krotki komunikat na dole (np. o muzyce)
-    var podpowiedzDo as Number = 0;
 
     function initialize(t as Trening) {
         View.initialize();
@@ -55,11 +53,6 @@ class TreningView extends WatchUi.View {
         if (!_t.trwa() && _t.istnieje()) {
             Rys.pastylka(dc, dc.getWidth() / 2, (dc.getHeight() * 0.09).toNumber(), "PAUZA", Graphics.FONT_XTINY,
                 Graphics.COLOR_YELLOW, Graphics.COLOR_BLACK);
-        }
-        if (podpowiedz != null && System.getTimer() < podpowiedzDo) {
-            Rys.pastylka(dc, dc.getWidth() / 2, (dc.getHeight() * 0.62).toNumber(), podpowiedz as String,
-                Graphics.FONT_XTINY, Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
-            Rys.dalej();
         }
     }
 
