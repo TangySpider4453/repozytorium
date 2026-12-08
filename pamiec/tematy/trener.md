@@ -34,6 +34,10 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - Pomysły: plan vs wykonanie w analizach, power curve, FTP z testu, pływanie.
 
 ## Dziennik (najnowsze na górze; starsze: `archiwum/sesje-*.md`)
+- 2026-12-08 (6): **Apka siłowa po polsku + F5.** Wszystkie napisy i menu po polsku (polskie znaki działają w
+  czcionkach fenixa), bez podpowiedzi „LAP set done”. `monkey.jungle` ma `demo/Konfig.mc` (pusty adres) → F5 w VS Code
+  buduje bez skryptu i pokazuje plan demo; `zbuduj.ps1` nadpisuje sourcePath na `source;bin/konfig`. Folder dodany
+  do `Documents\Garmin\Garmin.code-workspace`, `.vscode/launch.json` w `zegarek-silka`. Testy 6/6. Bez zmian na Pi.
 - 2026-12-08 (5): **Apka siłowa, nowa grafika + przebieg treningu.** `Rys.mc` (pierścień postępu, segmenty serii,
   serce+tętno, hantel, ptaszek, strzałki, pastylki), przerysowane wszystkie ekrany (start, seria, przerwa, koniec,
   ciężar, zapisano). Nowy `PrzebiegView.mc`: swipe w lewo / MENU → „Workout overview” = lista ćwiczeń z postępem;

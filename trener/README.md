@@ -64,18 +64,23 @@ szacunek RIR, nagrywanie aktywności „trening siłowy” (lap = seria), log do
 - **Stan (8.12):** MVP. Plan z Trenera (offline: plan dnia zapamiętany), ekran serii (ćwiczenie, seria x/y, powt. × kg,
   czas serii, tętno), przerwa z odliczaniem i wibracją, superserie (przerwa po rundzie), łącz/rozłącz w trakcie,
   nagrywanie `SPORT_TRAINING`/`STRENGTH_TRAINING` z lapem na serię i przerwę, pola FIT reps/weight/exercise, log do
-  Trenera (kolejka, gdy brak telefonu). Przyciski: **START** pauza + Resume/Save/Discard, **BACK/LAP** koniec serii /
-  start serii, **UP/DOWN** powtórzenia (w przerwie poprawka ostatniej serii), **przytrzymaj UP (MENU)** = Weight,
-  Add set, Link with next, Unlink, Skip exercise, Finish workout; **tap** = ciężar.
+  Trenera (kolejka, gdy brak telefonu). Napisy po polsku. Przyciski: **START** pauza + Wznów/Zapisz/Odrzuć, **BACK/LAP** koniec serii /
+  start serii, **UP/DOWN** powtórzenia (w przerwie poprawka ostatniej serii), **przytrzymaj UP (MENU)** = Przebieg treningu,
+  Ciężar, Dodaj serię, Auto powtórzenia, Połącz z następnym, Rozłącz, Pomiń ćwiczenie, Pytaj o RIR, Surowe dane,
+  Zakończ trening; **tap** = ciężar.
 - **Wygląd (8.12):** pierścień na krawędzi = postęp (seria: segmenty serii ćwiczenia, przerwa: upływ czasu, niebieski →
   zielony „GO!” po czasie), duże powtórzenia (zielone = liczy akcelerometr), ciężar, tętno, karta „NEXT” w przerwie.
-  **Swipe w lewo** (albo MENU → „Workout overview”) = przebieg całego treningu: lista ćwiczeń z kropką stanu, kreską
+  **Swipe w lewo** (albo MENU → „Przebieg treningu”) = przebieg całego treningu: lista ćwiczeń z kropką stanu, kreską
   superserii, serie x/y i zrobione powtórzenia; UP/DOWN przewija, BACK / swipe w prawo wraca. Podgląd ekranów:
   `zegarek-silka/docs/ekrany.png`. Wspólne rysowanie w `source/Rys.mc` (MIP: tylko 4 poziomy na kanał, więc bez szarości
   ciemniejszych niż 0x555555).
 - **Adres i token na zegarku:** apka z USB nie ma ustawień w Garmin Connect, więc `zbuduj.ps1` wstrzykuje je przy
   buildzie z lokalnego `silka.json` obok klucza (`{"url", "token"}`) do `bin/konfig/Konfig.mc` (poza gitem). Nowy token
   na Pi = nowy `silka.json` + build + wgranie. Testy logiki: `.\zbuduj.ps1 -Testy`.
+- **Klikanie w symulatorze (F5):** w VS Code workspace `Documents\Garmin\Garmin.code-workspace` (folder
+  `zegarek-silka`), otwórz dowolny `.mc` z niego, F5 → `fenix7pro`. Build z F5 bierze `demo/Konfig.mc` (pusty adres),
+  więc start pokazuje plan demo („demo · bez Trenera”) i nic nie idzie do Trenera. `zbuduj.ps1` podmienia `demo/`
+  na `bin/konfig/` z prawdziwym adresem.
 - **Build (PC Windows):** `zegarek-silka\zbuduj.ps1` → `bin\silka.prg`; `-Symulator` uruchamia w symulatorze,
   `-Zegarek E:` kopiuje do `E:\GARMIN\APPS` (zegarek przez USB). Klucz dewelopera **poza repo** (domyślnie
   `Documents\Garmin\klucz\developer_key.der`, albo `-Klucz` / zmienna `GARMIN_KLUCZ`); `.gitignore` blokuje `*.der`, `bin/`.
@@ -87,12 +92,12 @@ szacunek RIR, nagrywanie aktywności „trening siłowy” (lap = seria), log do
   `Authorization: Bearer …` (też z tailnetu), bez ciasteczek; 5 złych prób = 5 min blokady. Nowy token (stary przestaje
   działać): `python -m trener token-zegarka`; w bazie tylko sha256, jawnie tylko w `dane/zegarek_token.txt` na Pi.
 - **Powtórzenia (etap 4):** akcelerometr 25 Hz w trakcie serii, detektor pół-cykli na osi dominującej
-  (`source/Powtorzenia.mc`). Mniej niż 2 wykryte (np. maszyny na nogi) = cel z planu; MENU → „Auto reps: Off” wyłącza
+  (`source/Powtorzenia.mc`). Mniej niż 2 wykryte (np. maszyny na nogi) = cel z planu; MENU → „Auto powtórzenia: Wył.” wyłącza
   liczenie dla ćwiczenia na stałe. Liczbę zawsze poprawisz UP/DOWN w przerwie.
 - **RIR (etap 5):** spadek „prędkości” powtórzeń (ostatnie 2 vs pierwsze 2) → szacunek 0–5 (`source/Rir.mc`). Po serii
-  pytanie **Reps left?** (podświetlony szacunek); odpowiedzi kalibrują model osobno dla każdego ćwiczenia. Wyłączenie:
-  MENU → „Ask RIR”. W logu: `ra` (licznik), `f` (cechy vl/dr/jr/v1/n), `re` (szacunek), `rir` (odpowiedź).
-- **Strojenie:** MENU → „Debug raw data: On” → surowe x/y/z każdej serii do `POST /api/zegarek/surowe`
+  pytanie **Ile jeszcze?** (podświetlony szacunek); odpowiedzi kalibrują model osobno dla każdego ćwiczenia. Wyłączenie:
+  MENU → „Pytaj o RIR”. W logu: `ra` (licznik), `f` (cechy vl/dr/jr/v1/n), `re` (szacunek), `rir` (odpowiedź).
+- **Strojenie:** MENU → „Surowe dane: Wł.” → surowe x/y/z każdej serii do `POST /api/zegarek/surowe`
   (`dane/zegarek_surowe/`), potem `python zegarek-silka/narzedzia/strojenie.py <katalog> [--szukaj]`.
 - **Serie do Garmin Connect (etap 6, `silka_zegarek.wpisz_serie`, krok 7 w `cykl`):** log z zegarka → siłka w Garminie
   ze startem ±5 min → kopia oryginału `dane/kopie_serii/<id>.json` → PUT serii (ACTIVE/REST, waga w g) → sprawdzenie.

@@ -25,7 +25,7 @@ enum {
 // (przerwa = "p" cwiczenia konczacego runde).
 class Trening {
     var planId as Number or Null = null;
-    var tytul as String = "Strength";
+    var tytul as String = "Siłownia";
     var cw as Array<Dictionary> = [];
     var cur as Number = 0;
     var faza as Number = FAZA_PRZERWA;

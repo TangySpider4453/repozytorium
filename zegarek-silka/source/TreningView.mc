@@ -42,7 +42,7 @@ class TreningView extends WatchUi.View {
             rysujPrzerwe(dc);
         }
         if (!_t.trwa() && _t.istnieje()) {
-            Rys.pastylka(dc, dc.getWidth() / 2, (dc.getHeight() * 0.09).toNumber(), "PAUSED", Graphics.FONT_XTINY,
+            Rys.pastylka(dc, dc.getWidth() / 2, (dc.getHeight() * 0.09).toNumber(), "PAUZA", Graphics.FONT_XTINY,
                 Graphics.COLOR_YELLOW, Graphics.COLOR_BLACK);
         }
     }
@@ -58,12 +58,11 @@ class TreningView extends WatchUi.View {
             var limit = ((c["min"] as Numeric) * 60).toNumber();
             var zostalo = limit - sek;
             Rys.pierscien(dc, limit > 0 ? (sek.toFloat() / limit) : 1.0, zostalo < 0 ? Rys.ZIELONY : Rys.NIEBIESKI, Rys.CIEMNY);
-            Rys.tekst(dc, w / 2, h * 0.24, Graphics.FONT_XTINY, "TIMED", Rys.NIEBIESKI);
+            Rys.tekst(dc, w / 2, h * 0.24, Graphics.FONT_XTINY, "NA CZAS", Rys.NIEBIESKI);
             Rys.dopasowany(dc, h * 0.34, Graphics.FONT_SMALL, c["n"] as String, Graphics.COLOR_WHITE, 0.72);
             Rys.tekst(dc, w / 2, h * 0.56, Graphics.FONT_NUMBER_HOT, czas(zostalo < 0 ? -zostalo : zostalo),
                 zostalo < 0 ? Rys.ZIELONY : Graphics.COLOR_WHITE);
             Rys.tetno(dc, w / 2, (h * 0.78).toNumber(), hr());
-            Rys.tekst(dc, w / 2, h * 0.90, Graphics.FONT_XTINY, "LAP  done", Rys.SZARY);
             return;
         }
 
@@ -72,7 +71,7 @@ class TreningView extends WatchUi.View {
         // naglowek: seria x/y (+ superseria) i nazwa
         var grupa = _t.wGrupie(_t.cur);
         Rys.tekst(dc, w / 2, h * 0.14, Graphics.FONT_XTINY,
-            "SET " + ((c["d"] as Number) + 1) + "/" + c["s"] + (grupa ? "  ·  SUPERSET" : ""),
+            "SERIA " + ((c["d"] as Number) + 1) + "/" + c["s"] + (grupa ? "  ·  SUPERSERIA" : ""),
             grupa ? Rys.NIEBIESKI : Rys.POMARANCZ);
         Rys.dopasowany(dc, h * 0.27, Graphics.FONT_TINY, c["n"] as String, Graphics.COLOR_WHITE, 0.74);
 
@@ -81,11 +80,11 @@ class TreningView extends WatchUi.View {
         var cel = c["r"] != null ? c["r"].toString() : "-";
         if (c["cs"] != null) {
             Rys.tekst(dc, w * 0.36, h * 0.52, Graphics.FONT_NUMBER_HOT, czas((c["cs"] as Number) - sek), Graphics.COLOR_WHITE);
-            Rys.tekst(dc, w * 0.36, h * 0.69, Graphics.FONT_XTINY, "left", Rys.SZARY);
+            Rys.tekst(dc, w * 0.36, h * 0.69, Graphics.FONT_XTINY, "zostało", Rys.SZARY);
         } else {
             Rys.tekst(dc, w * 0.36, h * 0.52, Graphics.FONT_NUMBER_HOT,
                 auto ? _t.licznik.liczba().toString() : cel, auto ? Rys.ZIELONY : Graphics.COLOR_WHITE);
-            Rys.tekst(dc, w * 0.36, h * 0.69, Graphics.FONT_XTINY, auto ? "of " + cel + "  auto" : "reps", Rys.SZARY);
+            Rys.tekst(dc, w * 0.36, h * 0.69, Graphics.FONT_XTINY, auto ? "z " + cel + "  auto" : "powt.", Rys.SZARY);
         }
 
         // ciezar
@@ -97,7 +96,6 @@ class TreningView extends WatchUi.View {
         // dol: czas serii i tetno
         Rys.tekst(dc, w * 0.36, h * 0.80, Graphics.FONT_SMALL, czas(sek), Graphics.COLOR_LT_GRAY);
         Rys.tetno(dc, (w * 0.66).toNumber(), (h * 0.80).toNumber(), hr());
-        Rys.tekst(dc, w / 2, h * 0.91, Graphics.FONT_XTINY, "LAP  set done", Rys.SZARY);
     }
 
     // ------------------------------------------------------------ przerwa
@@ -112,12 +110,12 @@ class TreningView extends WatchUi.View {
             var zostalo = _t.przerwaDo - sek;
             var po = zostalo <= 0;
             Rys.pierscien(dc, po ? 1.0 : sek.toFloat() / _t.przerwaDo, po ? Rys.ZIELONY : Rys.NIEBIESKI, Rys.CIEMNY);
-            Rys.tekst(dc, w / 2, h * 0.14, Graphics.FONT_XTINY, po ? "GO!" : "REST", po ? Rys.ZIELONY : Rys.NIEBIESKI);
+            Rys.tekst(dc, w / 2, h * 0.14, Graphics.FONT_XTINY, po ? "JAZDA!" : "PRZERWA", po ? Rys.ZIELONY : Rys.NIEBIESKI);
             Rys.tekst(dc, w / 2, h * 0.31, Graphics.FONT_NUMBER_HOT, po ? "+" + czas(-zostalo) : czas(zostalo),
                 po ? Rys.ZIELONY : Graphics.COLOR_WHITE);
         } else {
             Rys.pierscien(dc, 1.0, Rys.CIEMNY, Rys.CIEMNY);
-            Rys.tekst(dc, w / 2, h * 0.14, Graphics.FONT_XTINY, start ? "GET READY" : "NEXT UP", Rys.ZIELONY);
+            Rys.tekst(dc, w / 2, h * 0.14, Graphics.FONT_XTINY, start ? "PRZYGOTUJ SIĘ" : "NASTĘPNE", Rys.ZIELONY);
             Rys.tekst(dc, w / 2, h * 0.31, Graphics.FONT_NUMBER_MEDIUM, czas(sek), Graphics.COLOR_LT_GRAY);
         }
 
@@ -125,7 +123,7 @@ class TreningView extends WatchUi.View {
         if (!start) {
             var o = _t.log[_t.log.size() - 1];
             var t = o["r"] != null ? o["r"] + " × " + kg(o["kg"]) + " kg"
-                : (o["cs"] != null ? czas(o["cs"] as Number) : "done");
+                : (o["cs"] != null ? czas(o["cs"] as Number) : "zrobione");
             if (o["rir"] != null) {
                 t += "   RIR " + o["rir"];
             } else if (o["re"] != null) {
@@ -140,13 +138,13 @@ class TreningView extends WatchUi.View {
         dc.setColor(Rys.CIEMNY, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle((w * 0.12).toNumber(), (h * 0.57).toNumber(), (w * 0.76).toNumber(), (h * 0.27).toNumber(), 14);
         if (_t.naCzas(c)) {
-            Rys.tekst(dc, w / 2, h * 0.63, Graphics.FONT_XTINY, "NEXT", Rys.SZARY);
+            Rys.tekst(dc, w / 2, h * 0.63, Graphics.FONT_XTINY, "DALEJ", Rys.SZARY);
             Rys.dopasowany(dc, h * 0.72, Graphics.FONT_TINY, (c["n"] as String) + "  " + c["min"] + " min",
                 Graphics.COLOR_WHITE, 0.70);
         } else {
             var cel = c["cs"] != null ? czas(c["cs"] as Number) : (c["r"] != null ? c["r"].toString() : "-");
             Rys.tekst(dc, w / 2, h * 0.62, Graphics.FONT_XTINY,
-                "NEXT  ·  SET " + ((c["d"] as Number) + 1) + "/" + c["s"] + (_t.wGrupie(_t.cur) ? "  ·  SS" : ""), Rys.SZARY);
+                "DALEJ  ·  SERIA " + ((c["d"] as Number) + 1) + "/" + c["s"] + (_t.wGrupie(_t.cur) ? "  ·  SS" : ""), Rys.SZARY);
             Rys.dopasowany(dc, h * 0.70, Graphics.FONT_TINY, c["n"] as String, Graphics.COLOR_WHITE, 0.70);
             Rys.tekst(dc, w / 2, h * 0.79, Graphics.FONT_XTINY, cel + " × " + kg(c["kg"]) + " kg", Rys.POMARANCZ);
         }
@@ -173,13 +171,13 @@ class TreningView extends WatchUi.View {
         }
         Rys.pierscien(dc, 1.0, Rys.ZIELONY, Rys.ZIELONY);
         Rys.ptaszek(dc, w / 2, (h * 0.24).toNumber(), 20);
-        Rys.tekst(dc, w / 2, h * 0.42, Graphics.FONT_SMALL, "WORKOUT DONE", Graphics.COLOR_WHITE);
+        Rys.tekst(dc, w / 2, h * 0.42, Graphics.FONT_SMALL, "KONIEC TRENINGU", Graphics.COLOR_WHITE);
         Rys.tekst(dc, w * 0.32, h * 0.56, Graphics.FONT_NUMBER_MILD, serii.toString(), Rys.POMARANCZ);
         Rys.tekst(dc, w * 0.68, h * 0.56, Graphics.FONT_NUMBER_MILD, powt.toString(), Rys.POMARANCZ);
-        Rys.tekst(dc, w * 0.32, h * 0.65, Graphics.FONT_XTINY, "sets", Rys.SZARY);
-        Rys.tekst(dc, w * 0.68, h * 0.65, Graphics.FONT_XTINY, "reps", Rys.SZARY);
-        Rys.tekst(dc, w / 2, h * 0.74, Graphics.FONT_XTINY, (tonaz / 1000).format("%.1f") + " t lifted", Graphics.COLOR_LT_GRAY);
-        Rys.pastylka(dc, w / 2, (h * 0.86).toNumber(), "START  save", Graphics.FONT_XTINY, Rys.ZIELONY, Graphics.COLOR_BLACK);
+        Rys.tekst(dc, w * 0.32, h * 0.65, Graphics.FONT_XTINY, "serii", Rys.SZARY);
+        Rys.tekst(dc, w * 0.68, h * 0.65, Graphics.FONT_XTINY, "powt.", Rys.SZARY);
+        Rys.tekst(dc, w / 2, h * 0.74, Graphics.FONT_XTINY, (tonaz / 1000).format("%.1f") + " t podniesione", Graphics.COLOR_LT_GRAY);
+        Rys.pastylka(dc, w / 2, (h * 0.86).toNumber(), "START  zapisz", Graphics.FONT_XTINY, Rys.ZIELONY, Graphics.COLOR_BLACK);
     }
 
     // ------------------------------------------------------------ pomocnicze

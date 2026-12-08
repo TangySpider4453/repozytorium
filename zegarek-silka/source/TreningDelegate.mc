@@ -79,10 +79,10 @@ class TreningDelegate extends WatchUi.BehaviorDelegate {
 // Menu i wspolne akcje
 module Akcje {
     function menuPauzy(t as Trening) as Void {
-        var m = new WatchUi.Menu2({:title => "Paused"});
-        m.addItem(new WatchUi.MenuItem("Resume", null, :wznow, null));
-        m.addItem(new WatchUi.MenuItem("Save", null, :zapisz, null));
-        m.addItem(new WatchUi.MenuItem("Discard", null, :odrzuc, null));
+        var m = new WatchUi.Menu2({:title => "Pauza"});
+        m.addItem(new WatchUi.MenuItem("Wznów", null, :wznow, null));
+        m.addItem(new WatchUi.MenuItem("Zapisz", null, :zapisz, null));
+        m.addItem(new WatchUi.MenuItem("Odrzuć", null, :odrzuc, null));
         WatchUi.pushView(m, new MenuPauzyDelegate(t), WatchUi.SLIDE_UP);
     }
 
@@ -91,25 +91,25 @@ module Akcje {
             return;
         }
         var c = t.biezace();
-        var m = new WatchUi.Menu2({:title => "Exercise"});
-        m.addItem(new WatchUi.MenuItem("Workout overview", null, :przebieg, null));
+        var m = new WatchUi.Menu2({:title => "Ćwiczenie"});
+        m.addItem(new WatchUi.MenuItem("Przebieg treningu", null, :przebieg, null));
         if (!t.naCzas(c)) {
-            m.addItem(new WatchUi.MenuItem("Weight", TreningView.kg(t.ciezarDoEdycji()) + " kg", :ciezar, null));
-            m.addItem(new WatchUi.MenuItem("Add set", null, :seria, null));
+            m.addItem(new WatchUi.MenuItem("Ciężar", TreningView.kg(t.ciezarDoEdycji()) + " kg", :ciezar, null));
+            m.addItem(new WatchUi.MenuItem("Dodaj serię", null, :seria, null));
             if (c["cs"] == null) {
-                m.addItem(new WatchUi.MenuItem("Auto reps", t.auto(c) ? "On (accelerometer)" : "Off (manual)", :auto, null));
+                m.addItem(new WatchUi.MenuItem("Auto powtórzenia", t.auto(c) ? "Wł. (akcelerometr)" : "Wył. (ręcznie)", :auto, null));
             }
             if (t.moznaPolaczyc()) {
-                m.addItem(new WatchUi.MenuItem("Link with next", "superset", :polacz, null));
+                m.addItem(new WatchUi.MenuItem("Połącz z następnym", "superseria", :polacz, null));
             }
             if (t.wGrupie(t.cur)) {
-                m.addItem(new WatchUi.MenuItem("Unlink", "leave superset", :rozlacz, null));
+                m.addItem(new WatchUi.MenuItem("Rozłącz", "wyjdź z superserii", :rozlacz, null));
             }
         }
-        m.addItem(new WatchUi.MenuItem("Skip exercise", null, :pomin, null));
-        m.addItem(new WatchUi.MenuItem("Ask RIR", t.pytajRir ? "On" : "Off", :pytaj, null));
-        m.addItem(new WatchUi.MenuItem("Debug raw data", t.debug ? "On (sends to Trener)" : "Off", :debug, null));
-        m.addItem(new WatchUi.MenuItem("Finish workout", null, :zakoncz, null));
+        m.addItem(new WatchUi.MenuItem("Pomiń ćwiczenie", null, :pomin, null));
+        m.addItem(new WatchUi.MenuItem("Pytaj o RIR", t.pytajRir ? "Wł." : "Wył.", :pytaj, null));
+        m.addItem(new WatchUi.MenuItem("Surowe dane", t.debug ? "Wł. (do Trenera)" : "Wył.", :debug, null));
+        m.addItem(new WatchUi.MenuItem("Zakończ trening", null, :zakoncz, null));
         WatchUi.pushView(m, new MenuCwiczeniaDelegate(t), WatchUi.SLIDE_UP);
     }
 
@@ -118,10 +118,10 @@ module Akcje {
         var nr = t.pytanieRir;
         t.pytanieRir = -1;
         var re = t.log[nr]["re"];
-        var m = new WatchUi.Menu2({:title => "Reps left?", :focus => re != null ? re as Number : 2});
+        var m = new WatchUi.Menu2({:title => "Ile jeszcze?", :focus => re != null ? re as Number : 2});
         for (var i = 0; i <= 5; i++) {
             m.addItem(new WatchUi.MenuItem(i == 5 ? "5+" : i.toString(),
-                re != null && re == i ? "estimate" : null, i, null));
+                re != null && re == i ? "szacunek" : null, i, null));
         }
         WatchUi.pushView(m, new RirDelegate(t, nr), WatchUi.SLIDE_UP);
     }
@@ -165,7 +165,7 @@ class MenuPauzyDelegate extends WatchUi.Menu2InputDelegate {
             WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
             Akcje.zapisz(_t);
         } else if (id == :odrzuc) {
-            WatchUi.pushView(new WatchUi.Confirmation("Discard workout?"), new OdrzucDelegate(_t), WatchUi.SLIDE_UP);
+            WatchUi.pushView(new WatchUi.Confirmation("Odrzucić trening?"), new OdrzucDelegate(_t), WatchUi.SLIDE_UP);
         }
     }
 

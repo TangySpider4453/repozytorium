@@ -8,7 +8,7 @@ import Toybox.WatchUi;
 // niebieska kreska = superseria, nazwa, serie x/y i zrobione powtorzenia.
 // UP/DOWN (swipe gora/dol) przewija, BACK albo swipe w prawo = powrot.
 class PrzebiegView extends WatchUi.View {
-    const WIERSZ = 42;
+    const WIERSZ = 40;
     private var _t as Trening;
     var gora as Number = 0;
 
@@ -50,8 +50,8 @@ class PrzebiegView extends WatchUi.View {
             zrobione += d < s ? d : s;
         }
         Rys.pierscien(dc, wszystkie > 0 ? zrobione.toFloat() / wszystkie : 0.0, Rys.POMARANCZ, Rys.CIEMNY);
-        Rys.tekst(dc, w / 2, h * 0.10, Graphics.FONT_XTINY, "WORKOUT", Rys.POMARANCZ);
-        Rys.tekst(dc, w / 2, h * 0.17, Graphics.FONT_XTINY, zrobione + "/" + wszystkie + " sets", Graphics.COLOR_LT_GRAY);
+        Rys.tekst(dc, w / 2, h * 0.10, Graphics.FONT_XTINY, "PRZEBIEG", Rys.POMARANCZ);
+        Rys.tekst(dc, w / 2, h * 0.17, Graphics.FONT_XTINY, zrobione + "/" + wszystkie + " serii", Graphics.COLOR_LT_GRAY);
 
         var y0 = (h * 0.23).toNumber();
         var x0 = (w * 0.14).toNumber();
@@ -112,7 +112,7 @@ class PrzebiegView extends WatchUi.View {
     // "2/4  10 10 8  60kg" albo plan "4×10  60kg"; na czas: "5 min"
     private function opis(k as Number, c as Dictionary) as String {
         if (c["min"] != null) {
-            return c["min"] + " min" + ((c["d"] as Number) > 0 ? "  done" : "");
+            return c["min"] + " min" + ((c["d"] as Number) > 0 ? "  zrobione" : "");
         }
         var powt = "";
         var kg = null;

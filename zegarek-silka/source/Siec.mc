@@ -28,6 +28,18 @@ module Siec {
     }
 
     // plan z pamieci, jesli jest z dzisiaj
+    // plan do klikania w symulatorze (build bez adresu Trenera)
+    function planDemo() as Dictionary {
+        return {"id" => 0, "t" => "Demo: Push", "c" => [
+            {"n" => "Rozgrzewka rower", "min" => 5},
+            {"n" => "Wyciskanie leżąc", "s" => 4, "r" => 8, "kg" => 60, "p" => 120},
+            {"n" => "Wyciskanie hantli skos", "s" => 3, "r" => 10, "kg" => 22.5, "g" => 1, "p" => 90},
+            {"n" => "Rozpiętki na wyciągu", "s" => 3, "r" => 12, "kg" => 15, "g" => 1, "p" => 90},
+            {"n" => "Wyciskanie nad głowę", "s" => 3, "r" => 8, "kg" => 40, "p" => 120},
+            {"n" => "Deska", "s" => 3, "cs" => 45, "p" => 60}
+        ]};
+    }
+
     function planZPamieci() as Dictionary or Null {
         var p = Application.Storage.getValue("plan") as Dictionary or Null;
         if (p != null && p["d"] == dzis()) {

@@ -27,7 +27,7 @@ class CiezarView extends WatchUi.View {
         var h = dc.getHeight();
         Rys.tlo(dc);
         Rys.pierscien(dc, 1.0, Rys.POMARANCZ, Rys.POMARANCZ);
-        Rys.tekst(dc, w / 2, h * 0.16, Graphics.FONT_XTINY, "WEIGHT", Rys.POMARANCZ);
+        Rys.tekst(dc, w / 2, h * 0.16, Graphics.FONT_XTINY, "CIĘŻAR", Rys.POMARANCZ);
         Rys.strzalka(dc, w / 2, (h * 0.29).toNumber(), 1, Graphics.COLOR_WHITE);
         Rys.tekst(dc, w / 2, h * 0.50, Graphics.FONT_NUMBER_THAI_HOT, kg == 0.0 ? "-" : TreningView.kg(kg), Graphics.COLOR_WHITE);
         Rys.strzalka(dc, w / 2, (h * 0.71).toNumber(), -1, Graphics.COLOR_WHITE);

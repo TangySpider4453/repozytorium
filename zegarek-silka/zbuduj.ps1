@@ -36,7 +36,7 @@ module Konfig {
 }
 "@ | Set-Content -Encoding ascii (Join-Path $kdir 'Konfig.mc')
 $kjungle = Join-Path $proj 'bin\konfig.jungle'
-"base.sourcePath = `$(base.sourcePath);$($kdir -replace '\\','/')" | Set-Content -Encoding ascii $kjungle
+"base.sourcePath = $("$proj\source" -replace '\\','/');$($kdir -replace '\\','/')" | Set-Content -Encoding ascii $kjungle
 
 # PowerShell 5.1 przy 'Stop' zatrzymuje sie na kazdej linii stderr (ostrzezenia kompilatora), wiec tu 'Continue'
 $ErrorActionPreference = 'Continue'
