@@ -37,6 +37,10 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - Pomysły: plan vs wykonanie w analizach, power curve, FTP z testu, pływanie.
 
 ## Dziennik (najnowsze na górze; starsze: `archiwum/sesje-*.md`)
+- 2026-12-08 (11): **Apka siłowa na zegarku + beta Connect IQ.** Wgrana przez MTP (fenix 7 Pro bez litery dysku:
+  Shell.Application → Internal Storage\GARMIN\Apps\silka.prg), działa. Adres/token jako ustawienia apki (properties +
+  settings, `Siec.url()`/`token()`, `onSettingsChanged` pobiera plan), paczka `bin/silka.iq` bez sekretów (sprawdzone na
+  `.prg` z tej samej konfiguracji; `.iq` to 7z). Do wgrania na stronę deweloperską jako Beta robi Antek. Testy 10/10.
 - 2026-12-08 (10): **Apka siłowa: gesty paneli.** Wyjście z paneli odwrotnym gestem (boczny: w prawo, górny: w górę;
   wcześniej pionowy drag blokował swipe), przeciąganie wierszy w lewo, jedno zamknięcie na gest (`Akcje.zamknieto`).
   Muzyka: brak API do sterowania muzyką z watch-appa — podpowiedź usunięta, swipe w górę nic nie robi.

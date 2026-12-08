@@ -4,18 +4,52 @@ import Toybox.Lang;
 import Toybox.Time;
 import Toybox.Time.Gregorian;
 
-// Polaczenie z Trenerem przez telefon (Garmin Connect). Adres i token z Konfig (generowany przy buildzie, poza repo).
+// Polaczenie z Trenerem przez telefon (Garmin Connect). Adres i token: z ustawien apki (Connect IQ w telefonie, wersja
+// ze sklepu), a gdy puste - z Konfig (generowany przy buildzie z USB, poza repo).
 // Plan dnia zapisany w Storage, wiec na silowni bez telefonu apka i tak ma plan. Log treningu, ktory sie nie wyslal,
 // czeka w kolejce i idzie przy nastepnym uruchomieniu.
 module Siec {
     const MAX_KOLEJKA = 5;
 
+    function ustawienie(klucz as String, zapas as String) as String {
+        var v = null;
+        try {
+            v = Application.Properties.getValue(klucz);
+        } catch (e) {
+            v = null;
+        }
+        if (v instanceof String) {
+            var t = (v as String);
+            if (t.length() > 0) {
+                // bez spacji na brzegach i bez "/" na koncu adresu (latwo wkleic z telefonu)
+                while (t.length() > 0 && (t.substring(t.length() - 1, null).equals("/") || t.substring(t.length() - 1, null).equals(" "))) {
+                    t = t.substring(0, t.length() - 1);
+                }
+                while (t.length() > 0 && t.substring(0, 1).equals(" ")) {
+                    t = t.substring(1, null);
+                }
+                if (t.length() > 0) {
+                    return t;
+                }
+            }
+        }
+        return zapas;
+    }
+
+    function url() as String {
+        return ustawienie("url", Konfig.URL);
+    }
+
+    function token() as String {
+        return ustawienie("token", Konfig.TOKEN);
+    }
+
     function skonfigurowane() as Boolean {
-        return Konfig.URL.length() > 0 && Konfig.TOKEN.length() > 0;
+        return url().length() > 0 && token().length() > 0;
     }
 
     function naglowki(json as Boolean) as Dictionary {
-        var h = {"Authorization" => "Bearer " + Konfig.TOKEN};
+        var h = {"Authorization" => "Bearer " + token()};
         if (json) {
             h["Content-Type"] = Communications.REQUEST_CONTENT_TYPE_JSON;
         }
@@ -49,7 +83,7 @@ module Siec {
     }
 
     function pobierzPlan(cb as Method(kod as Number, dane as Dictionary or String or Null) as Void) as Void {
-        Communications.makeWebRequest(Konfig.URL + "/api/zegarek/silka", null, {
+        Communications.makeWebRequest(url() + "/api/zegarek/silka", null, {
             :method => Communications.HTTP_REQUEST_METHOD_GET,
             :headers => naglowki(false),
             :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
@@ -79,7 +113,7 @@ module Siec {
     }
 
     function wyslij(w as Dictionary, cb as Method(kod as Number, dane as Dictionary or String or Null) as Void) as Void {
-        Communications.makeWebRequest(Konfig.URL + "/api/zegarek/wynik", w, {
+        Communications.makeWebRequest(url() + "/api/zegarek/wynik", w, {
             :method => Communications.HTTP_REQUEST_METHOD_POST,
             :headers => naglowki(true),
             :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
@@ -88,7 +122,7 @@ module Siec {
 
     // surowe dane akcelerometru jednej serii (tryb debug, do strojenia na komputerze); bledy pomijane
     function wyslijSurowe(s as Dictionary) as Void {
-        Communications.makeWebRequest(Konfig.URL + "/api/zegarek/surowe", s, {
+        Communications.makeWebRequest(url() + "/api/zegarek/surowe", s, {
             :method => Communications.HTTP_REQUEST_METHOD_POST,
             :headers => naglowki(true),
             :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON

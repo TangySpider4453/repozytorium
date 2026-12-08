@@ -94,7 +94,7 @@ class StartView extends WatchUi.View {
                 Rys.tekst(dc, xs[i], h * 0.67, Graphics.FONT_XTINY, opis[i], Rys.SZARY);
             }
             if (demo) {
-                Rys.tekst(dc, w / 2, h * 0.735, Graphics.FONT_XTINY, "demo · bez Trenera", Graphics.COLOR_YELLOW);
+                Rys.tekst(dc, w / 2, h * 0.735, Graphics.FONT_XTINY, "demo · ustaw Trenera w Connect IQ", Graphics.COLOR_YELLOW);
             } else if (offline) {
                 Rys.tekst(dc, w / 2, h * 0.735, Graphics.FONT_XTINY, "offline · zapisany plan", Graphics.COLOR_YELLOW);
             }

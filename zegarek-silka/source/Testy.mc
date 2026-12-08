@@ -271,3 +271,21 @@ function testNaukaIWzorce(log as Test.Logger) as Boolean {
     }
     return ok;
 }
+
+// ustawienia z telefonu maja pierwszenstwo przed Konfig; spacje i "/" na koncu adresu obciete
+(:test)
+function testUstawienia(log as Test.Logger) as Boolean {
+    var stUrl = Application.Properties.getValue("url");
+    var stTok = Application.Properties.getValue("token");
+    Application.Properties.setValue("url", " https://przyklad.test/ ");
+    Application.Properties.setValue("token", "abc");
+    var ok = Siec.url().equals("https://przyklad.test") && Siec.token().equals("abc") && Siec.skonfigurowane();
+    Application.Properties.setValue("url", "");
+    ok = ok && Siec.url().equals(Konfig.URL);
+    Application.Properties.setValue("url", stUrl == null ? "" : stUrl as String);
+    Application.Properties.setValue("token", stTok == null ? "" : stTok as String);
+    if (!ok) {
+        log.error("url '" + Siec.url() + "'");
+    }
+    return ok;
+}

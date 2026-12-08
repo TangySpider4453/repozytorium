@@ -1,0 +1,7 @@
+<resources>
+    <!-- Adres Trenera i token zegarka: wpisywane w ustawieniach apki (Connect IQ w telefonie), nigdy w repo -->
+    <properties>
+        <property id="url" type="string"></property>
+        <property id="token" type="string"></property>
+    </properties>
+</resources>

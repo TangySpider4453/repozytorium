@@ -20,9 +20,21 @@ class SilkaApp extends Application.AppBase {
         }
     }
 
+    var start as StartView or Null = null;
+
     function getInitialView() as [Views] or [Views, InputDelegates] {
         var v = new StartView();
+        start = v;
         return [v, new StartDelegate(v)];
+    }
+
+    // adres / token zmienione w telefonie: przed treningiem pobierz plan od nowa
+    function onSettingsChanged() as Void {
+        if (start != null && (trening == null || !(trening as Trening).istnieje())) {
+            (start as StartView).demo = false;
+            (start as StartView).pobierz();
+            WatchUi.requestUpdate();
+        }
     }
 }
 

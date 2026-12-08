@@ -105,6 +105,12 @@ szacunek RIR, nagrywanie aktywności „trening siłowy” (lap = seria), log do
 - **Adres i token na zegarku:** apka z USB nie ma ustawień w Garmin Connect, więc `zbuduj.ps1` wstrzykuje je przy
   buildzie z lokalnego `silka.json` obok klucza (`{"url", "token"}`) do `bin/konfig/Konfig.mc` (poza gitem). Nowy token
   na Pi = nowy `silka.json` + build + wgranie. Testy logiki: `.\zbuduj.ps1 -Testy`.
+- **Beta w sklepie Connect IQ (bez sekretów w paczce):** adres i token są też ustawieniami apki
+  (`resources/settings/`, `Siec.url()`/`token()`: ustawienie z telefonu ma pierwszeństwo, puste = `Konfig`). Paczka:
+  `monkeyc -e -r -f monkey.jungle -o bin\silka.iq -y <klucz>` (bierze pusty `demo/Konfig.mc`). Wgranie: strona
+  deweloperska Connect IQ → Upload an App → zaznacz Beta (widoczna tylko dla konta Antka; beta nie zmienia się w
+  publiczną). Po instalacji z telefonu: aplikacja Connect IQ → Siłka → Ustawienia → „Adres Trenera” i „Token zegarka”
+  (zmiana w trakcie ekranu startu od razu pobiera plan). Nowa wersja = ta sama komenda + „Upload new version”.
 - **Klikanie w symulatorze (F5):** w VS Code workspace `Documents\Garmin\Garmin.code-workspace` (folder
   `zegarek-silka`), otwórz dowolny `.mc` z niego, F5 → `fenix7pro`. Build z F5 bierze `demo/Konfig.mc` (pusty adres),
   więc start pokazuje plan demo („demo · bez Trenera”) i nic nie idzie do Trenera. `zbuduj.ps1` podmienia `demo/`
