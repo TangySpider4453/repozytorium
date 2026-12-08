@@ -1,7 +1,6 @@
 import Toybox.Activity;
 import Toybox.Graphics;
 import Toybox.Lang;
-import Toybox.Timer;
 import Toybox.WatchUi;
 
 // Ekran treningu.
@@ -11,25 +10,23 @@ import Toybox.WatchUi;
 //   Koniec:  podsumowanie.
 class TreningView extends WatchUi.View {
     private var _t as Trening;
-    private var _timer as Timer.Timer;
+    private var _strefy as Array<Array> = [];    // przerwa: [y0, y1, xPodzial, nrLogu, czyRir] do dotyku
 
     function initialize(t as Trening) {
         View.initialize();
         _t = t;
-        _timer = new Timer.Timer();
     }
 
-    function onShow() as Void {
-        _timer.start(method(:tik), 1000, true);
-    }
-
-    function onHide() as Void {
-        _timer.stop();
-    }
-
-    function tik() as Void {
-        _t.tik();
-        WatchUi.requestUpdate();
+    // dotkniety element przerwy -> [nr wpisu w logu, pole edytora] albo null
+    function strefa(x as Number, y as Number) as Array or Null {
+        for (var i = 0; i < _strefy.size(); i++) {
+            var z = _strefy[i];
+            if (y >= z[0] && y <= z[1]) {
+                var rir = z[4] && x >= z[2];
+                return [z[3], rir ? EdycjaView.POLE_RIR : EdycjaView.POLE_POWT];
+            }
+        }
+        return null;
     }
 
     function onUpdate(dc as Dc) as Void {
@@ -99,56 +96,123 @@ class TreningView extends WatchUi.View {
     }
 
     // ------------------------------------------------------------ przerwa
+    // Gora: odliczanie. Srodek: serie do poprawienia (po superserii cala runda), kazda z dwoma polami do dotkniecia:
+    // "8 × 60 kg" (powtorzenia/ciezar) i "RIR". Dol: co dalej.
     private function rysujPrzerwe(dc as Dc) as Void {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var sek = _t.sekundyFazy();
         var c = _t.biezace();
-        var start = _t.log.size() == 0;
+        _strefy = [];
 
+        var naglowek = _t.przejscie ? "PRZEJŚCIE" : "PRZERWA";
         if (_t.przerwaDo > 0) {
             var zostalo = _t.przerwaDo - sek;
-            var po = zostalo <= 0;
-            Rys.pierscien(dc, po ? 1.0 : sek.toFloat() / _t.przerwaDo, po ? Rys.ZIELONY : Rys.NIEBIESKI, Rys.CIEMNY);
-            Rys.tekst(dc, w / 2, h * 0.14, Graphics.FONT_XTINY, po ? "JAZDA!" : "PRZERWA", po ? Rys.ZIELONY : Rys.NIEBIESKI);
-            Rys.tekst(dc, w / 2, h * 0.31, Graphics.FONT_NUMBER_HOT, po ? "+" + czas(-zostalo) : czas(zostalo),
-                po ? Rys.ZIELONY : Graphics.COLOR_WHITE);
+            Rys.pierscien(dc, sek.toFloat() / _t.przerwaDo, zostalo <= 5 ? Rys.ZIELONY : Rys.NIEBIESKI, Rys.CIEMNY);
+            Rys.tekst(dc, w / 2, h * 0.13, Graphics.FONT_XTINY, naglowek, zostalo <= 5 ? Rys.ZIELONY : Rys.NIEBIESKI);
+            Rys.tekst(dc, w / 2, h * 0.29, Graphics.FONT_NUMBER_HOT, czas(zostalo < 0 ? 0 : zostalo),
+                zostalo <= 5 ? Rys.ZIELONY : Graphics.COLOR_WHITE);
         } else {
             Rys.pierscien(dc, 1.0, Rys.CIEMNY, Rys.CIEMNY);
-            Rys.tekst(dc, w / 2, h * 0.14, Graphics.FONT_XTINY, start ? "PRZYGOTUJ SIĘ" : "NASTĘPNE", Rys.ZIELONY);
-            Rys.tekst(dc, w / 2, h * 0.31, Graphics.FONT_NUMBER_MEDIUM, czas(sek), Graphics.COLOR_LT_GRAY);
+            Rys.tekst(dc, w / 2, h * 0.13, Graphics.FONT_XTINY, _t.log.size() == 0 ? "PRZYGOTUJ SIĘ" : "NASTĘPNE", Rys.ZIELONY);
+            Rys.tekst(dc, w / 2, h * 0.29, Graphics.FONT_NUMBER_MEDIUM, czas(sek), Graphics.COLOR_LT_GRAY);
         }
 
-        // ostatnia seria (UP/DOWN = powtorzenia, tap = ciezar)
-        if (!start) {
-            var o = _t.log[_t.log.size() - 1];
-            var t = o["r"] != null ? o["r"] + " × " + kg(o["kg"]) + " kg"
-                : (o["cs"] != null ? czas(o["cs"] as Number) : "zrobione");
-            if (o["rir"] != null) {
-                t += "   RIR " + o["rir"];
-            } else if (o["re"] != null) {
-                t += "   ~RIR " + o["re"];
-            }
-            Rys.strzalka(dc, (w * 0.17).toNumber(), (h * 0.48).toNumber(), 1, Rys.SZARY);
-            Rys.strzalka(dc, (w * 0.83).toNumber(), (h * 0.48).toNumber(), -1, Rys.SZARY);
-            Rys.tekst(dc, w / 2, h * 0.48, Graphics.FONT_TINY, t, Graphics.COLOR_YELLOW);
+        var lista = doPoprawki();
+        var k = lista.size();
+        var y = h * 0.475;
+        var krok = h * 0.115;
+        for (var i = 0; i < k; i++) {
+            wierszSerii(dc, lista[i], y + i * krok, k > 1);
         }
 
-        // karta "co dalej"
-        dc.setColor(Rys.CIEMNY, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle((w * 0.12).toNumber(), (h * 0.57).toNumber(), (w * 0.76).toNumber(), (h * 0.27).toNumber(), 14);
-        if (_t.naCzas(c)) {
-            Rys.tekst(dc, w / 2, h * 0.63, Graphics.FONT_XTINY, "DALEJ", Rys.SZARY);
-            Rys.dopasowany(dc, h * 0.72, Graphics.FONT_TINY, (c["n"] as String) + "  " + c["min"] + " min",
-                Graphics.COLOR_WHITE, 0.70);
+        // co dalej
+        var dalejY = k > 1 ? y + k * krok + 2 : h * 0.66;
+        var cel = c["cs"] != null ? czas(c["cs"] as Number) : (c["r"] != null ? c["r"].toString() : "-");
+        if (k > 1) {
+            Rys.dopasowany(dc, dalejY, Graphics.FONT_XTINY, "DALEJ: " + (c["n"] as String), Graphics.COLOR_LT_GRAY, 0.80);
+        } else if (_t.naCzas(c)) {
+            Rys.tekst(dc, w / 2, dalejY - h * 0.05, Graphics.FONT_XTINY, "DALEJ", Rys.SZARY);
+            Rys.dopasowany(dc, dalejY + h * 0.04, Graphics.FONT_TINY, (c["n"] as String) + "  " + c["min"] + " min",
+                Graphics.COLOR_WHITE, 0.74);
         } else {
-            var cel = c["cs"] != null ? czas(c["cs"] as Number) : (c["r"] != null ? c["r"].toString() : "-");
-            Rys.tekst(dc, w / 2, h * 0.62, Graphics.FONT_XTINY,
+            Rys.tekst(dc, w / 2, dalejY - h * 0.05, Graphics.FONT_XTINY,
                 "DALEJ  ·  SERIA " + ((c["d"] as Number) + 1) + "/" + c["s"] + (_t.wGrupie(_t.cur) ? "  ·  SS" : ""), Rys.SZARY);
-            Rys.dopasowany(dc, h * 0.70, Graphics.FONT_TINY, c["n"] as String, Graphics.COLOR_WHITE, 0.70);
-            Rys.tekst(dc, w / 2, h * 0.79, Graphics.FONT_XTINY, cel + " × " + kg(c["kg"]) + " kg", Rys.POMARANCZ);
+            Rys.dopasowany(dc, dalejY + h * 0.04, Graphics.FONT_TINY, c["n"] as String, Graphics.COLOR_WHITE, 0.74);
+            Rys.tekst(dc, w / 2, dalejY + h * 0.13, Graphics.FONT_XTINY, cel + " × " + kg(c["kg"]) + " kg", Rys.POMARANCZ);
         }
-        Rys.tetno(dc, w / 2, (h * 0.91).toNumber(), hr());
+        if (k <= 1) {
+            Rys.tetno(dc, w / 2, (h * 0.91).toNumber(), hr());
+        }
+    }
+
+    // wpisy logu do poprawienia: po przejsciu ostatnia seria, po rundzie superserii wszystkie jej serie
+    private function doPoprawki() as Array<Number> {
+        var lista = [] as Array<Number>;
+        var n = _t.log.size();
+        if (n == 0) {
+            return lista;
+        }
+        var g = _t.cw[_t.log[n - 1]["x"] as Number]["g"];
+        var byly = [] as Array;
+        for (var k = n - 1; k >= 0; k--) {
+            var x = _t.log[k]["x"];
+            if (_t.cw[x as Number]["g"] != g || byly.indexOf(x) >= 0 || (_t.przejscie && lista.size() > 0)) {
+                break;
+            }
+            byly.add(x);
+            if (_t.log[k]["r"] != null || _t.log[k]["cs"] != null) {
+                lista.add(k);
+            }
+        }
+        return lista.reverse();
+    }
+
+    // jeden wiersz: [nazwa] [8 × 60 kg] [RIR 2]; obrys = mozna dotknac
+    private function wierszSerii(dc as Dc, nr as Number, y as Float, zNazwa as Boolean) as Void {
+        var w = dc.getWidth();
+        var o = _t.log[nr];
+        var f = Graphics.FONT_TINY;
+        var wartosci = o["r"] != null ? o["r"] + " × " + kg(o["kg"]) + " kg" : czas(o["cs"] as Number);
+        var rirTekst = null;
+        var rirKolor = Graphics.COLOR_WHITE;
+        if (o["r"] != null) {
+            if (o["rir"] != null) {
+                rirTekst = "RIR " + ((o["rir"] as Number) >= 5 ? "5+" : o["rir"].toString());
+            } else if (o["re"] != null) {
+                rirTekst = "~RIR " + o["re"];
+                rirKolor = Rys.NIEBIESKI;
+            } else {
+                rirTekst = "RIR ?";
+                rirKolor = Rys.SZARY;
+            }
+        }
+        // pola obok siebie z odstepem; z nazwa: grupa do prawej, nazwa w tym, co zostaje z lewej
+        if (zNazwa) {
+            f = Graphics.FONT_XTINY;
+            wartosci = o["r"] != null ? o["r"] + "×" + kg(o["kg"]) : wartosci;
+        }
+        var fh = dc.getFontHeight(f);
+        var sw = dc.getTextWidthInPixels(wartosci, f) + 14;
+        var rw = rirTekst != null ? dc.getTextWidthInPixels(rirTekst as String, f) + 14 : 0;
+        var odstep = rirTekst != null ? 6 : 0;
+        var p = Rys.polowa(dc, y - fh / 2, y + fh / 2);
+        var x0 = zNazwa ? w / 2 + p - 4 - (sw + odstep + rw) : w / 2 - (sw + odstep + rw) / 2;
+        var xw = x0 + sw / 2;
+        Rys.ramka(dc, xw.toNumber(), y.toNumber(), sw, fh + 2, Rys.SZARY);
+        Rys.tekst(dc, xw, y, f, wartosci, Graphics.COLOR_YELLOW);
+        var podzial = w;
+        if (rirTekst != null) {
+            var xr = x0 + sw + odstep + rw / 2;
+            Rys.ramka(dc, xr.toNumber(), y.toNumber(), rw, fh + 2, Rys.SZARY);
+            Rys.tekst(dc, xr, y, f, rirTekst as String, rirKolor);
+            podzial = (x0 + sw + odstep / 2).toNumber();
+        }
+        if (zNazwa) {
+            var lewo = w / 2 - p + 2;
+            Rys.napis(dc, lewo, y, Graphics.FONT_XTINY, o["n"] as String, Graphics.COLOR_LT_GRAY, x0 - lewo - 6, true);
+        }
+        _strefy.add([y - fh / 2 - 4, y + fh / 2 + 4, podzial, nr, rirTekst != null]);
     }
 
     // ------------------------------------------------------------ koniec

@@ -1,6 +1,9 @@
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
+import Toybox.System;
+import Toybox.Timer;
+import Toybox.WatchUi;
 
 // Wspolne elementy graficzne (ekran okragly 260x260, MIP 64 kolory)
 module Rys {
@@ -142,34 +145,140 @@ module Rys {
         return 2.0 * (lewo < prawo ? lewo : prawo);
     }
 
-    // tekst wysrodkowany; gdy nie miesci sie w kole: mniejsza czcionka, w ostatecznosci wielokropek
+    // ------------------------------------------------------------ tekst
+    // Tekst w kole. Za szeroki: najpierw o jeden stopien mniejsza czcionka (liczby nawet do NUMBER_MILD),
+    // potem przewijanie: 2 s stoi, jedzie powoli do konca, 1,5 s stoi, wraca na poczatek.
     function tekst(dc as Dc, x as Numeric, y as Numeric, czcionka as Graphics.FontType, t as String, kolor as Number) as Void {
+        napis(dc, x, y, czcionka, t, kolor, 999, false);
+    }
+
+    // maxSzer: dodatkowy limit szerokosci; lewo: x to lewa krawedz (inaczej srodek)
+    function napis(dc as Dc, x as Numeric, y as Numeric, czcionka as Graphics.FontType, t as String, kolor as Number,
+            maxSzer as Numeric, lewo as Boolean) as Void {
         var f = czcionka as Number;
-        var min = f >= Graphics.FONT_NUMBER_MILD && f <= Graphics.FONT_NUMBER_THAI_HOT ? Graphics.FONT_NUMBER_MILD : Graphics.FONT_XTINY;
+        var liczby = f >= Graphics.FONT_NUMBER_MILD && f <= Graphics.FONT_NUMBER_THAI_HOT;
+        var min = liczby ? Graphics.FONT_NUMBER_MILD : (f > Graphics.FONT_XTINY ? f - 1 : f);
+        var d = dc.getTextDimensions(t, f as Graphics.FontDefinition);
+        var s = 0.0;
         while (true) {
-            var d = dc.getTextDimensions(t, f as Graphics.FontDefinition);
-            var s = szerokosc(dc, x, y, d[1] * 0.8);
+            if (lewo) {
+                s = (dc.getWidth() / 2.0 + polowa(dc, y - d[1] * 0.4, y + d[1] * 0.4)) - x;
+            } else {
+                s = szerokosc(dc, x, y, d[1] * 0.8);
+            }
+            if (s > maxSzer) {
+                s = maxSzer.toFloat();
+            }
             if (d[0] <= s || f <= min) {
-                if (d[0] > s && s > 10) {
-                    t = Graphics.fitTextToArea(t, f as Graphics.FontDefinition, s, d[1], true);
-                }
                 break;
             }
             f--;
+            d = dc.getTextDimensions(t, f as Graphics.FontDefinition);
         }
+        var font = f as Graphics.FontDefinition;
         dc.setColor(kolor, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, y, f as Graphics.FontDefinition, t, J);
+        if (d[0] <= s || s < 10) {
+            dc.drawText(x, y, font, t, lewo ? Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER : J);
+            return;
+        }
+        // przewijanie (marquee) w oknie [x0, x0 + s]
+        var x0 = lewo ? x : x - s / 2;
+        var przes = d[0] - s;
+        dc.setClip(x0.toNumber(), (y - d[1] / 2).toNumber(), s.toNumber(), d[1]);
+        dc.drawText(x0 - przesuniecie(t, przes), y, font, t, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        bezKlipu(dc);
     }
 
-    // tekst dopasowany do szerokosci (max 2 linie, wielokropek)
+    // przyciecie calego obszaru (np. przewijana lista); przewijany tekst wraca do niego zamiast kasowac przyciecie
+    var _klip as Array<Number> or Null = null;
+
+    function klip(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
+        _klip = [x, y, w, h];
+        dc.setClip(x, y, w, h);
+    }
+
+    function bezKlipu(dc as Dc) as Void {
+        if (_klip != null) {
+            var k = _klip as Array<Number>;
+            dc.setClip(k[0], k[1], k[2], k[3]);
+        } else {
+            dc.clearClip();
+        }
+    }
+
+    function koniecKlipu(dc as Dc) as Void {
+        _klip = null;
+        dc.clearClip();
+    }
+
+    // jedna linia na srodku ekranu, najwyzej ulamek szer szerokosci ekranu
     function dopasowany(dc as Dc, y as Numeric, czcionka as Graphics.FontType, t as String, kolor as Number,
             szer as Float) as Void {
-        var fh = dc.getFontHeight(czcionka);
-        var s = szerokosc(dc, dc.getWidth() / 2, y, fh * 1.6);
-        if (s > dc.getWidth() * szer) {
-            s = dc.getWidth() * szer;
+        napis(dc, dc.getWidth() / 2, y, czcionka, t, kolor, dc.getWidth() * szer, false);
+    }
+
+    const STOI = 2000;      // ms na poczatku
+    const KONIEC = 1500;    // ms na koncu
+    const PX_S = 28;        // predkosc przewijania [px/s]
+    var _start as Dictionary = {};
+
+    // przesuniecie tekstu w px wg czasu od pierwszego pokazania tego tekstu
+    function przesuniecie(t as String, przes as Numeric) as Number {
+        var teraz = System.getTimer();
+        if (_start[t] == null) {
+            if (_start.size() > 16) {
+                _start = {};
+            }
+            _start[t] = teraz;
         }
+        var jazda = (przes * 1000 / PX_S).toNumber();
+        var faza = (teraz - (_start[t] as Number)) % (STOI + jazda + KONIEC);
+        dalej();
+        if (faza < STOI) {
+            return 0;
+        }
+        faza -= STOI;
+        return faza >= jazda ? przes.toNumber() : (faza * PX_S / 1000);
+    }
+
+    // ------------------------------------------------------------ animacje
+    // Kod rysujacy, ktory potrzebuje nastepnej klatki (przewijanie, plynne przejscia), wola dalej():
+    // jeden wspolny timer jednorazowy (~20 kl./s) odswieza ekran, wiec nic nie liczy w tle, gdy nic sie nie rusza.
+    const KLATKA = 50;
+    var _timer as Timer.Timer or Null = null;
+    var _czeka as Boolean = false;
+
+    function dalej() as Void {
+        if (_czeka) {
+            return;
+        }
+        if (_timer == null) {
+            _timer = new Timer.Timer();
+        }
+        _czeka = true;
+        (_timer as Timer.Timer).start(new Lang.Method(Rys, :klatka), KLATKA, false);
+    }
+
+    function klatka() as Void {
+        _czeka = false;
+        WatchUi.requestUpdate();
+    }
+
+    // wartosc dazaca plynnie do celu (wywolywane co klatke): zwraca nowa wartosc
+    function zbliz(v as Float, cel as Float) as Float {
+        var r = cel - v;
+        if (r.abs() < 0.6) {
+            return cel;
+        }
+        dalej();
+        return v + r * 0.35;
+    }
+
+    // obrys "pastylki": element, ktory mozna dotknac
+    function ramka(dc as Dc, x as Number, y as Number, w as Number, h as Number, kolor as Number) as Void {
         dc.setColor(kolor, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(dc.getWidth() / 2, y, czcionka, Graphics.fitTextToArea(t, czcionka, s, fh * 2, true), J);
+        dc.setPenWidth(2);
+        dc.drawRoundedRectangle(x - w / 2, y - h / 2, w, h, h / 2);
+        dc.setPenWidth(1);
     }
 }

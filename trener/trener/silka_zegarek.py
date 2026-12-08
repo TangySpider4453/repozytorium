@@ -170,6 +170,11 @@ def zapisz_surowe(surowe):
 # czasie startu). Ruszamy TYLKO aktywności, do których jest log z apki; oryginał przed pierwszym zapisem w
 # dane/kopie_serii/<id>.json. PUT podmienia całą tablicę; waga w GRAMACH; ćwiczenie z enumu FIT (budowa.dopasuj).
 CZAS_GC = "%Y-%m-%dT%H:%M:%S.0"
+
+
+def _gc(t):
+    """czas dla Garmin Connect z dziesiątą częścią sekundy (zegarek mierzy serie z dokładnością do ms)"""
+    return t.strftime("%Y-%m-%dT%H:%M:%S.") + str(t.microsecond // 100000)
 TOLERANCJA_S = 300
 PROB = 5
 
@@ -226,17 +231,17 @@ def zbuduj_serie(db, dane, aid, wzor=None):
     for w in dane.get("serie") or []:
         if w.get("r") is None and w.get("cs") is None:
             continue                                  # rozgrzewka / schłodzenie
-        t0 = start + timedelta(seconds=int(w.get("t") or 0))
+        t0 = start + timedelta(seconds=float(w.get("t") or 0))
         dt = float(w.get("dt") or 0)
-        if koniec_poprz is not None and (t0 - koniec_poprz).total_seconds() >= 1:
+        if koniec_poprz is not None and (t0 - koniec_poprz).total_seconds() >= 0.5:
             serie.append(dict(puste, exercises=[], duration=(t0 - koniec_poprz).total_seconds(),
                               repetitionCount=None, weight=None, setType="REST",
-                              startTime=koniec_poprz.strftime(CZAS_GC)))
+                              startTime=_gc(koniec_poprz)))
         kat, cw = _cwiczenie_garmin(db, dane.get("id"), w)
         kg = w.get("kg")
         serie.append(dict(puste, exercises=[{"category": kat, "name": cw, "probability": 100.0}], duration=dt,
                           repetitionCount=w.get("r"), weight=float(kg) * 1000 if kg else 0.0, setType="ACTIVE",
-                          startTime=t0.strftime(CZAS_GC)))
+                          startTime=_gc(t0)))
         koniec_poprz = t0 + timedelta(seconds=dt)
     for n, s in enumerate(serie):
         s["wktStepIndex"], s["messageIndex"] = None, n

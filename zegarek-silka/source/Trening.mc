@@ -8,6 +8,8 @@ import Toybox.Sensor;
 import Toybox.System;
 import Toybox.Time;
 import Toybox.Time.Gregorian;
+import Toybox.Timer;
+import Toybox.WatchUi;
 
 // Fazy treningu
 enum {
@@ -21,21 +23,28 @@ enum {
 // Cwiczenie (z planu Trenera, pola jak w /api/zegarek/silka):
 //   "n" nazwa, "s" serie, "r" powt. albo "cs" czas serii [s], "kg", "p" przerwa [s], "i" nr kroku planu,
 //   "min" = krok na czas (rozgrzewka/schlodzenie). Dodawane tu: "g" grupa (superseria), "d" zrobione serie.
-// Superseria = kolejne cwiczenia z tym samym "g": po serii A od razu B, przerwa dopiero po rundzie
-// (przerwa = "p" cwiczenia konczacego runde).
+// Superseria = kolejne cwiczenia z tym samym "g": po serii A krotkie przejscie (PRZEJSCIE s) na B, pelna przerwa
+// dopiero po rundzie (przerwa = "p" cwiczenia konczacego runde).
+// Koniec przerwy: 15 s przed = krotka wibracja + bip, 10 s = dwie krotkie + bip bip, 0 = mocna wibracja i seria
+// startuje sama. Czasy w logu z dokladnoscia do ms (System.getTimer), liczone od startu nagrywania.
+const PRZEJSCIE = 20;                     // s miedzy cwiczeniami superserii
+
 class Trening {
+
     var planId as Number or Null = null;
     var tytul as String = "Siłownia";
     var cw as Array<Dictionary> = [];
     var cur as Number = 0;
     var faza as Number = FAZA_PRZERWA;
     var przerwaDo as Number = 0;          // s; 0 = bez odliczania ("Get ready")
+    var przejscie as Boolean = false;     // przerwa = przejscie miedzy cwiczeniami superserii
     var log as Array<Dictionary> = [];
     var bezNagrywania as Boolean = false; // testy jednostkowe: logika bez sesji Garmina
     var licznik as LicznikPowtorzen = new LicznikPowtorzen();
     var pytanieRir as Number = -1;        // nr wpisu w logu, o ktory zapytac "ile jeszcze?" (-1 = nie)
     var pytajRir as Boolean = true;       // ustawienia (Storage): pytanie o RIR, surowe dane do Trenera
     var debug as Boolean = false;
+    var poZmianie as Method or Null = null; // widok na wierzchu (edytor), gdy seria wystartuje sama
 
     private var _czujnik as Boolean = false;
     private var _surowe as Array<Array<Number>> = [[], [], []];
@@ -46,6 +55,13 @@ class Trening {
     private var _startSesji as Time.Moment or Null = null;
     private var _nastepnaGrupa as Number = 5000;
     private var _wibrowano as Boolean = false;
+    private var _t0Ms as Number = 0;      // System.getTimer() na starcie nagrywania
+    private var _timer as Timer.Timer or Null = null;
+    private var _sygnal as Number = 0;    // 0 nic, 1 po sygnale 15 s, 2 po sygnale 10 s
+    private var _przerwaS as Double or Null = null;   // faktyczna przerwa przed biezaca seria [s]
+    private var _hrSuma as Number = 0;
+    private var _hrN as Number = 0;
+    private var _hrMax as Number = 0;
     private var _polePowt as FitContributor.Field or Null = null;
     private var _poleKg as FitContributor.Field or Null = null;
     private var _poleCw as FitContributor.Field or Null = null;
@@ -114,8 +130,13 @@ class Trening {
             _sesja = s;
             _startSesji = Time.now();
             _startMs = System.getTimer();
+            _t0Ms = _startMs;
         }
         (_sesja as ActivityRecording.Session).start();
+        if (_timer == null) {
+            _timer = new Timer.Timer();
+            (_timer as Timer.Timer).start(method(:tik), 500, true);
+        }
         wlaczCzujnik();
         wibruj(300);
     }
@@ -249,6 +270,7 @@ class Trening {
         if (_poleSuma != null) {
             (_poleSuma as FitContributor.Field).setData(suma);
         }
+        zatrzymajTimer();
         wylaczCzujnik();
         wyslijSurowe();
         s.save();
@@ -264,7 +286,15 @@ class Trening {
             }
             s.discard();
             _sesja = null;
+            zatrzymajTimer();
             wylaczCzujnik();
+        }
+    }
+
+    private function zatrzymajTimer() as Void {
+        if (_timer != null) {
+            (_timer as Timer.Timer).stop();
+            _timer = null;
         }
     }
 
@@ -297,22 +327,34 @@ class Trening {
             zapiszPolaLap(0, 0.0, 0, 255);
             nowyLap();
             wyslijSurowe();
+            _przerwaS = log.size() > 0 ? sekundy(System.getTimer() - _startMs) : null;
+            var auto = _sygnal == 3;                 // start z konca przerwy: mocna wibracja juz byla
             faza = FAZA_SERIA;
+            przejscie = false;
             nowaFaza();
-            wibruj(100);
+            if (!auto) {
+                wibruj(100);
+            }
             return;
         }
-        // koniec serii
+        // koniec serii: czasy z dokladnoscia do ms od startu nagrywania
         var c = biezace();
-        var dl = sekundyFazy();
-        var t0 = (_startSesji != null) ? Time.now().value() - (_startSesji as Time.Moment).value() - dl : 0;
-        var wpis = {"x" => cur, "i" => c["i"], "n" => c["n"], "t" => t0, "dt" => dl};
+        var teraz = System.getTimer();
+        var dl = sekundy(teraz - _startMs);
+        var wpis = {"x" => cur, "i" => c["i"], "n" => c["n"], "t" => sekundy(_startMs - _t0Ms), "dt" => dl};
+        if (_przerwaS != null) {
+            wpis["pr"] = _przerwaS;
+        }
+        if (_hrN > 0) {
+            wpis["hr"] = _hrSuma / _hrN;
+            wpis["hrx"] = _hrMax;
+        }
         pytanieRir = -1;
         if (!naCzas(c)) {
             var powt = c["r"];
             if (c["cs"] != null) {
                 powt = null;
-                wpis["cs"] = dl;
+                wpis["cs"] = ((teraz - _startMs + 500) / 1000).toNumber();
             } else {
                 // akcelerometr: liczy, gdy wykryl >= 2 powt.; inaczej (maszyny, brak ruchu nadgarstka) cel z planu
                 var ra = licznik.liczba();
@@ -344,20 +386,17 @@ class Trening {
         nowyLap();
         c["d"] = (c["d"] as Number) + 1;
 
+        // "ile jeszcze?": dopoki model RIR tego cwiczenia sie uczy po kazdej serii, potem kontrolnie po ostatniej
+        if (pytajRir && wpis["r"] != null && Rir.pytac(c["n"] as String, !zostalo(cur))) {
+            pytanieRir = log.size() - 1;
+        }
         var nast = nastepny(cur);
         if (nast[0] < 0) {
             faza = FAZA_KONIEC;
             wibruj(800);
-        } else if (nast[1]) {
-            cur = nast[0];                   // superseria: od razu nastepne cwiczenie
-            faza = FAZA_SERIA;
-            wibruj(150);
         } else {
-            // "ile jeszcze?" po serii (w superserii dopiero po rundzie, zeby nie spowalniac)
-            if (pytajRir && wpis["r"] != null) {
-                pytanieRir = log.size() - 1;
-            }
-            przerwaDo = naCzas(c) || c["p"] == null ? 0 : c["p"] as Number;
+            przejscie = nast[1] as Boolean;  // superseria: krotkie przejscie na nastepne cwiczenie
+            przerwaDo = przejscie ? PRZEJSCIE : (naCzas(c) || c["p"] == null ? 0 : c["p"] as Number);
             cur = nast[0];
             faza = FAZA_PRZERWA;
             wibruj(150);
@@ -365,27 +404,58 @@ class Trening {
         nowaFaza();
     }
 
-    // wolane co sekunde przez widok: wibracja na koniec przerwy / czasu serii
+    // co 0,5 s (timer od start()): sygnaly konca przerwy, automatyczny start serii, tetno w serii, odswiezenie ekranu
     function tik() as Void {
-        if (_wibrowano || !trwa()) {
-            return;
-        }
-        var limit = 0;
-        if (faza == FAZA_PRZERWA) {
-            limit = przerwaDo;
-        } else if (faza == FAZA_SERIA) {
-            var c = biezace();
-            limit = naCzas(c) ? ((c["min"] as Numeric) * 60).toNumber() : (c["cs"] != null ? c["cs"] as Number : 0);
-        }
-        if (limit > 0 && sekundyFazy() >= limit) {
-            _wibrowano = true;
-            if (Attention has :vibrate) {
-                Attention.vibrate([new Attention.VibeProfile(100, 400), new Attention.VibeProfile(0, 200),
-                    new Attention.VibeProfile(100, 400)]);
+        if (trwa()) {
+            if (faza == FAZA_PRZERWA && przerwaDo > 0) {
+                var zostalo = przerwaDo * 1000 - (System.getTimer() - _startMs);
+                if (zostalo <= 0) {
+                    _sygnal = 3;
+                    sygnal(3);
+                    lap();                                   // przerwa minela: seria startuje sama
+                    if (poZmianie != null) {
+                        (poZmianie as Method).invoke();
+                    }
+                } else if (zostalo <= 10000 && _sygnal < 2 && przerwaDo > 10) {
+                    _sygnal = 2;
+                    sygnal(2);
+                } else if (zostalo <= 15000 && _sygnal < 1 && przerwaDo > 15 && !przejscie) {
+                    _sygnal = 1;
+                    sygnal(1);
+                }
+            } else if (faza == FAZA_SERIA) {
+                var info = Activity.getActivityInfo();
+                var hr = info != null ? info.currentHeartRate : null;
+                if (hr != null && hr > 0) {
+                    _hrSuma += hr;
+                    _hrN++;
+                    if (hr > _hrMax) {
+                        _hrMax = hr;
+                    }
+                }
+                var c = biezace();
+                var limit = naCzas(c) ? ((c["min"] as Numeric) * 60).toNumber() : (c["cs"] != null ? c["cs"] as Number : 0);
+                if (!_wibrowano && limit > 0 && sekundyFazy() >= limit) {
+                    _wibrowano = true;
+                    sygnal(3);
+                }
             }
-            if (Attention has :playTone) {
-                Attention.playTone(Attention.TONE_TIME_ALERT);
-            }
+        }
+        WatchUi.requestUpdate();
+    }
+
+    // 1: krotka wibracja + bip, 2: dwie krotkie + bip bip, 3: mocna dluga wibracja
+    function sygnal(n as Number) as Void {
+        if (Attention has :vibrate) {
+            var v = n == 3 ? [new Attention.VibeProfile(100, 900)]
+                : (n == 2 ? [new Attention.VibeProfile(60, 90), new Attention.VibeProfile(0, 90), new Attention.VibeProfile(60, 90)]
+                : [new Attention.VibeProfile(60, 150)]);
+            Attention.vibrate(v);
+        }
+        if (n < 3 && Attention has :playTone && Attention has :ToneProfile) {
+            var t = n == 2 ? [new Attention.ToneProfile(2800, 80), new Attention.ToneProfile(0, 80),
+                new Attention.ToneProfile(2800, 80)] : [new Attention.ToneProfile(2800, 120)];
+            Attention.playTone({:toneProfile => t});
         }
     }
 
@@ -475,6 +545,19 @@ class Trening {
         }
     }
 
+    // edytor serii: powtorzenia i ciezar wpisu w logu; nowy ciezar idzie tez do dalszych serii cwiczenia
+    function poprawSerie(nr as Number, r as Number or Null, kg as Float or Null) as Void {
+        var w = log[nr];
+        if (w["r"] != null && r != null) {
+            w["r"] = r;
+        }
+        var v = kg != null && kg > 0.0 ? kg : null;
+        if (w["kg"] != v) {
+            w["kg"] = v;
+            cw[w["x"] as Number]["kg"] = v;
+        }
+    }
+
     function dodajSerie() as Void {
         var c = biezace();
         c["s"] = (c["s"] as Number) + 1;
@@ -490,6 +573,7 @@ class Trening {
             cur = n;
             faza = FAZA_PRZERWA;
             przerwaDo = 0;
+            przejscie = false;
         }
         nowaFaza();
     }
@@ -530,7 +614,11 @@ class Trening {
     private function nowaFaza() as Void {
         _startMs = System.getTimer();
         _wibrowano = false;
+        _sygnal = 0;
         if (faza == FAZA_SERIA) {
+            _hrSuma = 0;
+            _hrN = 0;
+            _hrMax = 0;
             licznik.reset();
             _surowe = [[], [], []];
         }
@@ -549,6 +637,11 @@ class Trening {
             (_poleCw as FitContributor.Field).setData(nr);
             (_poleRir as FitContributor.Field).setData(rir);
         }
+    }
+
+    // ms -> s (Double, do logu)
+    private function sekundy(ms as Number) as Double {
+        return ms.toDouble() / 1000;
     }
 
     private function max0(x as Number) as Number {

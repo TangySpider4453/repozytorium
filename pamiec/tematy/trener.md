@@ -37,6 +37,14 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - Pomysły: plan vs wykonanie w analizach, power curve, FTP z testu, pływanie.
 
 ## Dziennik (najnowsze na górze; starsze: `archiwum/sesje-*.md`)
+- 2026-12-08 (8): **Apka siłowa: edytor serii, sygnały przerwy, superserie, dokładne czasy.** Własny `EdycjaView`
+  (powt./kg/RIR) zamiast `CiezarView` i menu RIR; w przerwie dotyk na „8 × 60 kg” / „RIR” każdej serii (po rundzie
+  superserii wszystkie). LAP tylko z fizycznego przycisku (`onKeyPressed`; fenix daje „Back” też ze swipe'a). Przerwa:
+  15 s bip+wibracja, 10 s podwójne, 0 mocna wibracja + auto-start serii (timer w `Trening`, 0,5 s). Superseria: przejście
+  20 s z poprawką i RIR po każdym ćwiczeniu. RIR: nauczony po 6 odpowiedziach (błąd ≤ 0,8) → pyta tylko po ostatniej
+  serii. Przewijany długi tekst (2 s stoi, potem jedzie), płynne przewijanie przebiegu, wspólny timer animacji. Log:
+  `t`/`dt`/`pr` z ms, `hr`/`hrx`. Pi: `silka_zegarek.py` — start serii float, Garmin z 0,1 s (md5 92d2f29f…,
+  kopia ~/kopie/2026-12-08-zegarek-czasy, restart trener-web). Testy 7/7.
 - 2026-12-08 (7): **Apka siłowa: cieńszy pierścień (4 px), tekst w kole.** `Rys.tekst` mierzy cięciwę koła wewnątrz
   pierścienia na wysokości tekstu i w razie potrzeby zmniejsza czcionkę / ucina wielokropkiem; przebieg liczy lewą
   krawędź wierszy z cięciwy. Testy 6/6.

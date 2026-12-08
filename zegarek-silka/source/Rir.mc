@@ -46,6 +46,28 @@ module Rir {
         return [w * a + (1 - w) * A0, w * b + (1 - w) * B0];
     }
 
+    // Model "nauczony": >= 6 odpowiedzi dla cwiczenia i sredni blad modelu na nich <= 0,8.
+    // Wtedy pytanie tylko kontrolnie (po ostatniej serii cwiczenia), w pozostalych seriach widac sam szacunek.
+    const UCZY_SIE = 6;
+
+    function nauczony(nazwa as String) as Boolean {
+        var p = pary(nazwa);
+        if (p.size() < UCZY_SIE) {
+            return false;
+        }
+        var m = model(nazwa);
+        var blad = 0.0;
+        for (var i = 0; i < p.size(); i++) {
+            var e = m[0] + m[1] * ((p[i] as Array)[0] as Numeric).toFloat() - ((p[i] as Array)[1] as Numeric).toFloat();
+            blad += e.abs();
+        }
+        return blad / p.size() <= 0.8;
+    }
+
+    function pytac(nazwa as String, ostatniaSeria as Boolean) as Boolean {
+        return ostatniaSeria || !nauczony(nazwa);
+    }
+
     // -> 0..5 albo null (za malo powtorzen, zeby policzyc spadek)
     function szacuj(nazwa as String, cechy as Dictionary or Null) as Number or Null {
         if (cechy == null || cechy["vl"] == null) {

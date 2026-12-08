@@ -27,7 +27,7 @@ static function krok(t as Trening, faza as Number, cur as Number, log as Test.Lo
 }
 }
 
-// superseria A+B: po A od razu B, przerwa po rundzie = p ostatniego (B, 90 s)
+// superseria A+B: po A przejscie (PRZEJSCIE s) na B, przerwa po rundzie = p ostatniego (B, 90 s)
 (:test)
 function testSuperseria(log as Test.Logger) as Boolean {
     var t = new Trening(Pom.planTestowy());
@@ -36,10 +36,11 @@ function testSuperseria(log as Test.Logger) as Boolean {
     t.lap(); ok = ok && Pom.krok(t, FAZA_SERIA, 0, log, "rozgrzewka");
     t.lap(); ok = ok && Pom.krok(t, FAZA_PRZERWA, 1, log, "po rozgrzewce") && t.przerwaDo == 0;
     t.lap(); ok = ok && Pom.krok(t, FAZA_SERIA, 1, log, "A1");
-    t.lap(); ok = ok && Pom.krok(t, FAZA_SERIA, 2, log, "B1 bez przerwy");
+    t.lap(); ok = ok && Pom.krok(t, FAZA_PRZERWA, 2, log, "przejscie na B1") && t.przejscie && t.przerwaDo == PRZEJSCIE;
+    t.lap(); ok = ok && Pom.krok(t, FAZA_SERIA, 2, log, "B1") && !t.przejscie;
     t.lap(); ok = ok && Pom.krok(t, FAZA_PRZERWA, 1, log, "przerwa po rundzie");
-    ok = ok && t.przerwaDo == 90;
-    t.lap(); t.lap(); t.lap();           // A2, B2 -> przerwa przed C
+    ok = ok && t.przerwaDo == 90 && !t.przejscie;
+    t.lap(); t.lap(); t.lap(); t.lap();  // A2, przejscie, B2 -> przerwa przed C
     ok = ok && Pom.krok(t, FAZA_PRZERWA, 3, log, "przed C");
     t.lap(); t.lap(); ok = ok && Pom.krok(t, FAZA_PRZERWA, 4, log, "przed D") && t.przerwaDo == 120;
     t.lap(); t.lap(); ok = ok && Pom.krok(t, FAZA_KONIEC, 0, log, "koniec");
@@ -84,11 +85,16 @@ function testPoprawki(log as Test.Logger) as Boolean {
     t.pominCwiczenie();                  // bez rozgrzewki
     var ok = Pom.krok(t, FAZA_PRZERWA, 1, log, "po pominieciu");
     t.lap(); t.zmienPowt(-2);            // cel A: 8
-    t.lap(); t.lap();                    // A1 (8), B1 -> przerwa
+    t.lap(); t.lap(); t.lap();           // A1 (8), przejscie, B1 -> przerwa
     t.zmienPowt(1);                      // B1: 13
     t.ustawCiezar(12.5);                 // B1 i dalsze B: 12,5
     var a1 = t.log[0];
     var b1 = t.log[1];
+    // czasy z ms i edytor serii (poprawSerie): powtorzenia + ciezar do dalszych serii
+    ok = ok && a1["t"] instanceof Double && a1["dt"] instanceof Double;
+    t.poprawSerie(0, 9, 22.5);
+    ok = ok && a1["r"] == 9 && t.cw[1]["kg"] == 22.5;
+    t.poprawSerie(0, 8, 20.0);
     ok = ok && a1["r"] == 8 && b1["r"] == 13 && b1["kg"] == 12.5 && t.cw[2]["kg"] == 12.5;
     if (!ok) {
         log.error("A1 " + a1["r"] + ", B1 " + b1["r"] + " x " + b1["kg"]);
@@ -168,6 +174,30 @@ function testRir(log as Test.Logger) as Boolean {
     Application.Storage.setValue("rir", w);
     if (!ok) {
         log.error("RIR po kalibracji: " + po + " model " + Rir.model(n));
+    }
+    return ok;
+}
+
+// RIR: pytanie po kazdej serii, dopoki model sie uczy; potem tylko po ostatniej serii cwiczenia
+(:test)
+function testPytanieRir(log as Test.Logger) as Boolean {
+    var n = "_test_pyt_";
+    var w = Application.Storage.getValue("rir") as Dictionary or Null;
+    if (w != null) {
+        w.remove(n);
+        Application.Storage.setValue("rir", w);
+    }
+    var ok = Rir.pytac(n, false) && Rir.pytac(n, true) && !Rir.nauczony(n);
+    for (var i = 0; i < 6; i++) {                  // odpowiedzi zgodne z modelem startowym
+        var vl = 0.1 + 0.05 * i;
+        Rir.zapamietaj(n, vl, Math.round(Rir.A0 + Rir.B0 * vl).toNumber());
+    }
+    ok = ok && Rir.nauczony(n) && !Rir.pytac(n, false) && Rir.pytac(n, true);
+    w = Application.Storage.getValue("rir") as Dictionary;
+    w.remove(n);
+    Application.Storage.setValue("rir", w);
+    if (!ok) {
+        log.error("pytanie RIR");
     }
     return ok;
 }

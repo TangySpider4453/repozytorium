@@ -123,7 +123,7 @@ class StartDelegate extends WatchUi.BehaviorDelegate {
         app().trening = t;
         t.start();
         var tv = new TreningView(t);
-        WatchUi.switchToView(tv, new TreningDelegate(t), WatchUi.SLIDE_LEFT);
+        WatchUi.switchToView(tv, new TreningDelegate(t, tv), WatchUi.SLIDE_LEFT);
         return true;
     }
 }

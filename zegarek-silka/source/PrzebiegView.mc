@@ -1,16 +1,16 @@
 import Toybox.Graphics;
 import Toybox.Lang;
-import Toybox.Math;
 import Toybox.WatchUi;
 
-// Przebieg calego treningu (swipe w lewo z ekranu treningu albo menu "Workout overview").
+// Przebieg calego treningu (swipe w lewo z ekranu treningu albo menu "Przebieg treningu").
 // Wiersz = cwiczenie: kropka stanu (zielona zrobione, pomaranczowa biezace, szara czeka),
 // niebieska kreska = superseria, nazwa, serie x/y i zrobione powtorzenia.
-// UP/DOWN (swipe gora/dol) przewija, BACK albo swipe w prawo = powrot.
+// UP/DOWN (swipe gora/dol) przewija, BACK albo swipe w prawo = powrot. Przewijanie plynne (animacja co klatke).
 class PrzebiegView extends WatchUi.View {
     const WIERSZ = 40;
     private var _t as Trening;
     var gora as Number = 0;
+    private var _y as Float = -1.0;           // przewiniecie w px (plynnie dazy do gora * WIERSZ)
 
     function initialize(t as Trening) {
         View.initialize();
@@ -54,6 +54,9 @@ class PrzebiegView extends WatchUi.View {
         Rys.tekst(dc, w / 2, h * 0.17, Graphics.FONT_XTINY, zrobione + "/" + wszystkie + " serii", Graphics.COLOR_LT_GRAY);
 
         var y0 = (h * 0.23).toNumber();
+        var okno = 4 * WIERSZ;
+        var cel = (gora * WIERSZ).toFloat();
+        _y = _y < 0 ? cel : Rys.zbliz(_y, cel);
         // wspolna lewa krawedz: najwezszy z widocznych wierszy (gorny albo dolny) miesci sie w kole
         var x0 = (w * 0.12).toNumber();
         for (var i = 0; i < 4; i++) {
@@ -62,13 +65,13 @@ class PrzebiegView extends WatchUi.View {
                 x0 = lewo;
             }
         }
-        for (var i = 0; i < 4; i++) {
-            var k = gora + i;
-            if (k >= _t.cw.size()) {
-                break;
-            }
-            wiersz(dc, k, x0, y0 + i * WIERSZ, w);
+        // wiersze w oknie [y0, y0 + okno], przesuwane o _y (w trakcie animacji widac kawalki sasiednich)
+        Rys.klip(dc, 0, y0, w, okno);
+        var pierwszy = (_y / WIERSZ).toNumber();
+        for (var k = pierwszy; k <= pierwszy + 4 && k < _t.cw.size(); k++) {
+            wiersz(dc, k, x0, (y0 + k * WIERSZ - _y).toNumber(), w);
         }
+        Rys.koniecKlipu(dc);
 
         // strzalki przewijania
         if (gora > 0) {
@@ -102,14 +105,9 @@ class PrzebiegView extends WatchUi.View {
         // szerokosc z cieciwy kola na wysokosci wiersza
         var p = Rys.polowa(dc, y + 2, y + WIERSZ - 2);
         var szer = (w / 2 + p - x - 22 - 14).toNumber();
-        var nazwa = Graphics.fitTextToArea(c["n"] as String, Graphics.FONT_XTINY, szer, dc.getFontHeight(Graphics.FONT_XTINY), true);
-        dc.setColor(gotowe ? Graphics.COLOR_LT_GRAY : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x + 22, y + 11, Graphics.FONT_XTINY, nazwa, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-
-        dc.setColor(biezace ? Rys.POMARANCZ : Rys.SZARY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x + 22, y + 30, Graphics.FONT_XTINY,
-            Graphics.fitTextToArea(opis(k, c), Graphics.FONT_XTINY, szer, dc.getFontHeight(Graphics.FONT_XTINY), true),
-            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        Rys.napis(dc, x + 22, y + 11, Graphics.FONT_XTINY, c["n"] as String,
+            gotowe ? Graphics.COLOR_LT_GRAY : Graphics.COLOR_WHITE, szer, true);
+        Rys.napis(dc, x + 22, y + 30, Graphics.FONT_XTINY, opis(k, c), biezace ? Rys.POMARANCZ : Rys.SZARY, szer, true);
     }
 
     // "2/4  10 10 8  60kg" albo plan "4×10  60kg"; na czas: "5 min"
