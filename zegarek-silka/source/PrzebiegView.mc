@@ -54,7 +54,14 @@ class PrzebiegView extends WatchUi.View {
         Rys.tekst(dc, w / 2, h * 0.17, Graphics.FONT_XTINY, zrobione + "/" + wszystkie + " serii", Graphics.COLOR_LT_GRAY);
 
         var y0 = (h * 0.23).toNumber();
-        var x0 = (w * 0.14).toNumber();
+        // wspolna lewa krawedz: najwezszy z widocznych wierszy (gorny albo dolny) miesci sie w kole
+        var x0 = (w * 0.12).toNumber();
+        for (var i = 0; i < 4; i++) {
+            var lewo = (w / 2 - Rys.polowa(dc, y0 + i * WIERSZ + 2, y0 + (i + 1) * WIERSZ - 2)).toNumber();
+            if (lewo > x0) {
+                x0 = lewo;
+            }
+        }
         for (var i = 0; i < 4; i++) {
             var k = gora + i;
             if (k >= _t.cw.size()) {
@@ -65,12 +72,11 @@ class PrzebiegView extends WatchUi.View {
 
         // strzalki przewijania
         if (gora > 0) {
-            Rys.strzalka(dc, (w * 0.86).toNumber(), (h * 0.24).toNumber(), 1, Rys.SZARY);
+            Rys.strzalka(dc, (w / 2 + Rys.polowa(dc, h * 0.22, h * 0.26) - 12).toNumber(), (h * 0.24).toNumber(), 1, Rys.SZARY);
         }
         if (gora + 4 < _t.cw.size()) {
-            Rys.strzalka(dc, (w * 0.86).toNumber(), (h * 0.84).toNumber(), -1, Rys.SZARY);
+            Rys.strzalka(dc, (w / 2 + Rys.polowa(dc, h * 0.82, h * 0.86) - 12).toNumber(), (h * 0.84).toNumber(), -1, Rys.SZARY);
         }
-        Rys.tekst(dc, w / 2, h * 0.92, Graphics.FONT_XTINY, _t.tytul, Rys.SZARY);
     }
 
     private function wiersz(dc as Dc, k as Number, x as Number, y as Number, w as Number) as Void {
@@ -80,11 +86,6 @@ class PrzebiegView extends WatchUi.View {
         var biezace = k == _t.cur && _t.faza != FAZA_KONIEC;
         var gotowe = d >= s;
 
-        // tlo biezacego
-        if (biezace) {
-            dc.setColor(Rys.CIEMNY, Graphics.COLOR_TRANSPARENT);
-            dc.fillRoundedRectangle(x - 6, y + 1, w - 2 * x + 12, WIERSZ - 2, 8);
-        }
         // superseria: kreska laczaca wiersze z tym samym "g"
         if (_t.wGrupie(k)) {
             var g = c["g"];
@@ -98,7 +99,9 @@ class PrzebiegView extends WatchUi.View {
         dc.setColor(kolor, Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(x + 9, y + WIERSZ / 2, 5);
 
-        var szer = w - 2 * x - 22;
+        // szerokosc z cieciwy kola na wysokosci wiersza
+        var p = Rys.polowa(dc, y + 2, y + WIERSZ - 2);
+        var szer = (w / 2 + p - x - 22 - 14).toNumber();
         var nazwa = Graphics.fitTextToArea(c["n"] as String, Graphics.FONT_XTINY, szer, dc.getFontHeight(Graphics.FONT_XTINY), true);
         dc.setColor(gotowe ? Graphics.COLOR_LT_GRAY : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x + 22, y + 11, Graphics.FONT_XTINY, nazwa, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);

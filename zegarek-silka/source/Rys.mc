@@ -10,6 +10,8 @@ module Rys {
     const ZIELONY = 0x00FF55;
     const SZARY = 0x555555;
     const CIEMNY = 0x222222;
+    const GRUBOSC = 4;      // grubosc pierscienia [px]
+    const MARGINES = 5;     // odstep tekstu od pierscienia [px]
 
     function tlo(dc as Dc) as Void {
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
@@ -23,8 +25,8 @@ module Rys {
     function pierscien(dc as Dc, ulamek as Float, kolor as Number, tloKolor as Number) as Void {
         var cx = dc.getWidth() / 2;
         var cy = dc.getHeight() / 2;
-        var r = cx - 6;
-        dc.setPenWidth(8);
+        var r = cx - GRUBOSC / 2 - 1;
+        dc.setPenWidth(GRUBOSC);
         // MIP ma 4 poziomy na kanal: 0x222222 wychodzi czarny, wiec tor pierscienia rysujemy szarym
         dc.setColor(tloKolor == CIEMNY ? SZARY : tloKolor, Graphics.COLOR_TRANSPARENT);
         dc.drawCircle(cx, cy, r);
@@ -46,7 +48,7 @@ module Rys {
         var cx = dc.getWidth() / 2;
         var cy = dc.getHeight() / 2;
         var r = cx - 6;
-        var przerwa = ile > 1 ? 6 : 0;
+        var przerwa = ile > 1 ? 5 : 0;
         var dl = 360.0 / ile;
         dc.setPenWidth(8);
         for (var i = 0; i < ile; i++) {
@@ -118,16 +120,56 @@ module Rys {
         dc.drawText(x, y, czcionka, tekst, J);
     }
 
+    // polowa cieciwy kola wewnatrz pierscienia na wysokosci pasa [y0, y1] (0 = poza kolem)
+    function polowa(dc as Dc, y0 as Numeric, y1 as Numeric) as Float {
+        var cy = dc.getHeight() / 2.0;
+        var ri = dc.getWidth() / 2.0 - GRUBOSC - 1 - MARGINES;
+        var d0 = (y0 - cy).abs();
+        var d1 = (y1 - cy).abs();
+        var dy = d0 > d1 ? d0 : d1;
+        if (y0 <= cy && y1 >= cy) {
+            dy = 0.0;
+        }
+        return dy >= ri ? 0.0 : Math.sqrt(ri * ri - dy * dy).toFloat();
+    }
+
+    // dostepna szerokosc dla tekstu wysrodkowanego w x na wysokosci y
+    function szerokosc(dc as Dc, x as Numeric, y as Numeric, wys as Numeric) as Float {
+        var p = polowa(dc, y - wys / 2.0, y + wys / 2.0);
+        var cx = dc.getWidth() / 2.0;
+        var lewo = x - (cx - p);
+        var prawo = (cx + p) - x;
+        return 2.0 * (lewo < prawo ? lewo : prawo);
+    }
+
+    // tekst wysrodkowany; gdy nie miesci sie w kole: mniejsza czcionka, w ostatecznosci wielokropek
     function tekst(dc as Dc, x as Numeric, y as Numeric, czcionka as Graphics.FontType, t as String, kolor as Number) as Void {
+        var f = czcionka as Number;
+        var min = f >= Graphics.FONT_NUMBER_MILD && f <= Graphics.FONT_NUMBER_THAI_HOT ? Graphics.FONT_NUMBER_MILD : Graphics.FONT_XTINY;
+        while (true) {
+            var d = dc.getTextDimensions(t, f as Graphics.FontDefinition);
+            var s = szerokosc(dc, x, y, d[1] * 0.8);
+            if (d[0] <= s || f <= min) {
+                if (d[0] > s && s > 10) {
+                    t = Graphics.fitTextToArea(t, f as Graphics.FontDefinition, s, d[1], true);
+                }
+                break;
+            }
+            f--;
+        }
         dc.setColor(kolor, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, y, czcionka, t, J);
+        dc.drawText(x, y, f as Graphics.FontDefinition, t, J);
     }
 
     // tekst dopasowany do szerokosci (max 2 linie, wielokropek)
     function dopasowany(dc as Dc, y as Numeric, czcionka as Graphics.FontType, t as String, kolor as Number,
             szer as Float) as Void {
+        var fh = dc.getFontHeight(czcionka);
+        var s = szerokosc(dc, dc.getWidth() / 2, y, fh * 1.6);
+        if (s > dc.getWidth() * szer) {
+            s = dc.getWidth() * szer;
+        }
         dc.setColor(kolor, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(dc.getWidth() / 2, y, czcionka,
-            Graphics.fitTextToArea(t, czcionka, dc.getWidth() * szer, dc.getFontHeight(czcionka) * 2, true), J);
+        dc.drawText(dc.getWidth() / 2, y, czcionka, Graphics.fitTextToArea(t, czcionka, s, fh * 2, true), J);
     }
 }

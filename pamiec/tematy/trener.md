@@ -34,6 +34,9 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - Pomysły: plan vs wykonanie w analizach, power curve, FTP z testu, pływanie.
 
 ## Dziennik (najnowsze na górze; starsze: `archiwum/sesje-*.md`)
+- 2026-12-08 (7): **Apka siłowa: cieńszy pierścień (4 px), tekst w kole.** `Rys.tekst` mierzy cięciwę koła wewnątrz
+  pierścienia na wysokości tekstu i w razie potrzeby zmniejsza czcionkę / ucina wielokropkiem; przebieg liczy lewą
+  krawędź wierszy z cięciwy. Testy 6/6.
 - 2026-12-08 (6): **Apka siłowa po polsku + F5.** Wszystkie napisy i menu po polsku (polskie znaki działają w
   czcionkach fenixa), bez podpowiedzi „LAP set done”. `monkey.jungle` ma `demo/Konfig.mc` (pusty adres) → F5 w VS Code
   buduje bez skryptu i pokazuje plan demo; `zbuduj.ps1` nadpisuje sourcePath na `source;bin/konfig`. Folder dodany
