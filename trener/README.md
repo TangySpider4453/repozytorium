@@ -56,3 +56,18 @@ Safari → adres apki → Share → **Add to Home Screen** → otwórz z ekranu 
 ## Dane (`dane/`, poza gitem)
 `trener.db` (surowe odpowiedzi skompresowane zlib, aktywności, dni, analizy, plan, czat, push), `ustawienia.json`,
 `vapid.json`.
+
+## Apka siłowa na zegarek (Connect IQ, `zegarek-silka/` w repo, w budowie)
+Własna watch-app na fēnix 7 Pro (id urządzenia `fenix7pro`, SDK 9.3.0) tylko do siłowni. Cel: plan siłki prosto
+z Trenera (bez slotów Garmin Workouts), serie/ciężar/powtórzenia, przerwy, superserie, powtórzenia z akcelerometru,
+szacunek RIR, nagrywanie aktywności „trening siłowy” (lap = seria), log do Trenera, a Trener wpisuje serie do Garmina.
+- **Stan (8.12):** szkielet: START = start / pauza z menu Resume/Save/Discard, BACK/LAP = następna seria (lap), tętno,
+  czas. Sport `SPORT_TRAINING` / `SUB_SPORT_STRENGTH_TRAINING`.
+- **Build (PC Windows):** `zegarek-silka\zbuduj.ps1` → `bin\silka.prg`; `-Symulator` uruchamia w symulatorze,
+  `-Zegarek E:` kopiuje do `E:\GARMIN\APPS` (zegarek przez USB). Klucz dewelopera **poza repo** (domyślnie
+  `Documents\Garmin\klucz\developer_key.der`, albo `-Klucz` / zmienna `GARMIN_KLUCZ`); `.gitignore` blokuje `*.der`, `bin/`.
+- **Serie w Garmin Connect:** `GET/PUT /activity-service/activity/<id>/exerciseSets` (`garminconnect`:
+  `get_/set_activity_exercise_sets`). PUT podmienia całą tablicę; `weight` w gramach; `exercises[].category/name`
+  z enumu FIT (nieznane `name` → 400, `null` przechodzi). Przed PUT zawsze kopia oryginału.
+- **Plan etapów:** 2 endpointy `/api/zegarek/silka` + `/api/zegarek/wynik` (token w nagłówku) → 3 MVP → 4 auto
+  powtórzenia → 5 RIR → 6 serie do Garmina z Pi.
