@@ -106,6 +106,14 @@ module Siec {
         }, cb);
     }
 
+    function pobierzRekordy(cb as Method(kod as Number, dane as Dictionary or String or Null) as Void) as Void {
+        Communications.makeWebRequest(url() + "/api/zegarek/rekordy", null, {
+            :method => Communications.HTTP_REQUEST_METHOD_GET,
+            :headers => naglowki(false),
+            :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
+        }, cb);
+    }
+
     // plan zrobiony na tym zegarku dzisiaj (zapis treningu): [dzien, [id...]]
     function oznaczZrobiony(id as Number) as Void {
         var z = Application.Storage.getValue("zrobione") as Array or Null;

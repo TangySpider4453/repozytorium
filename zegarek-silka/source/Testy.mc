@@ -349,3 +349,20 @@ function testEdytorKg(log as Test.Logger) as Boolean {
     t.odrzuc();
     return ok;
 }
+
+// rekordy z Trenera: lepszy wygrywa, moj lepszy zostaje; opis z data
+(:test)
+function testRekordySync(log as Test.Logger) as Boolean {
+    var st = Application.Storage.getValue("rekordy");
+    Application.Storage.setValue("rekordy", {"A" => [50.0, 40.0, 8, "01.12.2026"], "B" => 90.0});
+    var ile = Rekordy.polacz({"A" => [60.0, 45.0, 10, "10.11.2026", "Siłka Pull"], "B" => [80.0, 60.0, 10, "02.11.2026", "x"],
+        "C" => [30.0, 20.0, 15, "05.11.2026", "y"], "D" => "zle"});
+    var ok = ile == 2 && (Rekordy.e1rm("A") - 60.0).abs() < 0.01 && (Rekordy.e1rm("B") - 90.0).abs() < 0.01
+        && Rekordy.e1rm("C") != null && Rekordy.e1rm("D") == null;
+    ok = ok && "45 kg × 10 · 10.11.2026".equals(Rekordy.opis("A")) && Rekordy.opis("B") == null;
+    Application.Storage.setValue("rekordy", st);
+    if (!ok) {
+        log.error("ile " + ile + " A " + Rekordy.opis("A"));
+    }
+    return ok;
+}

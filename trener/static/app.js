@@ -656,7 +656,7 @@ function pierscien(v) {   // pierścień gotowości: tor + łuk (status → kolo
 // ------------------------------------------------------------------ Dane
 let zakres = 90;
 // Dane: dwie podzakładki — podsumowanie (wykresy, zdrowie) i historia treningów
-const podzakladkiDanych = akt => `<div class="zakladki podzak">${[["dane", "Podsumowanie"], ["treningi", "Treningi"]].map(([h, n]) =>
+const podzakladkiDanych = akt => `<div class="zakladki podzak">${[["dane", "Podsumowanie"], ["treningi", "Treningi"], ["rekordy", "Rekordy"]].map(([h, n]) =>
   `<a class="${akt === h ? "akt" : ""}" href="#${h}">${n}</a>`).join("")}</div>`;
 async function pokazDane() {
   const dzis = new Date().toISOString().slice(0, 10);
@@ -779,6 +779,30 @@ async function pokazPlan() {
 
 // ------------------------------------------------------------------ Treningi
 let filtr = "";
+// Rekordy siłowe: z całej historii serii w Garminie + logi z zegarka (najlepszy szacowany 1RM, data, trening),
+// u góry oficjalne rekordy Garmina (maks. ciężar w 5 bojach). Stuknięcie = trening, w którym padł rekord.
+let rekSort = "1rm";
+const dataPelna = d => d && d.length >= 10 ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` : "";
+async function pokazRekordy() {
+  const r = await api("rekordy");
+  const kg = v => lb(v, v % 1 ? (v * 2 % 1 ? 2 : 1) : 0);
+  const cw = r.cwiczenia.slice().sort(rekSort === "1rm" ? (a, b) => b.naj.e - a.naj.e : (a, b) => (b.naj.dzien || "").localeCompare(a.naj.dzien || ""));
+  const wiersz = (nazwa, gl, pod, prawo, aid) => `<div class="trening sport-silka"${aid ? ` onclick="location.hash='#trening/${aid}'"` : ""}>
+    <div style="display:flex;justify-content:space-between;gap:10px"><div><b>${esc(nazwa)}</b><div>${gl}</div><div class="szary">${pod}</div></div>
+    <div class="szary" style="text-align:right;white-space:nowrap">${prawo}</div></div></div>`;
+  widok.innerHTML = podzakladkiDanych("rekordy")
+    + (r.garmin.length ? `<h2>Rekordy w Garmin Connect <span class="szary">· maks. ciężar</span></h2>` + r.garmin.map(g =>
+      wiersz(g.nazwa, `<b>${kg(g.kg)} kg</b>`, `${dataPelna(g.dzien)} · ${esc(g.trening || "")}`, "", g.aid)).join("") : "")
+    + `<h2>Rekordy ćwiczeń <span class="szary">· ${cw.length}</span></h2>
+    <div class="zakladki">${[["1rm", "najmocniejsze"], ["data", "najnowsze"]].map(([v, n]) =>
+      `<button class="${rekSort === v ? "akt" : ""}" onclick="rekSort='${v}';pokazRekordy()">${n}</button>`).join("")}</div>`
+    + (cw.length ? cw.map(x => wiersz(x.nazwa, `<b>${kg(x.naj.kg)} kg × ${x.naj.r}</b> <span class="szary">· 1RM ~${lb(x.naj.e)} kg</span>`,
+      `${dataPelna(x.naj.dzien)} · ${esc(x.naj.trening || "")}`,
+      (x.max.kg > x.naj.kg ? `maks. ${kg(x.max.kg)} × ${x.max.r}<br>` : "") + `${x.ile} serii`, x.naj.aid)).join("")
+      : `<div class="karta szary">Brak serii z ciężarem w historii.</div>`)
+    + `<div class="szary" style="margin:4px 4px 12px">1RM = szacowany ciężar na 1 powtórzenie (wzór Epleya), żeby porównać serie z różną liczbą powtórzeń. Zegarek pobiera te rekordy przy starcie apki siłowej.</div>`;
+}
+
 async function pokazTreningi(dalej = false) {
   const lista = await api(`aktywnosci?limit=40&offset=${dalej ? document.querySelectorAll(".lista-akt .trening").length : 0}${filtr ? "&sport=" + filtr : ""}`);
   const wiersze = lista.map(a => `<div class="trening sport-${kat(a.typ)}" onclick="location.hash='#trening/${a.id}'">
@@ -2069,8 +2093,8 @@ Object.defineProperty(widok, "innerHTML", { configurable: true, get() { return _
 } });
 const trwaAnimacja = () => (anim = anim.filter(x => x.playState ? x.playState === "running" : x.isConnected)).length > 0;
 
-const pozycja = (t, zak) => t === "treningi" ? 3.5 : ZAKLADKI.indexOf(zak);
-const EKRANY = { dzis: pokazDzis, plan: pokazPlan, dane: pokazDane, treningi: () => pokazTreningi(), czat: a => pokazCzat(a), analiza: a => pokazAnalize(a), ustawienia: ekranUstawien, start: pokazStart, wiedza: pokazWiedze, metryka: a => pokazMetryke(a), jedzenie: a => pokazJedzenie(a), progres: pokazWage, trening: a => pokazTrening(a), zaplanowany: a => pokazZaplanowany(a) };
+const pozycja = (t, zak) => t === "treningi" ? 3.5 : t === "rekordy" ? 3.75 : ZAKLADKI.indexOf(zak);
+const EKRANY = { dzis: pokazDzis, plan: pokazPlan, dane: pokazDane, treningi: () => pokazTreningi(), rekordy: pokazRekordy, czat: a => pokazCzat(a), analiza: a => pokazAnalize(a), ustawienia: ekranUstawien, start: pokazStart, wiedza: pokazWiedze, metryka: a => pokazMetryke(a), jedzenie: a => pokazJedzenie(a), progres: pokazWage, trening: a => pokazTrening(a), zaplanowany: a => pokazZaplanowany(a) };
 
 async function route() {
   if (czekaUpdate) { location.reload(); return; }
@@ -2078,12 +2102,12 @@ async function route() {
   const hash = location.hash.slice(1) || "dzis";
   const [t, arg] = hash.split("/");
   if (t === "waga") { location.replace("#progres"); return; }   // stary adres (powiadomienia, zakładki)
-  const zak = t === "analiza" || t === "plan" || t === "zaplanowany" ? "dzis" : t === "metryka" || t === "trening" || t === "treningi" ? "dane" : t;
+  const zak = t === "analiza" || t === "plan" || t === "zaplanowany" ? "dzis" : t === "metryka" || t === "trening" || t === "treningi" || t === "rekordy" ? "dane" : t;
   const i = ZAKLADKI.indexOf(zak), nav = $("nav");
   nav.querySelectorAll("a").forEach(a => a.classList.toggle("akt", a.dataset.t === zak));
   if (i >= 0) nav.style.setProperty("--i", i);
   nav.classList.toggle("bez-zak", i < 0);
-  $("#tytul").textContent = { dzis: "Trener", plan: "Plan", dane: "Dane", treningi: "Dane", czat: "Czat z trenerem", analiza: "Analiza", ustawienia: "Ustawienia", start: "Poznajmy się", wiedza: "Źródła trenera", jedzenie: "Jedzenie", progres: "Progres", trening: "Trening", zaplanowany: "Zaplanowany trening" }[t] || "Trener";
+  $("#tytul").textContent = { dzis: "Trener", plan: "Plan", dane: "Dane", treningi: "Dane", rekordy: "Dane", czat: "Czat z trenerem", analiza: "Analiza", ustawienia: "Ustawienia", start: "Poznajmy się", wiedza: "Źródła trenera", jedzenie: "Jedzenie", progres: "Progres", trening: "Trening", zaplanowany: "Zaplanowany trening" }[t] || "Trener";
   document.body.classList.toggle("detal", DETALE.has(t) && t !== "ustawienia");    // Ustawienia zamyka zębatka, więc zostaje logo
   // rodzaj przejścia
   if (poprz) poprz.y = SKR.scrollTop;                // przewinięcie ekranu, z którego wychodzisz

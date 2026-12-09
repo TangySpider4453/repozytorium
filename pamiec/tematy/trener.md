@@ -12,19 +12,11 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - **Po zmianie .py w `trener/` zawsze restart trener-web** (inaczej działa stary kod z pamięci; wpadka 26.11).
 
 ## Otwarte
-- [ ] **Apka siłowa — do dokończenia (stan 9.12):** (1) wgrać na Pi `trener/silka_zegarek.py` + `trener/web.py` z gita
-  (endpoint `/api/zegarek/trening`, `id` w kalendarzu) wg procedury md5/kopia/scp/md5 + restart trener-web — 9.12
-  Tailscale SSH chciał dodatkowego potwierdzenia logowania (Antek musi je zatwierdzić); (2) wgrać na zegarek nowy
-  `bin/silka.prg` (`zbuduj.ps1`, kopia przez MTP: `Internal Storage\GARMIN\Apps`), zegarek był odłączony;
-  (3) Antek zgłosił „wywala z symulacji” — nie odtworzone (scenariusz w symulatorze przechodzi bez wyjątków),
-  czekamy na opis kroku albo log z Debug Console; (4) beta `.iq` wgrywa Antek na stronie deweloperskiej.
-- [ ] **Rekordy siłowe: synchronizacja zegarek ↔ Trener ↔ Garmin (prośba Antka 9.12).** Plan: (1) na Pi sprawdzić, co
-  daje Garmin (`garminconnect.get_personal_record()` — czy ma rekordy siłowe, czy tylko bieg/rower/kroki); (2) jeśli
-  nie ma, Trener liczy rekordy sam z historii siłek (`aktywnosci.szczegoly` → exerciseSets: max e1RM per ćwiczenie,
-  z datą i nazwą/ID aktywności, w której padł) + logi z zegarka; (3) `GET /api/zegarek/rekordy` → zegarek łączy
-  z lokalnymi (max) i pokazuje datę i trening; (4) webapka: zakładka/karta „Rekordy” (ćwiczenie, kg × powt., 1RM,
-  data, link do treningu), jak „Rekordy osobiste” w Garmin Connect. Nazwy: Garmin ma nazwy FIT (np. BARBELL_BENCH_PRESS),
-  zegarek polskie z planu — mapowanie przez `cwiczenia_antka.json` / pole `garmin` planu.
+- [ ] **Apka siłowa — do dokończenia (stan 9.12 wieczór):** (1) wgrać na zegarek nowy `bin/silka.prg` (`zbuduj.ps1`,
+  kopia przez MTP: `Internal Storage\GARMIN\Apps`) — zegarek był odłączony; (2) Antek zgłosił „wywala z symulacji” —
+  nie odtworzone (scenariusz w symulatorze bez wyjątków), czekamy na opis kroku albo log z Debug Console; (3) beta
+  `.iq` wgrywa Antek na stronie deweloperskiej; (4) obejrzeć Dane → Rekordy na telefonie (nie widziane w przeglądarce).
+- [x] Rekordy siłowe zegarek ↔ Trener ↔ Garmin — zrobione 9.12 (patrz dziennik).
 - [ ] **Apka siłowa na fenixa (Connect IQ, `zegarek-silka/`).** Ustalone: własna watch-app (nie datafield), plan
   z Trenera przez makeWebRequest (bez slotów Workouts), łączenie/rozłączanie serii, powtórzenia z akcelerometru
   (~25 Hz; maszyny na nogi = ręczne +/−), RIR ze spadku prędkości/szarpania (kalibracja z odpowiedzi „ile jeszcze?”),
@@ -50,6 +42,13 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - Pomysły: plan vs wykonanie w analizach, power curve, FTP z testu, pływanie.
 
 ## Dziennik (najnowsze na górze; starsze: `archiwum/sesje-*.md`)
+- 2026-12-09 (3): **Rekordy siłowe + wdrożenie na Pi.** Tailscale SSH wymagał potwierdzenia (Antek zatwierdził link).
+  Pi: `silka_zegarek.py` + `web.py` (szczegóły treningu dla kalendarza; kopia ~/kopie/2026-12-09-zegarek-trening),
+  potem nowy `rekordy.py`, `web.py` (`/api/rekordy`, `/api/zegarek/rekordy`), `cykl.py` (krok 8: rekordy Garmina),
+  `static/app.js` (Dane → Rekordy); kopia ~/kopie/2026-12-09-rekordy, md5 zgodne, restart trener-web. Garmin ma
+  rekordy siłowe tylko jako „maks. ciężar” 5 bojów (typy 28–32, bez nazwy ćwiczenia): u Antka wyciskanie 30, przysiad
+  40, martwy 80, wiosłowanie 40 kg. Z historii serii Trener liczy 26 ćwiczeń (np. martwy 80×6 → 1RM 96, 06.11).
+  Zegarek: synchronizacja przy starcie, rekord w szczegółach ćwiczenia, data + trening w liście. Testy 13/13.
 - 2026-12-09 (2): **Apka siłowa: edytor pole po polu, kg co 0,25.** `EdycjaView`: jeden ekran na pole — powt. →
   kg setki → dziesiątki → jedności → po przecinku (.0/.25/.5/.75, z przeniesieniem) → RIR; skrót całości na dole,
   START / swipe w lewo / tap na skrócie = następne pole. `TreningView.kg` pokazuje 22.25; ramka kg na ekranie serii

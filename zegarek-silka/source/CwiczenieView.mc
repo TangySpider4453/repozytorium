@@ -151,6 +151,11 @@ class CwiczenieView extends WatchUi.View {
             }
         }
         var y = h * 0.22;
+        var rek = Rekordy.opis(c["n"] as String);
+        if (rek != null) {
+            Rys.dopasowany(dc, y, Graphics.FONT_XTINY, "rekord: " + rek, Rys.POMARANCZ, 0.8);
+            y += 22;
+        }
         if (wiersze.size() == 0) {
             Rys.tekst(dc, w / 2, y, Graphics.FONT_XTINY, "jeszcze bez serii", Rys.SZARY);
             y += 22;

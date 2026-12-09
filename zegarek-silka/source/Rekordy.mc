@@ -5,9 +5,10 @@ import Toybox.Time;
 import Toybox.Time.Gregorian;
 import Toybox.WatchUi;
 
-// Rekordy cwiczen na zegarku (Storage "rekordy"): nazwa -> [e1RM, kg, powt., "dd.mm.rrrr"]
+// Rekordy cwiczen na zegarku (Storage "rekordy"): nazwa -> [e1RM, kg, powt., "dd.mm.rrrr", trening]
 // (starszy zapis: sama liczba e1RM). e1RM = szacowany ciezar na 1 powtorzenie (wzor Epleya), wiec 60 kg x 10
-// i 70 kg x 5 da sie porownac. Zapis przy zapisie treningu (po poprawkach serii).
+// i 70 kg x 5 da sie porownac. Zapis przy zapisie treningu (po poprawkach serii). Synchronizacja z Trenerem
+// (GET /api/zegarek/rekordy: rekordy z calej historii serii w Garminie) przy starcie apki: lepszy wygrywa.
 module Rekordy {
     function wszystkie() as Dictionary {
         var r = Application.Storage.getValue("rekordy") as Dictionary or Null;
@@ -26,12 +27,46 @@ module Rekordy {
         return (v as Numeric).toFloat();
     }
 
-    function zapisz(nazwa as String, e as Float, kg as Float, r as Number) as Void {
+    function zapisz(nazwa as String, e as Float, kg as Float, r as Number, trening as String) as Void {
         var w = wszystkie();
         var i = Gregorian.info(Time.now(), Time.FORMAT_SHORT);
         w[nazwa] = [(e * 10).toNumber() / 10.0, kg, r,
-            Lang.format("$1$.$2$.$3$", [i.day.format("%02d"), (i.month as Number).format("%02d"), i.year])];
+            Lang.format("$1$.$2$.$3$", [i.day.format("%02d"), (i.month as Number).format("%02d"), i.year]), trening];
         Application.Storage.setValue("rekordy", w);
+    }
+
+    // rekordy z Trenera: biore te lepsze od moich (moje lepsze zostaja i i tak pojda do Trenera z logiem treningu)
+    function polacz(z as Dictionary) as Number {
+        var w = wszystkie();
+        var k = z.keys();
+        var ile = 0;
+        for (var i = 0; i < k.size(); i++) {
+            var n = k[i] as String;
+            var v = z[n];
+            if (!(v instanceof Array) || (v as Array).size() < 4) {
+                continue;
+            }
+            var e = ((v as Array)[0] as Numeric).toFloat();
+            var moj = e1rm(n);
+            if (moj == null || e > (moj as Float) + 0.05) {
+                w[n] = v;
+                ile++;
+            }
+        }
+        if (ile > 0) {
+            Application.Storage.setValue("rekordy", w);
+        }
+        return ile;
+    }
+
+    // jeden wiersz do szczegolow cwiczenia: "70 kg × 8 · 10.11.2026" albo null
+    function opis(nazwa as String) as String or Null {
+        var v = wszystkie()[nazwa];
+        if (!(v instanceof Array)) {
+            return null;
+        }
+        var a = v as Array;
+        return TreningView.kg(a[1]) + " kg × " + a[2] + " · " + a[3];
     }
 
     // ile kg ponad (+) / ponizej (-) rekordu przy r powtorzeniach; null = brak rekordu
@@ -67,7 +102,8 @@ class RekordyView extends WatchUi.View {
             if (v instanceof Array) {
                 var a = v as Array;
                 e = (a[0] as Numeric).toFloat();
-                opis = TreningView.kg(a[1]) + " kg × " + a[2] + " · 1RM " + e.format("%.0f") + " · " + a[3];
+                opis = TreningView.kg(a[1]) + " kg × " + a[2] + " · 1RM " + e.format("%.0f") + " · " + a[3]
+                    + (a.size() > 4 && a[4] != null && !"".equals(a[4]) ? " · " + a[4] : "");
             } else if (v != null) {
                 e = (v as Numeric).toFloat();
                 opis = "1RM ~" + e.format("%.0f") + " kg";

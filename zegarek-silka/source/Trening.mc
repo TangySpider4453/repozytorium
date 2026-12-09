@@ -764,7 +764,7 @@ class Trening {
                 var n = cwId(log[i]["x"] as Number)["n"] as String;
                 var b = Rekordy.e1rm(n);
                 if (b == null || e > (b as Float) + 0.05) {
-                    Rekordy.zapisz(n, e, (log[i]["kg"] as Numeric).toFloat(), log[i]["r"] as Number);
+                    Rekordy.zapisz(n, e, (log[i]["kg"] as Numeric).toFloat(), log[i]["r"] as Number, tytul);
                 }
             }
         }

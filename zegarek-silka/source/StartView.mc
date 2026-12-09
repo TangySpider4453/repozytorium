@@ -55,6 +55,7 @@ class StartView extends WatchUi.View {
                 stan = "";
                 Siec.zapamietajPlan(d);
             }
+            Siec.pobierzRekordy(method(:rekordy));       // po planie (jedno zapytanie naraz)
         } else {
             plan = Siec.planZPamieci();
             offline = plan != null;
@@ -65,6 +66,12 @@ class StartView extends WatchUi.View {
             stan = plan != null || brak != null ? "" : (kod == 401 ? "Zły token" : "Brak połączenia (" + kod + ")\nSTART: ponów");
         }
         WatchUi.requestUpdate();
+    }
+
+    function rekordy(kod as Number, dane as Dictionary or String or Null) as Void {
+        if (kod == 200 && dane instanceof Dictionary && (dane as Dictionary)["r"] instanceof Dictionary) {
+            Rekordy.polacz((dane as Dictionary)["r"] as Dictionary);
+        }
     }
 
     function poWysylce(ok as Number, zle as Number) as Void {

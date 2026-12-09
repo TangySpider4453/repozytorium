@@ -160,3 +160,9 @@ def cykl():
         silka_zegarek.wpisz_serie(g, db)
     except Exception:
         log.exception("serie z apki siłowej")
+    # 8) rekordy siłowe z Garmin Connect (raz dziennie albo po nowej siłce; reszta liczona z serii w locie)
+    try:
+        from . import rekordy
+        rekordy.odswiez_garmin(g, db)
+    except Exception:
+        log.exception("rekordy Garmina")

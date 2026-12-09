@@ -220,6 +220,19 @@ def api_zegarek_silka():
                               mimetype="application/json")
 
 
+@app.route("/api/zegarek/rekordy")
+def api_zegarek_rekordy():
+    from . import rekordy
+    return app.response_class(json.dumps(rekordy.dla_zegarka(db()), ensure_ascii=False, separators=(",", ":")),
+                              mimetype="application/json")
+
+
+@app.route("/api/rekordy")
+def api_rekordy():
+    from . import rekordy
+    return jsonify(rekordy.wszystkie(db()))
+
+
 @app.route("/api/zegarek/trening")
 def api_zegarek_trening():
     from . import silka_zegarek

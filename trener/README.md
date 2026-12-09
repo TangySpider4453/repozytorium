@@ -75,11 +75,16 @@ szacunek RIR, nagrywanie aktywności „trening siłowy” (lap = seria), log do
 - **Kalendarz → szczegóły:** tap na treningu w kalendarzu = `KalTreningView` (`GET /api/zegarek/trening?id=`):
   siłka = ćwiczenia (serie×powt., kg, przerwa / do tętna, MS) + **ZRÓB DZIŚ** (plan na ekran startu z dopiskiem
   „z kalendarza”, START zaczyna, Trener zalicza ten plan); rower/bieg = opis i kroki (czas, strefy, waty, tempo).
-- **Rekordy:** szacowany 1RM (Epley, `Trening.e1rm`) na ćwiczenie w Storage `rekordy` (`Rekordy.mc`: e1RM, kg, powt.,
-  data; zapis przy zapisie treningu, po poprawkach). W serii pod ciężarem „rekord +2.5” / „rek. -1.3” (ile kg ponad /
-  poniżej rekordu przy bieżących powt.), po serii lepszej niż wszystko wcześniej: „REKORD 1RM ~X kg” + wibracja.
-  Swipe z góry na dół na ekranie startu = lista rekordów (od najmocniejszego). Pierwszy trening danego ćwiczenia
-  tylko zapisuje rekord.
+- **Rekordy:** szacowany 1RM (Epley: kg × (1 + powt./30), powt. do 15) na ćwiczenie. Trener (`trener/rekordy.py`)
+  liczy je z całej historii serii w Garminie (`aktywnosci.szczegoly` → exerciseSets) i z logów zegarka (bez testów
+  z `plan_id` 0): najlepszy 1RM i najcięższa seria, z datą i treningiem; nazwy po polsku z `cwiczenia_antka.json`.
+  Oficjalne rekordy Garmina (`get_personal_record`, typy 28–32 = maks. ciężar: wyciskanie leżąc, nad głowę, przysiad,
+  martwy, wiosłowanie; wartość w g, bez nazwy ćwiczenia) pobiera krok 8 `cykl` raz dziennie / po nowej siłce do kv
+  `garmin_rekordy_silowe`. Webapka: Dane → **Rekordy** (`/api/rekordy`; sort najmocniejsze / najnowsze, stuknięcie =
+  trening). Zegarek: `GET /api/zegarek/rekordy` przy starcie (nazwy z planów −90…+21 dni i listy Antka → [1RM, kg,
+  powt., data, trening]), `Rekordy.polacz` bierze lepszy; własne rekordy zapisuje przy zapisie treningu (Storage
+  `rekordy`). W serii pod ciężarem „rekord +2.5” / „rek. -1.3”, po lepszej serii „REKORD 1RM ~X kg” + wibracja; swipe
+  w dół na starcie = lista rekordów z datą i treningiem; szczegóły ćwiczenia (strona serii) = „rekord: 70 kg × 8 · data”.
 - **Talerze:** w szczegółach ćwiczenia ze sztangą (nazwa „sztang…”, martwy bez hantli) strona 4: talerze na stronę
   gryfu 20 kg (25/20/15/10/5/2,5/1,25, kolory jak na siłowni). **Przerwa:** tap na czasie = +30 s.
 - **Przyciski:** **START** pauza + Wznów/Zapisz/Odrzuć; **BACK/LAP** koniec serii / start serii — tylko fizyczny
