@@ -1,0 +1,24 @@
+# Prezenty: archiwum dziennika
+- 2026-12-02 (4): Ludzik „mówi” (dymek, litera po literze) z pola `ludzik_mowi` (też w kafelku jako `mowi`, panel ma pole). Dzień 3: dymek „Antek kazał przekazać: Bukiet dla Ciebie 💐”, tytuł okienka „Dla Ciebie 💗”, filmik 4:14 (210 MB, h264, streaming 206 OK). Kopia ~/kopie/2026-12-02-mowa.
+- 2026-12-02 (3): Filmy: limit 600 MB, po wgraniu ffmpeg -c copy bez metadanych (GPS) + faststart, w apce 1. klatka (#t=0.1). Dzień 3 = filmik (głosówka przeniesiona na dzień 4). Kopia ~/kopie/2026-12-02-filmik.
+- 2026-12-02 (2): Głosówki (nagrywanie w panelu, odtwarzacz w okienku). Kopia ~/kopie/2026-12-02-glosowka.
+- 2026-12-02: Dzień 3 — ludzik-prezent z bukietem piwonii + motyw piwonie. Tekst dnia 3 czeka na Antka. Kopia ~/kopie/2026-12-02-ludzik.
+- 2026-12-01 (18): Zmieniacz czasu na dole w podglądach admina (◀ ▶ +7, kalendarz, 🔓 = wszystko odblokowane); dzień → `?ona=1&dzien=…` (jej widok na ten dzień, kluczyk zawsze). Kopia ~/kopie/2026-12-01-zegar.
+- 2026-12-01 (17): Kluczyk: obrót wg cos/sin, bok z 7 warstw (pełna grubość, bez podwójnego pierścienia). Dzień 1 poprawiony i ozdobiony emotkami, akapity. Kopia ~/kopie/2026-12-01-dzien1-ozdoby.
+- 2026-12-01 (16): Dzień 2 uzupełniony (🌸 „Kwitnące kaktusy”, 3 zdjęcia, ciekawostka, gra). Nowe pole „Ciekawostka” w apce i panelu. Kopia ~/kopie/2026-12-01-dzien2.
+- 2026-12-01 (15): ✕ przy każdym otwarciu w panelu (`POST /api/admin/otwarcie/usun {nr, czas}`), usuwa jedno konkretne. Kopia ~/kopie/2026-12-01-usun.
+- 2026-12-01 (14): Gra startuje z normalnym napisem i pełnym rozmiarem (maleje dopiero przy 1. stuknięciu), webapka bez zoomu (viewport user-scalable=no, touch-action, gesture*). Kopia ~/kopie/2026-12-01-zoom.
+- 2026-12-01 (13): Zaznaczanie zablokowane wszędzie (CSS * + selectstart/contextmenu w JS), kluczyk z grubością (warstwa boku, obrót przez zwężenie), bez ząbków. Reset (reset_nr=3). Kopia ~/kopie/2026-12-01-klucz3d.
+- 2026-12-01 (12): Bez zaznaczania tekstu (user-select: none, poza polami). Liczenie i push do Antka potwierdzone (05:47, Apple przyjął). Reset postępów (reset_nr=2).
+- 2026-12-01 (11): Druga naprawa liczenia: admin rozpoznawany po adresie, nie tylko po ciasteczku. Kopia ~/kopie/2026-12-01-licznik2.
+- 2026-12-01 (10): Naprawa liczenia otwarć (ciasteczko admina przy jej linku), reset postępów (reset_nr=1). Kopia ~/kopie/2026-12-01-licznik.
+- 2026-12-01 (9): Tryb testowy, „Pomiń”, kluczyk raz na dzień. Kopia ~/kopie/2026-12-01-podglady.
+- 2026-12-01 (8): Kłódka na przyszłych dniach + animacja kluczyka przy odblokowaniu. Kopia ~/kopie/2026-12-01-klodka.
+- 2026-12-01 (7): Gra „ucieka” dla dnia 2. Kopia ~/kopie/2026-12-01-gra.
+- 2026-12-01 (4): Panel jako apka z powiadomieniami i przejściem do otwarć. Kopia ~/kopie/2026-12-01-panel.
+- 2026-12-01 (5): „📊 Szczegóły i wykresy” (stuknięcie w kafelki otwarć): słupki na każdy dzień, ranking najczęściej/najrzadziej, wykres godzinowy, pory dnia, najszybsze otwarcie po odblokowaniu. Kopia ~/kopie/2026-12-01-wykresy.
+- 2026-12-01 (6): NAPRAWA push: VAPID `sub` był `http://…` (Funnel), Apple odrzucał wszystko (0 urządzeń) → `_vapid_sub()` daje `https://<host>`. Testy push z odliczaniem 3 s, komunikat o pushu do niej różowy, liczba błędów. Kopia ~/kopie/2026-12-01-push-fix.
+- 2026-12-01 (3): Galeria: licznik „1 / 2”, co 10 s lekkie „zajrzenie” do następnego zdjęcia (do pierwszego dotknięcia); strzałki usunięte na prośbę Antka. Literówki w dniu 1 poprawione. Kopia ~/kopie/2026-12-01-galeria2.
+- 2026-12-01 (2): Animacje (rozpakowanie, wejście okna, odblokowanie kafelka), odblokowanie o północy z odliczaniem, pełna historia otwarć w panelu. Wdrożone (kopia ~/kopie/2026-12-01-animacje).
+- 2026-12-01: Galeria kilku zdjęć, dzień 1 przygotowany, tryb „Zobacz jak u niej”, licznik jej otwarć z pushem do Antka. Wdrożone na Pi 04:59 (kopia ~/kopie/2026-12-01-galeria).
+- 2026-11-26: Zbudowana apka (start + kalendarz adwentowy + admin), wdrożona na Pi, Funnel :10000.
