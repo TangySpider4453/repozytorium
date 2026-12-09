@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
+  <iq:application entry="NawApp" id="76d4b5ff-8060-4d78-aec1-c198ad69cea9" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.2.0" name="@Strings.AppName" type="watch-app">
+    <iq:products>
+      <iq:product id="fenix7pro"/>
+      <iq:product id="edge530"/>
+      <iq:product id="edge830"/>
+      <iq:product id="edge1030"/>
+      <iq:product id="edge1030plus"/>
+      <iq:product id="edge540"/>
+      <iq:product id="edge840"/>
+      <iq:product id="edge850"/>
+      <iq:product id="edge1040"/>
+      <iq:product id="edge1050"/>
+    </iq:products>
+    <iq:permissions>
+      <iq:uses-permission id="Communications"/>
+      <iq:uses-permission id="PersistedContent"/>
+      <iq:uses-permission id="Positioning"/>
+    </iq:permissions>
+    <iq:languages>
+      <iq:language>eng</iq:language>
+    </iq:languages>
+    <iq:barrels/>
+  </iq:application>
+</iq:manifest>

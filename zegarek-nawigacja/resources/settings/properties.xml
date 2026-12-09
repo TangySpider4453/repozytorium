@@ -1,0 +1,8 @@
+<resources>
+    <!-- Wszystko wpisywane w telefonie (Connect IQ), nic w repo -->
+    <properties>
+        <property id="cel" type="string"></property>
+        <property id="kanal" type="string"></property>
+        <property id="serwer" type="string"></property>
+    </properties>
+</resources>

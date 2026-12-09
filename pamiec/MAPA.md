@@ -20,6 +20,7 @@ bez zgody. Więcej: [tematy/uzytkownik.md](tematy/uzytkownik.md).
 | portal, bot, telefon, token Claude, zdrowie, NAS, usługi/timery | [tematy/serwer.md](tematy/serwer.md) | `SERWER.md` |
 | Trener: stan, otwarte, dziennik | [tematy/trener.md](tematy/trener.md) | `trener/README.md` |
 | Trener: reguły planu, dieta, wygląd/iOS (przed zmianą kodu) | [tematy/trener-ustalenia.md](tematy/trener-ustalenia.md) | — |
+| Nawiguj do: cel z Map (Google/Apple/Waze) na zegarek/Edge | [tematy/nawigacja.md](tematy/nawigacja.md) | `zegarek-nawigacja/README.md` |
 | nauka, sprawdziany, Mobidziennik | [tematy/nauka.md](tematy/nauka.md) | `PLAN.md` |
 | progres sylwetki | [tematy/progres.md](tematy/progres.md) | `PROGRES.md` |
 | łazik | [tematy/lazik.md](tematy/lazik.md) | `lazik/LAZIK.md` |

@@ -1,0 +1,13 @@
+<resources>
+    <settings>
+        <setting propertyKey="@Properties.cel" title="@Strings.UstawCel">
+            <settingConfig type="alphaNumeric"/>
+        </setting>
+        <setting propertyKey="@Properties.kanal" title="@Strings.UstawKanal" prompt="@Strings.UstawKanalPodp">
+            <settingConfig type="alphaNumeric"/>
+        </setting>
+        <setting propertyKey="@Properties.serwer" title="@Strings.UstawSerwer">
+            <settingConfig type="alphaNumeric"/>
+        </setting>
+    </settings>
+</resources>

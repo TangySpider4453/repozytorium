@@ -1,0 +1,106 @@
+import Toybox.Lang;
+import Toybox.Test;
+
+// Testy parsera celu (.\zbuduj.ps1 -Testy)
+(:test)
+class TPom {
+    static function blisko(c as Dictionary or Null, la as Double, lo as Double, log as Test.Logger, opis as String) as Boolean {
+        if (c == null || c["la"] == null) {
+            log.error(opis + ": brak wspolrzednych, wynik " + c);
+            return false;
+        }
+        var ok = ((c["la"] as Double) - la).abs() < 0.0005 && ((c["lo"] as Double) - lo).abs() < 0.0005;
+        if (!ok) {
+            log.error(opis + ": " + c["la"] + "," + c["lo"] + " (oczekiwano " + la + "," + lo + ")");
+        }
+        return ok;
+    }
+
+    static function nazwa(c as Dictionary or Null, n as String or Null, log as Test.Logger, opis as String) as Boolean {
+        var w = c != null ? c["n"] : null;
+        var ok = (n == null && w == null) || (n != null && w != null && (w as String).equals(n));
+        if (!ok) {
+            log.error(opis + ": nazwa '" + w + "' (oczekiwano '" + n + "')");
+        }
+        return ok;
+    }
+}
+
+(:test)
+function testGoogle(log as Test.Logger) as Boolean {
+    var c = Cel.parsuj("https://www.google.com/maps/place/Pa%C5%82ac+Kultury+i+Nauki/@52.2318,21.0060,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d52.231838!4d21.005995!16s");
+    var ok = TPom.blisko(c, 52.231838d, 21.005995d, log, "google place");
+    ok = TPom.nazwa(c, "Pałac Kultury i Nauki", log, "google nazwa") && ok;
+    var d = Cel.parsuj("https://www.google.com/maps/dir/?api=1&destination=50.0614%2C19.9366&travelmode=driving");
+    ok = TPom.blisko(d, 50.0614d, 19.9366d, log, "google dir") && ok;
+    var e = Cel.parsuj("https://maps.google.com/?q=54.3520,18.6466");
+    ok = TPom.blisko(e, 54.352d, 18.6466d, log, "google q") && ok;
+    // skrocony link z nazwa i adresem (iPhone: Udostepnij) -> zapytanie do OSM
+    var f = Cel.parsuj("Biedronka\nul. Prosta 12, 00-850 Warszawa\nhttps://maps.app.goo.gl/AbCdEf123");
+    if (f == null || f["q"] == null || (f["q"] as String).find("Prosta 12") == null) {
+        log.error("skrocony google: " + f);
+        ok = false;
+    }
+    ok = TPom.nazwa(f, "Biedronka", log, "skrocony nazwa") && ok;
+    return ok;
+}
+
+(:test)
+function testApple(log as Test.Logger) as Boolean {
+    var a = Cel.parsuj("https://maps.apple.com/place?coordinate=52.4064,16.9252&name=Stary%20Rynek&address=Pozna%C5%84");
+    var ok = TPom.blisko(a, 52.4064d, 16.9252d, log, "apple nowy");
+    ok = TPom.nazwa(a, "Stary Rynek", log, "apple nazwa") && ok;
+    var b = Cel.parsuj("http://maps.apple.com/?ll=51.1079,17.0385&q=Rynek");
+    ok = TPom.blisko(b, 51.1079d, 17.0385d, log, "apple ll") && ok;
+    ok = TPom.nazwa(b, "Rynek", log, "apple q") && ok;
+    var c = Cel.parsuj("http://maps.apple.com/?address=Marsza%C5%82kowska+1,Warszawa");
+    if (c == null || c["q"] == null || (c["q"] as String).find("Marszałkowska") == null) {
+        log.error("apple adres: " + c);
+        ok = false;
+    }
+    return ok;
+}
+
+(:test)
+function testWazeITekst(log as Test.Logger) as Boolean {
+    var a = Cel.parsuj("https://ul.waze.com/ul?ll=50.06143%2C19.93658&navigate=yes&zoom=17");
+    var ok = TPom.blisko(a, 50.06143d, 19.93658d, log, "waze ll");
+    // geohash u2yhvdp = okolice Krakowa (50.06, 19.94)
+    var b = Cel.parsuj("Jedź ze mną: https://waze.com/ul/hu2yhvdpyz");
+    if (b == null || b["la"] == null || ((b["la"] as Double) - 50.06).abs() > 0.05 || ((b["lo"] as Double) - 19.94).abs() > 0.05) {
+        log.error("waze geohash: " + b);
+        ok = false;
+    }
+    var c = Cel.parsuj("Dom | 52.2297, 21.0122");
+    ok = TPom.blisko(c, 52.2297d, 21.0122d, log, "tekst") && ok;
+    ok = TPom.nazwa(c, "Dom", log, "tekst nazwa") && ok;
+    var d = Cel.parsuj("-33.8568 151.2153");
+    ok = TPom.blisko(d, -33.8568d, 151.2153d, log, "ujemne") && ok;
+    ok = TPom.nazwa(d, null, log, "bez nazwy") && ok;
+    // kod pocztowy i numer domu to nie wspolrzedne
+    var e = Cel.parsuj("ul. Prosta 12, 00-850 Warszawa");
+    if (e == null || e["la"] != null || e["q"] == null) {
+        log.error("adres jako wsp: " + e);
+        ok = false;
+    }
+    if (Cel.parsuj("") != null || Cel.parsuj("https://maps.app.goo.gl/x") != null) {
+        log.error("pusty / sam skrocony link powinien dac null");
+        ok = false;
+    }
+    return ok;
+}
+
+(:test)
+function testDystans(log as Test.Logger) as Boolean {
+    // Warszawa - Krakow ~252 km
+    var d = Cel.dystans(52.2297d, 21.0122d, 50.0614d, 19.9366d);
+    var ok = d > 250000 && d < 254000;
+    if (!ok) {
+        log.error("dystans " + d);
+    }
+    if (!Cel.dystansTekst(456.0d).equals("450 m") || !Cel.dystansTekst(3240.0d).equals("3.2 km")) {
+        log.error("tekst " + Cel.dystansTekst(456.0d) + " / " + Cel.dystansTekst(3240.0d));
+        ok = false;
+    }
+    return ok;
+}
