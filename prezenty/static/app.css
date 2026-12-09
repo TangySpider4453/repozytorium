@@ -658,3 +658,126 @@ body:has(.otwieranie) .zegar, body:has(#okno:not(.ukryte)) .zegar { display: non
 .list-tresc p { margin: 0; font: 600 23px/32px "Caveat", "Segoe Print", cursive; color: #3b1a20; }
 .list-podpis { margin: 10px 0 0; text-align: right; font: 700 28px/1.2 "Caveat", cursive; color: #a3112b; min-height: 1.2em; transform: rotate(-4deg); }
 .list.czyta .list-podpis { opacity: 0; }
+
+/* ---------------------------------------------------------------- zabawy dnia (pole `zabawa`) */
+.zabawa { margin: 4px 0 22px; padding: 14px 12px 16px; border-radius: 24px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .1); }
+.zab-scena { position: relative; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.zab-hint { min-height: 22px; margin: 10px 0 0; font-size: 15px; opacity: .8; }
+.zab-napis { margin: 12px 0 2px; padding: 16px; border-radius: 18px; background: rgba(255, 255, 255, .1); border: 1px solid rgba(233, 196, 125, .4);
+  white-space: pre-line; font-size: 17px; line-height: 1.5; }
+.zab-napis::first-line { font-weight: 700; font-size: 19px; }
+
+/* ⛄ bałwan */
+.zab-balwan .zab-scena { height: 350px; cursor: pointer; overflow: hidden; border-radius: 18px; }
+.bal-ziemia { position: absolute; left: -15%; right: -15%; bottom: -46px; height: 96px; border-radius: 50%; background: linear-gradient(#fff, #d6e8f8);
+  box-shadow: 0 -4px 22px rgba(255, 255, 255, .3); }
+.bal { position: absolute; left: 50%; bottom: 26px; width: 160px; height: 250px; margin-left: -80px; }
+.bal > * { position: absolute; display: block; opacity: 0; }
+.bal > .jest { opacity: 1; }
+.bal .b { border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff 0 38%, #e6f0fa 66%, #b7cde5); box-shadow: inset -6px -8px 14px rgba(110, 145, 190, .35); }
+.bal .k1 { width: 124px; height: 120px; left: 18px; bottom: 0; }
+.bal .k2 { width: 92px; height: 88px; left: 34px; bottom: 100px; }
+.bal .k3 { width: 66px; height: 64px; left: 47px; bottom: 178px; }
+.b-oczy { left: 67px; top: 27px; width: 7px; height: 7px; border-radius: 50%; background: #222; box-shadow: 18px 0 #222; }
+.b-usta { left: 69px; top: 46px; width: 22px; height: 9px; border-bottom: 4px dotted #333; border-radius: 0 0 50% 50%; }
+.b-nos { left: 79px; top: 36px; width: 0; height: 0; border-top: 5px solid transparent; border-bottom: 5px solid transparent; border-left: 26px solid #f07a1a; transform-origin: left center; }
+.b-szal { left: 45px; top: 62px; width: 70px; height: 13px; border-radius: 7px; background: repeating-linear-gradient(90deg, #c8102e 0 10px, #fff 10px 14px); }
+.b-szal::after { content: ""; position: absolute; right: 9px; top: 8px; width: 13px; height: 38px; border-radius: 3px 3px 5px 5px; transform: rotate(9deg);
+  background: repeating-linear-gradient(180deg, #c8102e 0 10px, #fff 10px 14px); }
+.b-guz { left: 77px; top: 90px; width: 7px; height: 7px; border-radius: 50%; background: #222; box-shadow: 0 18px #222, 0 36px #222; }
+.b-reka { top: 100px; width: 62px; height: 5px; border-radius: 3px; background: #6b4423; }
+.b-reka::after { content: ""; position: absolute; top: -5px; width: 16px; height: 4px; border-radius: 2px; background: #6b4423; }
+.b-reka.l { left: -16px; transform-origin: right center; rotate: 24deg; }
+.b-reka.l::after { left: 4px; transform: rotate(35deg); }
+.b-reka.p { left: 114px; transform-origin: left center; rotate: -28deg; }
+.b-reka.p::after { right: 4px; transform: rotate(-35deg); }
+.b-kap { left: 52px; top: -34px; font-size: 50px; line-height: 1; rotate: -8deg; }
+.zywy .b-reka.p { animation: balMacha .55s ease-in-out infinite alternate; }
+@keyframes balMacha { from { rotate: -18deg; } to { rotate: -52deg; } }
+.b-dymek { position: absolute; left: 50%; top: 6px; padding: 7px 12px; border-radius: 16px; background: #fff; color: #0b1a33; font-weight: 700; font-size: 15px;
+  white-space: nowrap; opacity: 0; transform: translateX(-50%) scale(.3); transition: .45s cubic-bezier(.3, 1.5, .5, 1); }
+.b-dymek::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: #fff; }
+.zywy .b-dymek { opacity: 1; transform: translateX(-50%); }
+
+/* 🃏 memory */
+.mem-siatka { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.mem-karta { aspect-ratio: 3 / 4; border: 0; padding: 0; background: none; perspective: 600px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mem-in { display: block; position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .45s cubic-bezier(.3, 1.2, .5, 1); }
+.mem-karta.odkryta .mem-in { transform: rotateY(180deg); }
+.mem-tyl, .mem-przod { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 12px; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.mem-tyl { background: repeating-linear-gradient(45deg, #7a1f3d 0 8px, #8e2a4b 8px 16px); border: 2px solid rgba(233, 196, 125, .6); font-size: 20px; }
+.mem-przod { transform: rotateY(180deg); background: #f7efe4; border: 2px solid #e9c47d; font-size: 34px; }
+.mem-karta.para .mem-przod { background: #fff6dc; box-shadow: 0 0 0 2px #e9c47d, 0 0 16px rgba(233, 196, 125, .75); }
+
+/* ☕ kakao */
+.zab-kakao .zab-scena { height: 345px; }
+.kak-kubek { position: absolute; left: 50%; top: 150px; width: 140px; height: 130px; margin-left: -80px; }
+.kak-wnetrze { position: absolute; inset: 0; overflow: hidden; border-radius: 8px 8px 42px 42px; background: rgba(255, 255, 255, .08);
+  border: 3px solid rgba(255, 255, 255, .6); box-shadow: inset 0 0 22px rgba(255, 255, 255, .15); }
+.kak-plyn { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: linear-gradient(#a3683d, #5a3018); box-shadow: inset 0 5px 0 rgba(255, 215, 175, .3); }
+.kak-ucho { position: absolute; right: -36px; top: 24px; width: 40px; height: 62px; border: 9px solid rgba(255, 255, 255, .6); border-left: 0; border-radius: 0 32px 32px 0; }
+.kak-pianka { position: absolute; width: 22px; height: 17px; border-radius: 6px; background: linear-gradient(#fff, #ffe1ea); box-shadow: 0 2px 3px rgba(0, 0, 0, .25); }
+.kak-dzbanek { position: absolute; top: 30px; left: calc(50% + 6px); width: 74px; height: 54px; border-radius: 22px 22px 28px 28px;
+  background: linear-gradient(#f4ebff, #c6b2e3); transform-origin: 80% 80%; transition: transform .3s, opacity .45s; }
+.kak-dzbanek::before { content: ""; position: absolute; left: -26px; top: 16px; width: 34px; height: 11px; border-radius: 6px 3px 3px 6px; background: #d5c4ec;
+  transform: rotate(-28deg); transform-origin: right center; }
+.kak-dzbanek::after { content: ""; position: absolute; left: 50%; top: -8px; width: 14px; height: 10px; margin-left: -7px; border-radius: 7px 7px 2px 2px; background: #b5a0d4; }
+.kak-dzbanek.leje { transform: rotate(-24deg); }
+.kak-dzbanek.precz { opacity: 0; transform: translate(50px, -30px) rotate(12deg); }
+.kak-strumien { position: absolute; left: calc(50% - 19px); top: 78px; width: 6px; height: 0; border-radius: 3px; background: linear-gradient(#8a5230, #6b3a1d); opacity: 0; transition: opacity .12s; }
+.kak-strumien.leje { opacity: 1; }
+.kak-btn { position: absolute; left: 0; right: 0; bottom: 0; width: fit-content; margin: 0 auto; touch-action: none; -webkit-user-select: none; user-select: none; }
+.kak-para { position: absolute; left: calc(50% - 75px); top: 26px; width: 130px; height: 120px; overflow: visible; }
+.kak-para path { fill: none; stroke-linecap: round; }
+.kak-dym { stroke: rgba(255, 255, 255, .5); stroke-width: 5; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+.para .kak-dym { animation: kakDym 2.4s ease-out infinite; }
+.para .kak-dym.d2 { animation-delay: .7s; }
+@keyframes kakDym { 0% { stroke-dashoffset: 1; opacity: 0; } 25% { opacity: .9; } 100% { stroke-dashoffset: -1; opacity: 0; } }
+.kak-serce { stroke: #ffd1dc; stroke-width: 3.5; stroke-dasharray: 1; stroke-dashoffset: 1; fill: rgba(255, 140, 175, 0); opacity: 0; }
+.para .kak-serce { animation: kakSerce 2.2s 1s ease forwards; }
+@keyframes kakSerce { 0% { opacity: 1; } 60% { opacity: 1; stroke-dashoffset: 0; fill: rgba(255, 140, 175, 0); } 100% { opacity: 1; stroke-dashoffset: 0; fill: rgba(255, 140, 175, .45); filter: drop-shadow(0 0 8px rgba(255, 170, 200, .8)); } }
+
+/* ✨ gwiazdozbiór */
+.nieb { position: relative; aspect-ratio: 300 / 280; border-radius: 18px; overflow: hidden;
+  background: radial-gradient(80% 60% at 72% 8%, rgba(120, 100, 210, .35), transparent 70%), linear-gradient(180deg, #0a0820, #1b1240 70%, #2a1a4f); }
+.nieb svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nieb-tlo circle { fill: #fff; opacity: .6; animation: niebMigot 3s ease-in-out infinite alternate; }
+@keyframes niebMigot { to { opacity: .15; } }
+.nieb-linie line { stroke: #ffe9a8; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 1; filter: drop-shadow(0 0 4px rgba(255, 233, 168, .9)); }
+.nieb-serce { fill: rgba(255, 120, 170, 0); transition: fill 1.2s; }
+.nieb.serce .nieb-serce { fill: rgba(255, 120, 170, .3); }
+.gw { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border: 0; padding: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.gw i { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #cfd3ff; box-shadow: 0 0 6px 2px rgba(200, 205, 255, .6); transition: .3s; }
+.gw span { position: absolute; left: 27px; top: 3px; font-size: 11px; font-weight: 700; color: rgba(255, 255, 255, .6); transition: opacity .3s; }
+.gw.nast i { animation: gwNast 1s ease-in-out infinite; }
+@keyframes gwNast { 50% { transform: scale(1.9); background: #fff3c4; box-shadow: 0 0 14px 6px rgba(255, 233, 168, .9); } }
+.gw.zap i { width: 11px; height: 11px; margin: -5.5px; background: #fff3c4; box-shadow: 0 0 12px 5px rgba(255, 233, 168, .85); }
+.gw.zap span { opacity: 0; }
+.nieb.serce .gw i { animation: gwBije 1.2s ease-in-out infinite; }
+@keyframes gwBije { 50% { transform: scale(1.45); } }
+.spadajaca { position: absolute; left: 88%; top: 10%; width: 120px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, #fff, rgba(255, 255, 255, 0));
+  transform-origin: left center; opacity: 0; transform: rotate(-29deg); }
+.spadajaca::before { content: ""; position: absolute; left: -3px; top: -2px; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px 4px rgba(255, 255, 255, .8); }
+.nieb.spada .spadajaca { animation: spada 1.3s .2s ease-in forwards; }
+@keyframes spada { 0% { opacity: 0; transform: translate(0, 0) rotate(-29deg); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(-240px, 135px) rotate(-29deg); } }
+
+/* 🎄 choinka */
+.choin { position: relative; width: min(100%, 250px); margin: 0 auto; aspect-ratio: 200 / 240; }
+.choin svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.choin .sw { fill: #3d4a44; }
+.choin.swieci .sw { animation: swiatelko 1.4s ease-in-out infinite alternate; }
+.choin.swieci .sw.c0 { fill: #ffd36b; } .choin.swieci .sw.c1 { fill: #ff6b8b; } .choin.swieci .sw.c2 { fill: #7ad7ff; } .choin.swieci .sw.c3 { fill: #c3ff8f; }
+.choin.swieci svg { filter: drop-shadow(0 0 10px rgba(255, 220, 140, .35)); }
+@keyframes swiatelko { from { opacity: 1; } to { opacity: .3; } }
+.bomb { position: absolute; width: 11%; aspect-ratio: 1; margin: -5.5% 0 0 -5.5%; border-radius: 50%; box-shadow: 0 2px 4px rgba(0, 0, 0, .35);
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, .85) 0 8%, transparent 32%), var(--k); }
+.bomb::before { content: ""; position: absolute; left: 50%; top: -14%; width: 32%; height: 20%; margin-left: -16%; border-radius: 2px; background: #c9954a; }
+.choin-gw { position: absolute; left: 50%; top: 8.5%; width: 44px; height: 44px; margin: -22px 0 0 -22px; font-size: 36px; line-height: 44px; text-align: center; font-style: normal; }
+.choin.swieci .choin-gw { filter: drop-shadow(0 0 10px #ffe9a8); animation: gwBije 1.2s ease-in-out infinite; }
+.tacka { display: flex; justify-content: center; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
+.tacka button { width: 34px; height: 34px; border: 0; padding: 0; border-radius: 50%; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, .85) 0 8%, transparent 32%), var(--k); box-shadow: 0 2px 4px rgba(0, 0, 0, .35); }
+.tacka .t-gw { background: none; box-shadow: none; font-size: 28px; line-height: 34px; opacity: .3; filter: grayscale(1); transition: .3s; }
+.tacka .t-gw.gotowa { opacity: 1; filter: none; animation: gwBije 1s ease-in-out infinite; }
+.tacka .uzyta { visibility: hidden; }
+.zab-kakao.skonczona .zab-scena { height: 292px; transition: height .4s; }

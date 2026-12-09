@@ -528,6 +528,289 @@ function ustawList(d, nr) {
   };
 }
 
+// ---------------------------------------------------------------- zabawy dnia: pole `zabawa` (balwan | memory | kakao | gwiazdy | choinka) + `zabawa_napis` na koniec
+const ZABAWY = {};
+const doKarty = el => {                                  // przewija tylko kartę okienka, żeby było widać el
+  const karta = $(".okno-karta"), r = el.getBoundingClientRect(), kr = karta.getBoundingClientRect();
+  if (r.bottom > kr.bottom - 30) karta.scrollBy({ top: r.bottom - kr.bottom + 40, behavior: "smooth" });
+};
+function ustawZabawe(d, nr) {
+  const w = $("#okno-zab"), gra = ZABAWY[d.zabawa];
+  w._tok = {};                                           // stara zabawa (inne okienko) przestaje działać
+  w.getAnimations({ subtree: true }).forEach(a => a.cancel());
+  w.className = gra ? `zabawa zab-${d.zabawa}` : "zabawa ukryte";
+  w.innerHTML = gra ? `<div class="zab-scena"></div><p class="zab-hint"></p><div class="zab-napis ukryte"></div>` : "";
+  if (!gra) return;
+  const tok = w._tok, klucz = `zabawa_${S.adwent.rok}_${nr}`, napis = w.querySelector(".zab-napis"), hint = w.querySelector(".zab-hint");
+  gra({
+    d, scena: w.querySelector(".zab-scena"),
+    zywa: () => w._tok === tok,
+    hint: t => { hint.textContent = t; },
+    gotowe: !S.test && !S.podglad && !!localStorage.getItem(klucz),   // już raz skończona: od razu stan końcowy
+    koniec(kolory, cicho) {
+      if (w._tok !== tok) return;
+      w.classList.add("skonczona");
+      if (d.zabawa_napis) {
+        napis.textContent = d.zabawa_napis; napis.classList.remove("ukryte");
+        if (!cicho) {
+          napis.animate([{ opacity: 0, transform: "translateY(14px) scale(.95)" }, { opacity: 1, transform: "none" }], { duration: 650, easing: "cubic-bezier(.2,.8,.3,1)" });
+          setTimeout(() => doKarty(napis), 300);
+        }
+      }
+      if (cicho) return;
+      navigator.vibrate?.([30, 60, 30]);
+      konfetti(kolory);
+      if (!S.test && !S.podglad) localStorage.setItem(klucz, "1");
+    },
+  });
+}
+
+// ⛄ bałwan: każde stuknięcie dokłada kawałek
+ZABAWY.balwan = z => {
+  z.scena.innerHTML = `<div class="bal-ziemia"></div><div class="bal">
+      <i class="b k1"></i><i class="b k2"></i><i class="b k3"></i><i class="b-guz"></i><i class="b-oczy"></i><i class="b-usta"></i>
+      <i class="b-nos"></i><i class="b-szal"></i><i class="b-reka l"></i><i class="b-reka p"></i><i class="b-kap">🎩</i></div>
+    <div class="b-dymek">Cześć, Tosiu! 👋</div>`;
+  const pop = [{ transform: "scale(0)" }, { transform: "scale(1.25)", offset: .6 }, { transform: "scale(1)" }];
+  const spad = [{ transform: "translateY(-240px)" }, { transform: "translateY(0) scale(1.08, .86)", offset: .75 }, { transform: "none" }];
+  const kroki = [                                        // [co, podpowiedź po, animacja, czas]
+    [".k1", "Teraz środek ☝️", [{ transform: "translateX(-200px) rotate(-420deg) scale(.3)" }, { transform: "translateX(6px) rotate(6deg) scale(1)", offset: .85 }, { transform: "none" }], 900],
+    [".k2", "I głowa! 🙂", spad, 600],
+    [".k3", "Oczy i uśmiech 👀", spad, 600],
+    [".b-oczy,.b-usta", "Marchewka 🥕", pop, 400],
+    [".b-nos", "Szalik, żeby nie zmarzł 🧣", [{ transform: "scaleX(0)" }, { transform: "scaleX(1.3)", offset: .7 }, { transform: "scaleX(1)" }], 450],
+    [".b-szal", "Guziki ⚫", [{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 -40% -200% 0)" }], 500],
+    [".b-guz", "Kapelusz 🎩", pop, 400],
+    [".b-kap", "I rączki 🙌", [{ transform: "translateY(-180px) rotate(-260deg)" }, { transform: "translateY(4px) rotate(-6deg)", offset: .8 }, { transform: "none" }], 850],
+    [".b-reka", "", pop, 450],
+  ];
+  const pokaz = (k, anim) => z.scena.querySelectorAll(k[0]).forEach(e => {
+    e.classList.add("jest");
+    if (anim) e.animate(k[2], { duration: k[3], easing: "cubic-bezier(.3,1.1,.5,1)" });
+  });
+  if (z.gotowe) { kroki.forEach(k => pokaz(k, false)); z.scena.classList.add("zywy"); return z.koniec(null, true); }
+  z.hint("Stuknij w śnieg, żeby ulepić pierwszą kulę ❄️");
+  let i = 0, zajete = false;
+  z.scena.onclick = async () => {
+    if (zajete || i >= kroki.length) return;
+    zajete = true;
+    const k = kroki[i++];
+    navigator.vibrate?.(15);
+    pokaz(k, true);
+    z.hint(k[1]);
+    await czekaj(Math.min(k[3], 450));
+    zajete = false;
+    if (i < kroki.length) return;
+    await czekaj(450); if (!z.zywa()) return;
+    z.scena.classList.add("zywy");
+    await czekaj(1000); if (!z.zywa()) return;
+    z.koniec(["#ffffff", "#d9efff", "#8cc4f0", "#f07a1a", "#c8102e"]);
+  };
+};
+
+// 🃏 memory: pary z `zabawa_pary` (linia = "emoji opis")
+ZABAWY.memory = z => {
+  const pary = String(z.d.zabawa_pary || "❤️ Para!\n⛄ Para!\n🎄 Para!\n🍪 Para!\n☕ Para!\n🎁 Para!").split("\n").map(l => l.trim()).filter(Boolean)
+    .slice(0, 8).map(l => { const [e, ...r] = l.split(" "); return { e, opis: r.join(" ") }; });
+  const n = pary.length, talia = [...pary.keys(), ...pary.keys()];
+  for (let i = talia.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [talia[i], talia[j]] = [talia[j], talia[i]]; }
+  z.scena.innerHTML = `<div class="mem-siatka">${talia.map(k => `<button class="mem-karta" type="button" data-k="${k}"><span class="mem-in">
+    <span class="mem-tyl">💗</span><span class="mem-przod">${esc(pary[k].e)}</span></span></button>`).join("")}</div>`;
+  const karty = [...z.scena.querySelectorAll(".mem-karta")];
+  if (z.gotowe) { karty.forEach(c => c.classList.add("odkryta", "para")); z.hint("Wszystkie pary znalezione 🏆"); return z.koniec(null, true); }
+  z.hint("Odkrywaj po dwie karty i szukaj par 👆");
+  let pierwsza = null, blok = false, ruchy = 0, znal = 0;
+  karty.forEach(c => c.onclick = async () => {
+    if (blok || c.classList.contains("odkryta")) return;
+    c.classList.add("odkryta"); navigator.vibrate?.(8);
+    if (!pierwsza) { pierwsza = c; return; }
+    const a = pierwsza; pierwsza = null; ruchy++; blok = true;
+    if (a.dataset.k !== c.dataset.k) {
+      z.hint(`Pudło 🙈 Ruchy: ${ruchy} · Pary: ${znal}/${n}`);
+      await czekaj(850);
+      a.classList.remove("odkryta"); c.classList.remove("odkryta");
+      blok = false; return;
+    }
+    znal++;
+    await czekaj(380);
+    [a, c].forEach(x => { x.classList.add("para"); x.animate([{ transform: "scale(1)" }, { transform: "scale(1.14)" }, { transform: "scale(1)" }], { duration: 420, easing: "ease-out" }); });
+    navigator.vibrate?.([15, 40, 15]);
+    z.hint(pary[c.dataset.k].opis || "Para! ✨");
+    blok = false;
+    if (znal < n) return;
+    await czekaj(1800); if (!z.zywa()) return;
+    z.hint(`Wszystkie pary w ${ruchy} ${odmiana(ruchy, "ruchu", "ruchach", "ruchach")}! 🏆`);
+    z.koniec(["#e9c47d", "#ff6b9d", "#ffffff", "#c8102e", "#f3d595"]);
+  });
+};
+
+// ☕ kakao: przytrzymaj = nalewa, potem pianki, z pary robi się serce
+ZABAWY.kakao = z => {
+  z.scena.innerHTML = `<svg class="kak-para" viewBox="0 0 120 110" aria-hidden="true">
+      <path class="kak-dym d1" pathLength="1" d="M42 104 C30 84 52 72 40 54 C30 40 46 30 40 14"/>
+      <path class="kak-dym d2" pathLength="1" d="M78 104 C90 84 68 72 80 54 C90 40 74 30 80 14"/>
+      <path class="kak-serce" pathLength="1" d="M60 98 C22 72 12 44 32 32 C46 24 57 32 60 44 C63 32 74 24 88 32 C108 44 98 72 60 98Z"/></svg>
+    <div class="kak-dzbanek"></div><i class="kak-strumien"></i>
+    <div class="kak-kubek"><div class="kak-wnetrze"><i class="kak-plyn"></i></div><i class="kak-ucho"></i></div>
+    <button class="przycisk kak-btn" type="button">☕ Przytrzymaj, żeby nalać</button>`;
+  const q = s => z.scena.querySelector(s), btn = q(".kak-btn"), plyn = q(".kak-plyn"), strumien = q(".kak-strumien"), dzb = q(".kak-dzbanek"), kubek = q(".kak-kubek");
+  const GORA = 150, WYS = 130, CEL = 90, PIANKI = 5;
+  let poz = 0, leje = false, faza = 0, pianki = 0, tFazy = 0;
+  const ustaw = () => { plyn.style.height = poz + "%"; strumien.style.height = Math.max(0, GORA + WYS * (1 - poz / 100) - 78) + "px"; };
+  const pianka = (x, anim) => {
+    const p = document.createElement("i"); p.className = "kak-pianka";
+    p.style.left = x + "%"; p.style.top = (WYS * (1 - poz / 100) - 9) + "px"; p.style.rotate = (Math.random() * 40 - 20 | 0) + "deg";
+    kubek.appendChild(p);
+    if (anim) p.animate([{ transform: "translateY(-170px)" }, { transform: "translateY(6px)", offset: .7 }, { transform: "translateY(-3px)", offset: .85 }, { transform: "none" }],
+      { duration: 700, easing: "ease-in" });
+  };
+  const para = () => { z.scena.classList.add("para"); btn.classList.add("ukryte"); dzb.classList.add("precz"); };
+  if (z.gotowe) { poz = CEL + 2; ustaw(); [18, 36, 52, 66, 30].forEach(x => pianka(x)); para(); return z.koniec(null, true); }
+  z.hint("Kubek czeka… nalej do pełna ☕");
+  let tPop = 0;
+  const krok = t => {
+    if (!leje || !z.zywa()) return;
+    poz = Math.min(100, poz + Math.min(50, t - (tPop || t)) * .042); tPop = t; ustaw();   // ~2 s do pełna, niezależnie od fps
+    if (poz >= CEL) return stop();
+    requestAnimationFrame(krok);
+  };
+  const stop = () => {
+    if (!leje) return;
+    leje = false; dzb.classList.remove("leje"); strumien.classList.remove("leje");
+    if (poz >= CEL) {
+      faza = 1; tFazy = Date.now(); navigator.vibrate?.([20, 30, 20]);
+      z.hint("Idealnie! 👌 Teraz pianki");
+      btn.textContent = `☁️ Dorzuć piankę (0/${PIANKI})`;
+      dzb.classList.add("precz");
+    } else z.hint("Jeszcze trochę… przytrzymaj dłużej 👆");
+  };
+  btn.onpointerdown = e => {
+    if (faza !== 0) return;
+    e.preventDefault(); btn.setPointerCapture?.(e.pointerId);
+    leje = true; dzb.classList.add("leje"); strumien.classList.add("leje");
+    z.hint("Leję… ☕"); navigator.vibrate?.(10);
+    tPop = 0; requestAnimationFrame(krok);
+  };
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => btn.addEventListener(ev, stop));
+  btn.onclick = async () => {
+    if (faza !== 1 || Date.now() - tFazy < 500) return;
+    pianki++; navigator.vibrate?.(10);
+    pianka([40, 12, 64, 26, 52][pianki - 1] + Math.random() * 6, true);
+    btn.textContent = `☁️ Dorzuć piankę (${pianki}/${PIANKI})`;
+    if (pianki < PIANKI) { z.hint(pianki === 1 ? "Mmm… jeszcze 😋" : "Więcej! ☁️"); return; }
+    faza = 2; z.hint("Uwaga, paruje… 👀");
+    await czekaj(700); if (!z.zywa()) return;
+    para();
+    await czekaj(3200); if (!z.zywa()) return;
+    z.hint("");
+    z.koniec(["#a0643a", "#ffd1dc", "#ffffff", "#f3d595", "#ff8fb1"]);
+  };
+};
+
+// ✨ gwiazdozbiór: połącz gwiazdy 1 → 12, wychodzi serce, potem spadająca gwiazda
+ZABAWY.gwiazdy = z => {
+  const N = 12, P = Array.from({ length: N }, (_, i) => {
+    const t = Math.PI + i * 2 * Math.PI / N, x = 16 * Math.sin(t) ** 3, y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+    return [150 + x * 7.4, 128 - y * 7.4];
+  });
+  const tlo = Array.from({ length: 45 }, () => `<circle cx="${Math.random() * 300 | 0}" cy="${Math.random() * 280 | 0}" r="${(Math.random() * 1.1 + .3).toFixed(1)}" style="animation-delay:-${(Math.random() * 3).toFixed(1)}s"/>`).join("");
+  z.scena.innerHTML = `<div class="nieb"><svg viewBox="0 0 300 280" aria-hidden="true"><g class="nieb-tlo">${tlo}</g>
+      <polygon class="nieb-serce" points="${P.map(p => p.map(v => v.toFixed(1)).join(",")).join(" ")}"/><g class="nieb-linie"></g></svg>
+    ${P.map(([x, y], i) => `<button class="gw" type="button" style="left:${(x / 3).toFixed(2)}%;top:${(y / 2.8).toFixed(2)}%" data-i="${i}" aria-label="Gwiazda ${i + 1}"><i></i><span>${i + 1}</span></button>`).join("")}
+    <i class="spadajaca"></i></div>`;
+  const nieb = z.scena.querySelector(".nieb"), linie = z.scena.querySelector(".nieb-linie"), gw = [...z.scena.querySelectorAll(".gw")];
+  const linia = (a, b, anim) => {
+    const l = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    [["x1", P[a][0]], ["y1", P[a][1]], ["x2", P[b][0]], ["y2", P[b][1]]].forEach(([k, v]) => l.setAttribute(k, v.toFixed(1)));
+    l.setAttribute("pathLength", "1");
+    linie.appendChild(l);
+    if (anim) l.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 380, easing: "ease-out", fill: "forwards" });
+  };
+  if (z.gotowe) { gw.forEach(g => g.classList.add("zap")); P.forEach((_, k) => linia(k, (k + 1) % N)); nieb.classList.add("serce"); return z.koniec(null, true); }
+  gw[0].classList.add("nast");
+  z.hint(`Połącz gwiazdy po kolei: 1 → ${N} ✨`);
+  let i = 0;
+  gw.forEach(g => g.onclick = async () => {
+    const k = +g.dataset.i;
+    if (k !== i) {
+      if (i < N && !g.classList.contains("zap")) {
+        g.animate([{ transform: "none" }, { transform: "translateX(-5px)" }, { transform: "translateX(5px)" }, { transform: "none" }], { duration: 260 });
+        z.hint(`Najpierw gwiazda nr ${i + 1} 😉`);
+      }
+      return;
+    }
+    g.classList.remove("nast"); g.classList.add("zap"); navigator.vibrate?.(10);
+    if (i > 0) linia(i - 1, i, true);
+    i++;
+    if (i < N) { gw[i].classList.add("nast"); z.hint(i < N - 3 ? `${i}/${N} ✨` : `Jeszcze ${N - i}… 👀`); return; }
+    z.hint("");
+    await czekaj(400); linia(N - 1, 0, true);
+    await czekaj(500); if (!z.zywa()) return;
+    nieb.classList.add("serce"); navigator.vibrate?.([20, 40, 20]);
+    z.hint("💗 Serce na niebie!");
+    await czekaj(1600); if (!z.zywa()) return;
+    nieb.classList.add("spada");
+    z.hint("🌠 Spadająca gwiazda! Szybko, pomyśl życzenie…");
+    await czekaj(3000); if (!z.zywa()) return;
+    z.hint("");
+    z.koniec(["#ffe9a8", "#ffffff", "#ff9ec4", "#b9a7ff", "#e9c47d"]);
+  });
+};
+
+// 🎄 choinka: bombki lecą z tacki na drzewko, na koniec gwiazda i światełka
+ZABAWY.choinka = z => {
+  const MIEJSCA = [[100, 82], [80, 128], [121, 124], [101, 154], [58, 190], [93, 184], [129, 192], [160, 196]];
+  const KOL = ["#d62839", "#e9c47d", "#ff8fb1", "#4f8ff7", "#dfe6ee", "#9b5de5", "#2a9d8f", "#f4a261"];
+  const luk = (x1, x2, y, s, n) => Array.from({ length: n }, (_, i) => { const t = (i + .5) / n; return [x1 + (x2 - x1) * t, y + s * 4 * t * (1 - t)]; });
+  const swiatla = [...luk(70, 130, 86, 9, 4), ...luk(52, 148, 136, 12, 6), ...luk(34, 166, 190, 10, 8)];
+  z.scena.innerHTML = `<div class="choin"><svg viewBox="0 0 200 240" aria-hidden="true">
+      <rect x="88" y="203" width="24" height="28" rx="3" fill="#6b4423"/>
+      <polygon points="100,105 18,208 182,208" fill="#1d7346" stroke="#16613a" stroke-width="2" stroke-linejoin="round"/>
+      <polygon points="100,60 38,152 162,152" fill="#238a52" stroke="#1b7343" stroke-width="2" stroke-linejoin="round"/>
+      <polygon points="100,20 58,98 142,98" fill="#2aa15e" stroke="#21854c" stroke-width="2" stroke-linejoin="round"/>
+      ${swiatla.map(([x, y], i) => `<circle class="sw c${i % 4}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" style="animation-delay:-${(i * .37 % 1.4).toFixed(2)}s"/>`).join("")}
+    </svg></div>
+    <div class="tacka">${KOL.map((k, i) => `<button type="button" data-i="${i}" style="--k:${k}" aria-label="Bombka"></button>`).join("")}<button type="button" class="t-gw" aria-label="Gwiazda">⭐</button></div>`;
+  const choin = z.scena.querySelector(".choin"), przyc = [...z.scena.querySelectorAll(".tacka [data-i]")], gwBtn = z.scena.querySelector(".t-gw");
+  const lot = (el, skad) => {
+    if (!skad) return Promise.resolve();
+    const a = skad.getBoundingClientRect(), c = el.getBoundingClientRect();
+    const dx = a.left + a.width / 2 - (c.left + c.width / 2), dy = a.top + a.height / 2 - (c.top + c.height / 2);
+    return el.animate([{ transform: `translate(${dx}px,${dy}px) scale(1.4)` }, { transform: `translate(${dx * .45}px,${dy * .45 - 60}px) scale(1.25)`, offset: .45 },
+      { transform: "translate(0,0) scale(.9)", offset: .85 }, { transform: "none" }], { duration: 700, easing: "cubic-bezier(.35,.1,.3,1)" }).finished;
+  };
+  const powies = (i, k, skad) => {
+    const b = document.createElement("i"); b.className = "bomb"; b.style.setProperty("--k", KOL[k]);
+    b.style.left = MIEJSCA[i][0] / 2 + "%"; b.style.top = MIEJSCA[i][1] / 2.4 + "%";
+    choin.appendChild(b);
+    return lot(b, skad);
+  };
+  const gwiazda = skad => { const g = document.createElement("i"); g.className = "choin-gw"; g.textContent = "⭐"; choin.appendChild(g); return lot(g, skad); };
+  if (z.gotowe) { MIEJSCA.forEach((_, i) => powies(i, i)); gwiazda(); choin.classList.add("swieci"); z.scena.querySelector(".tacka").remove(); return z.koniec(null, true); }
+  z.hint("Stuknij w bombkę, a sama poleci na choinkę 🎄");
+  let n = 0;
+  przyc.forEach(p => p.onclick = async () => {
+    if (p.classList.contains("uzyta")) return;
+    p.classList.add("uzyta"); navigator.vibrate?.(10);
+    await powies(n++, +p.dataset.i, p); if (!z.zywa()) return;
+    const wszystkie = przyc.every(x => x.classList.contains("uzyta"));
+    if (wszystkie) { gwBtn.classList.add("gotowa"); z.hint("Teraz gwiazda na czubek ⭐"); }
+    else z.hint(`Bombki: ${przyc.filter(x => x.classList.contains("uzyta")).length}/${przyc.length} 🎄`);
+  });
+  gwBtn.onclick = async () => {
+    if (!gwBtn.classList.contains("gotowa") || gwBtn.classList.contains("uzyta")) return;
+    gwBtn.classList.add("uzyta"); z.hint("");
+    await gwiazda(gwBtn); if (!z.zywa()) return;
+    choin.classList.add("swieci"); navigator.vibrate?.([20, 40, 20, 40, 60]);
+    const tacka = z.scena.querySelector(".tacka");
+    tacka.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300 }).finished.then(() => tacka.remove());
+    z.hint("Światełka! ✨");
+    await czekaj(1600); if (!z.zywa()) return;
+    z.hint("");
+    z.koniec(["#d62839", "#e9c47d", "#2aa15e", "#ffffff", "#ff8fb1"]);
+  };
+};
+
 // ---------------------------------------------------------------- ciasteczka z wróżbą (3 stuknięcia → pęka → karteczka)
 function ustawWrozby(d) {
   const w = $("#okno-wroz"), lista = String(d.wrozby || "").split("\n").map(x => x.trim()).filter(Boolean);
@@ -876,6 +1159,7 @@ async function otworz(nr, nakl = null) {
   ustawMilosometr(d);
   ustawWrozby(d);
   ustawList(d, nr);
+  ustawZabawe(d, nr);
   const ciek = $("#okno-ciek");                    // składana ciekawostka pod tekstem (opcjonalna)
   ciek.classList.toggle("ukryte", !d.ciekawostka);
   ciek.open = false;

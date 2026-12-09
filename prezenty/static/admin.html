@@ -205,6 +205,9 @@ async function wczytaj() {
         ${d.muzyka ? `<button class="drugi" type="button" data-usun-muz>Usuń</button>` : ""}</div>
       <input type="hidden" data-p="muzyka" value="${esc(d.muzyka)}"><input type="hidden" data-p="muzyka_s" value="${esc(d.muzyka_s)}">
       <label>Przejście przed prezentem</label><select data-p="intro">${[["", "brak"], ["67", "🤲 six seven (6 → 7)"]].map(([v, t]) => `<option value="${v}"${(d.intro || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select>
+      <label>🎲 Zabawa w okienku</label><select data-p="zabawa">${[["", "brak"], ["balwan", "⛄ ulep bałwana"], ["memory", "🃏 memory (pary)"], ["kakao", "☕ nalej kakao"], ["gwiazdy", "✨ połącz gwiazdy (serce)"], ["choinka", "🎄 ubierz choinkę"]].map(([v, t]) => `<option value="${v}"${(d.zabawa || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select>
+      <label>🎲 Zabawa: napis po skończeniu (1. linia pogrubiona)</label><textarea data-p="zabawa_napis" style="min-height:60px">${esc(d.zabawa_napis)}</textarea>
+      <label>🃏 Memory: pary, każda w nowej linii „emoji opis” (max 8)</label><textarea data-p="zabawa_pary" style="min-height:60px">${esc(d.zabawa_pary)}</textarea>
       <label>💌 List w kopercie: treść (puste = brak)</label><textarea data-p="list" style="min-height:120px">${esc(d.list)}</textarea>
       <label>💌 List: podpis</label><input data-p="list_podpis" value="${esc(d.list_podpis)}" placeholder="Twój Antek ❤️">
       <label>🥠 Ciasteczka z wróżbą: każda wróżba w nowej linii (puste = brak)</label><textarea data-p="wrozby" style="min-height:80px">${esc(d.wrozby)}</textarea>

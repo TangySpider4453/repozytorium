@@ -22,3 +22,4 @@
 - 2026-12-01 (2): Animacje (rozpakowanie, wejście okna, odblokowanie kafelka), odblokowanie o północy z odliczaniem, pełna historia otwarć w panelu. Wdrożone (kopia ~/kopie/2026-12-01-animacje).
 - 2026-12-01: Galeria kilku zdjęć, dzień 1 przygotowany, tryb „Zobacz jak u niej”, licznik jej otwarć z pushem do Antka. Wdrożone na Pi 04:59 (kopia ~/kopie/2026-12-01-galeria).
 - 2026-11-26: Zbudowana apka (start + kalendarz adwentowy + admin), wdrożona na Pi, Funnel :10000.
+- 2026-12-04: Dzień 4: motyw `snieg` (granatowa karta, pada śnieg, śnieżynki), tekst o „Snowmanie”, bez gry. Nowy odtwarzacz muzyki pod tekstem (pola `muzyka`, `muzyka_s`, `muzyka_tytul`; upload w panelu „🎵 Muzyka” → `/api/admin/glosowka?muzyka=1`, stereo AAC 192k). Panel: wybór motywu (select). Uwaga: globalna funkcja `snieg()` w app.js = tło, nie dublować nazwy. Dzień 3: usunięty napis pod filmem. Kopia ~/kopie/2026-12-04-dzien4. Tailscale SSH bywa „check”: link do zatwierdzenia z `ssh pi`.

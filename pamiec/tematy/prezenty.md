@@ -38,16 +38,16 @@ Pełna dokumentacja: `SERWER.md` → „Prezenty”. Kod: `prezenty/`.
 - Głosówki: pola dnia `glosowka` (m4a), `glosowka_s`, `glosowka_fala` (44 słupki). Panel: „🎙️ Nagraj” (MediaRecorder) albo „📁 Wgraj plik” → `POST /api/admin/glosowka` → ffmpeg do AAC mono bez metadanych. W okienku dymek z falą (motyw piwonie: różowy).
 
 ## Otwarte
-- Dni 10–24 czekają na treść (Antek albo „zaskocz mnie”).
+- Dni 15–24 czekają na treść (Antek albo „zaskocz mnie”).
 - Antek wypełnia 24 okienka w `/admin` (do 1.12).
 - Antek: włączyć powiadomienia w apce jako admin (na razie tylko jej urządzenie ma push), żeby dostawać info o jej otwarciach.
 - Push nie testowany end-to-end (też powiadomienia o jej otwarciach): „Test push do mnie” z apki admina na ekranie początkowym.
 - Prezent nr 2: karta „Wkrótce” czeka na pomysł.
 
 ## Dziennik
+- 2026-12-09 (2): Dni 10–14 („zaskocz mnie”): nowe pole `zabawa` (panel: „🎲 Zabawa w okienku”) + `zabawa_napis` (karta po skończeniu, 1. linia pogrubiona) + `zabawa_pary` (memory: linia „emoji opis”). 10 ⛄ bałwan (stukanie dokłada części, motyw snieg), 11 🃏 memory (pary z kalendarza), 12 ☕ kakao (przytrzymaj = nalewa, pianki, para w serce), 13 ✨ gwiazdy 1→12 w serce + spadająca gwiazda, 14 🎄 choinka (bombki lecą z tacki, gwiazda, światełka). Ukończona zabawa w localStorage `zabawa_<rok>_<nr>`. v=31. Kopia ~/kopie/2026-12-09-dni10-14.
 - 2026-12-09: Dzień 9 „List do Ciebie” 💌: pola `list` (treść, akapity pustą linią) i `list_podpis`. Koperta z pieczęcią ♥ → klapka się otwiera, list wysuwa, tekst pisany linijka po linijce czcionką Caveat (`static/fonty/`, licencja OFL), na końcu podpis, wibracja, konfetti; zapamiętane w localStorage `list_<rok>_<nr>`. Okno przewija tylko kartę. v=30. Kopia ~/kopie/2026-12-09-dzien9.
 - 2026-12-06 (2): Dzień 8 „Ciasteczka z wróżbą” 🥠: pole `wrozby` (każda w nowej linii; 3 stuknięcia → rysa → pęka, połówki odlatują, karteczka; „Kolejne ciasteczko”; po ostatniej konfetti). 7 wróżb. Kopia ~/kopie/2026-12-06-dzien8.
 - 2026-12-06: Dzień 7 „Six… seven!” 🤲: pole `intro: "67"` (przejście przed kłódką: kartka z kalendarza „6 grudnia” się zrywa, pod nią „7”, daty liczone z dnia okienka, dłonie ważą kartki, wibracje; tylko gdy dzień nieotwarty; kafelek ma `intro`, app.py zmienione) + **miłosometr** (`milosometr`: wynik; dochodzi do 10/10, skala pęka, przy 69 przystanek na 67). Kopia ~/kopie/2026-12-06-dzien7.
 - 2026-12-05: Dzień 6 Mikołajki: motyw `mikolajki` (czerwień, pasek jak laska cukrowa, śnieg bez śnieżynek), nowa **zdrapka** (pola `zdrapka`, `zdrapka_tytul`; canvas, odkrywa się po ~50%, konfetti, zapamiętane w localStorage `zdrapka_<rok>_<nr>`, w podglądzie/teście zawsze od nowa). Pod złotem bon na wieczór (koc, kakao, film) do realizacji po wyzdrowieniu. Kopia ~/kopie/2026-12-05-dzien6.
 - 2026-12-04 (2): Dzień 5 „Nasze początki” 🎞️: galeria 4 elementów (screen, zdjęcie z obozu, tutorial Garmin 20 s, jej filmik 5 s: z 4K HEVC na 1080p H.264, bez GPS), tekst poprawiony. Film w galerii pauzuje po przewinięciu. Pole `media_pod` (panel: „Zdjęcia i filmy: pod tekstem”) przenosi galerię pod tekst; dzień 5 ma je włączone. Kopia ~/kopie/2026-12-04-dzien5. Treść z apostrofem nie przez `ssh pi '…'`, tylko skrypt scp + python.
-- 2026-12-04: Dzień 4: motyw `snieg` (granatowa karta, pada śnieg, śnieżynki), tekst o „Snowmanie”, bez gry. Nowy odtwarzacz muzyki pod tekstem (pola `muzyka`, `muzyka_s`, `muzyka_tytul`; upload w panelu „🎵 Muzyka” → `/api/admin/glosowka?muzyka=1`, stereo AAC 192k). Panel: wybór motywu (select). Uwaga: globalna funkcja `snieg()` w app.js = tło, nie dublować nazwy. Dzień 3: usunięty napis pod filmem. Kopia ~/kopie/2026-12-04-dzien4. Tailscale SSH bywa „check”: link do zatwierdzenia z `ssh pi`.
