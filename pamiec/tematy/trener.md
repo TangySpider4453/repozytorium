@@ -12,6 +12,12 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - **Po zmianie .py w `trener/` zawsze restart trener-web** (inaczej działa stary kod z pamięci; wpadka 26.11).
 
 ## Otwarte
+- [ ] **Apka siłowa — do dokończenia (stan 9.12):** (1) wgrać na Pi `trener/silka_zegarek.py` + `trener/web.py` z gita
+  (endpoint `/api/zegarek/trening`, `id` w kalendarzu) wg procedury md5/kopia/scp/md5 + restart trener-web — 9.12
+  Tailscale SSH chciał dodatkowego potwierdzenia logowania (Antek musi je zatwierdzić); (2) wgrać na zegarek nowy
+  `bin/silka.prg` (`zbuduj.ps1`, kopia przez MTP: `Internal Storage\GARMIN\Apps`), zegarek był odłączony;
+  (3) Antek zgłosił „wywala z symulacji” — nie odtworzone (scenariusz w symulatorze przechodzi bez wyjątków),
+  czekamy na opis kroku albo log z Debug Console; (4) beta `.iq` wgrywa Antek na stronie deweloperskiej.
 - [ ] **Apka siłowa na fenixa (Connect IQ, `zegarek-silka/`).** Ustalone: własna watch-app (nie datafield), plan
   z Trenera przez makeWebRequest (bez slotów Workouts), łączenie/rozłączanie serii, powtórzenia z akcelerometru
   (~25 Hz; maszyny na nogi = ręczne +/−), RIR ze spadku prędkości/szarpania (kalibracja z odpowiedzi „ile jeszcze?”),
@@ -37,6 +43,10 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - Pomysły: plan vs wykonanie w analizach, power curve, FTP z testu, pływanie.
 
 ## Dziennik (najnowsze na górze; starsze: `archiwum/sesje-*.md`)
+- 2026-12-09 (2): **Apka siłowa: edytor pole po polu, kg co 0,25.** `EdycjaView`: jeden ekran na pole — powt. →
+  kg setki → dziesiątki → jedności → po przecinku (.0/.25/.5/.75, z przeniesieniem) → RIR; skrót całości na dole,
+  START / swipe w lewo / tap na skrócie = następne pole. `TreningView.kg` pokazuje 22.25; ramka kg na ekranie serii
+  zmniejsza czcionkę dla „102.25”. Testy 12/12. Nie wgrane (zegarek odłączony, Pi czeka na Tailscale).
 - 2026-12-09: **Apka siłowa: klikalny kalendarz, rekordy, talerze, +30 s.** `KalTreningView` (+ „ZRÓB DZIŚ”),
   `Rekordy.mc` (e1RM, różnica do rekordu w serii, lista rekordów swipe w dół na starcie), talerze w szczegółach,
   tap na czasie przerwy +30 s. Trener: `silka_zegarek.trening` + `/api/zegarek/trening`, `id` i „zrobione” dla

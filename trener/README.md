@@ -102,10 +102,11 @@ szacunek RIR, nagrywanie aktywności „trening siłowy” (lap = seria), log do
   `source/Cwiczenia.mc`, z kategorii Garmina `k` albo słów w nazwie — najdłuższe pasujące słowo), zrobione serie
   i akcje **Zrób teraz** / **Na koniec** / **Usuń z multiserii** / **Połącz z poprz.** (tap albo START = menu).
   Rysunki są własne (animacji i grafik Garmina apka nie może użyć).
-- **Edytor serii (`EdycjaView`, własny ekran zamiast menu Garmina):** kolumny powt. / kg / RIR, UP/DOWN (swipe) zmienia
-  wybraną z płynną animacją, START (przycisk) = następna kolumna w kółko, tap = wybór kolumny (+/− górą/dołem), BACK
-  / LAP / swipe w prawo / „OK” = zapisz. Działa też przy pytaniu o RIR (powt. i kg da się zmienić). Nowy ciężar
-  przechodzi na dalsze serie ćwiczenia. Jeśli przerwa skończy się w trakcie, zapisuje się sam (RIR tylko, gdy ruszony).
+- **Edytor serii (`EdycjaView`, własny ekran zamiast menu Garmina):** jedno pole na ekranie, po kolei: powtórzenia →
+  kg setki → dziesiątki → jedności → po przecinku (co 0,25; .75 → .0 przenosi +1 kg) → RIR (z „uczę się x/6”).
+  UP/DOWN / swipe góra-dół / tap górna-dolna połowa = zmiana, START / swipe w lewo / tap na skrócie na dole = następne
+  pole (w kółko), BACK / LAP / swipe w prawo / „OK” = zapis. Tap na kg na ekranie serii zaczyna od dziesiątek. Nowy
+  ciężar przechodzi na dalsze serie ćwiczenia; gdy przerwa skończy się w trakcie, zapisuje się sam (RIR tylko, gdy ruszony).
 - **Przerwa:** 15 s przed końcem krótka wibracja + bip, 10 s dwie krótkie + bip bip, ostatnie 5 s na zielono, na 0 mocna
   wibracja i seria startuje sama — ale tylko, gdy na wierzchu jest ekran treningu albo edytor; w panelach, szczegółach
   i na wykresie tylko sygnał, seria rusza po powrocie. Superseria: po ćwiczeniu A **przejście 20 s** (`PRZEJSCIE`) na

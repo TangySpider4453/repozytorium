@@ -319,3 +319,33 @@ function testTalerzeRekordy(log as Test.Logger) as Boolean {
     t.odrzuc();
     return ok;
 }
+
+// edytor: kg zaokraglone do 0,25, czesc po przecinku osobno z przeniesieniem; wyswietlanie 22.25
+(:test)
+function testEdytorKg(log as Test.Logger) as Boolean {
+    var t = new Trening(Pom.planTestowy());
+    t.bezNagrywania = true;
+    t.cur = 3;
+    t.cw[3]["kg"] = 22.3;
+    var e = new EdycjaView(t, -1, EdycjaView.POLE_KGU, false);
+    var ok = (e.kg() - 22.25).abs() < 0.001;
+    e.zmien(1);                                          // 22.5
+    e.zmien(1);                                          // 22.75
+    e.zmien(1);                                          // 23.0 (przeniesienie)
+    ok = ok && (e.kg() - 23.0).abs() < 0.001;
+    e.zmien(-1);                                         // 22.75
+    e.wybierz(e.pola.indexOf(EdycjaView.POLE_KG));        // jednosci
+    e.zmien(-3);                                         // 9 (w kolko, bez przeniesienia) -> 29.75
+    ok = ok && (e.kg() - 29.75).abs() < 0.001;
+    e.wybierz(e.pola.indexOf(EdycjaView.POLE_KG100));     // setki
+    e.zmien(1);                                          // 129.75
+    e.wybierz(e.pola.indexOf(EdycjaView.POLE_KG10));      // dziesiatki
+    e.zmien(-2);                                         // 109.75
+    ok = ok && (e.kg() - 109.75).abs() < 0.001;
+    ok = ok && TreningView.kg(22.25).equals("22.25") && TreningView.kg(22.5).equals("22.5") && TreningView.kg(20).equals("20");
+    if (!ok) {
+        log.error("kg " + e.kg());
+    }
+    t.odrzuc();
+    return ok;
+}

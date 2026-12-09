@@ -201,7 +201,7 @@ class CwiczenieView extends WatchUi.View {
             dc.setColor(Cwiczenia.KOLORY_T[p], Graphics.COLOR_TRANSPARENT);
             dc.fillRoundedRectangle(x, y - wys / 2, szer, wys, 2);
             x += szer + 2;
-            opis += (i > 0 ? " + " : "") + (p == 6 ? "1.25" : TreningView.kg(Cwiczenia.TALERZE[p]));
+            opis += (i > 0 ? " + " : "") + TreningView.kg(Cwiczenia.TALERZE[p]);
             suma += Cwiczenia.TALERZE[p];
         }
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);

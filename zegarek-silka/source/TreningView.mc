@@ -102,7 +102,13 @@ class TreningView extends WatchUi.View {
 
         // ciezar (obrys = mozna dotknac)
         Rys.ramka(dc, (w * 0.73).toNumber(), (h * 0.53).toNumber(), (w * 0.30).toNumber(), (h * 0.24).toNumber(), Rys.SZARY);
-        Rys.tekst(dc, w * 0.73, h * 0.50, Graphics.FONT_NUMBER_MILD, kg(c["kg"]), Graphics.COLOR_WHITE);
+        var tkg = kg(c["kg"]);
+        var fkg = Graphics.FONT_NUMBER_MILD as Graphics.FontDefinition;
+        if (dc.getTextWidthInPixels(tkg, fkg) > w * 0.27) {          // "102.25" nie miesci sie w ramce
+            fkg = dc.getTextWidthInPixels(tkg, Graphics.FONT_LARGE) <= w * 0.27 ? Graphics.FONT_LARGE : Graphics.FONT_MEDIUM;
+        }
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w * 0.73, h * 0.50, fkg, tkg, Rys.J);
         Rys.tekst(dc, w * 0.73, h * 0.60, Graphics.FONT_XTINY, "kg", Rys.SZARY);
         // do rekordu z poprzednich treningow (przy biezacych powtorzeniach)
         var rek = _t.doRekordu();
@@ -311,6 +317,10 @@ class TreningView extends WatchUi.View {
             return "-";
         }
         var f = (v as Numeric).toFloat();
-        return f == f.toNumber().toFloat() ? f.toNumber().toString() : f.format("%.1f");
+        if (f == f.toNumber().toFloat()) {
+            return f.toNumber().toString();
+        }
+        var p = f * 2;                                   // 22.5 -> "22.5", 22.25 -> "22.25"
+        return p == p.toNumber().toFloat() ? f.format("%.1f") : f.format("%.2f");
     }
 }
