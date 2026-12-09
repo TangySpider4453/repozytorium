@@ -1,3 +1,4 @@
+import Toybox.Application;
 import Toybox.Lang;
 import Toybox.Math;
 
@@ -8,7 +9,9 @@ import Toybox.Math;
 // 2. wygladzanie: srednia z OKNO probek
 // 3. na kazdej osi osobny detektor z histereza: spadek ponizej -prog, potem wzrost powyzej +prog = 1 powtorzenie,
 //    prog = max(MIN_PROG, K * odchylenie std. tej osi w serii), min. odstep MIN_ODSTEP probek miedzy powtorzeniami
-// 4. wynik = os o najwiekszej wariancji (os dominujaca)
+// 4. wynik = os o najwiekszej wariancji (os dominujaca) albo kanal nauczony dla cwiczenia (PowtNauka)
+// Kanaly: 0-2 akcelerometr x/y/z [mg], 3-5 zyroskop x/y/z [deg/s] (gdy zegarek go daje). Os dominujaca wybierana
+// tylko z akcelerometru (rozne jednostki); zyroskop wchodzi do gry, gdy nauka pokaze, ze dla cwiczenia liczy lepiej.
 // Dla RIR kazde powtorzenie ma: czas [s], amplitude [mg], szarpanie (srednia |zmiana| [mg/probke]) i "predkosc"
 // v = amplituda/2 * 9.81e-3 * czas / (2 pi) [m/s] (przyblizenie sinusem).
 class LicznikPowtorzen {
@@ -18,13 +21,16 @@ class LicznikPowtorzen {
     var k as Float = 0.55;
     var minProg as Float = 35.0;
     var minOdstep as Number = 15;
+    var kanal as Number = -1;                           // -1 = os dominujaca akcelerometru, 0..5 = nauczony kanal
+    static const KANALY = 6;
 
     var n as Number = 0;                                 // probek w serii
-    private var _g as Array<Float> = [0.0, 0.0, 0.0];
-    private var _bufor as Array<Array<Float>> = [[], [], []];
-    private var _sumaB as Array<Float> = [0.0, 0.0, 0.0];
-    private var _s1 as Array<Float> = [0.0, 0.0, 0.0];
-    private var _s2 as Array<Float> = [0.0, 0.0, 0.0];
+    private var _ile as Number = 3;                     // aktywnych kanalow (3 albo 6)
+    private var _g as Array<Float> = [];
+    private var _bufor as Array<Array<Float>> = [];
+    private var _sumaB as Array<Float> = [];
+    private var _s1 as Array<Float> = [];
+    private var _s2 as Array<Float> = [];
     private var _det as Array<Detektor> = [];
 
     function initialize() {
@@ -33,28 +39,57 @@ class LicznikPowtorzen {
 
     function reset() as Void {
         n = 0;
-        _g = [0.0, 0.0, 0.0];
-        _bufor = [new [okno] as Array<Float>, new [okno] as Array<Float>, new [okno] as Array<Float>];
-        for (var o = 0; o < 3; o++) {
+        _ile = 3;
+        _g = new [KANALY] as Array<Float>;
+        _bufor = new [KANALY] as Array<Array<Float>>;
+        _sumaB = new [KANALY] as Array<Float>;
+        _s1 = new [KANALY] as Array<Float>;
+        _s2 = new [KANALY] as Array<Float>;
+        _det = new [KANALY] as Array<Detektor>;
+        for (var o = 0; o < KANALY; o++) {
+            _g[o] = 0.0;
+            _sumaB[o] = 0.0;
+            _s1[o] = 0.0;
+            _s2[o] = 0.0;
+            _det[o] = new Detektor();
+            var b = new [okno] as Array<Float>;
             for (var j = 0; j < okno; j++) {
-                _bufor[o][j] = 0.0;
+                b[j] = 0.0;
             }
+            _bufor[o] = b;
         }
-        _sumaB = [0.0, 0.0, 0.0];
-        _s1 = [0.0, 0.0, 0.0];
-        _s2 = [0.0, 0.0, 0.0];
-        _det = [new Detektor(), new Detektor(), new Detektor()];
     }
 
-    // probki jednej osi naraz (tablice x, y, z z SensorData, ta sama dlugosc)
+    // parametry nauczone dla cwiczenia: [kanal, k, minOdstep] albo null = domyslne
+    function ustaw(p as Array or Null) as Void {
+        kanal = -1;
+        k = 0.55;
+        minOdstep = 15;
+        if (p != null) {
+            kanal = p[0] as Number;
+            k = (p[1] as Numeric).toFloat();
+            minOdstep = p[2] as Number;
+        }
+        reset();
+    }
+
+    // probki z jednego odczytu czujnika: osie[kanal] = tablica probek (3 akcelerometr, opcjonalnie 3 zyroskop)
     function dodaj(x as Array<Number>, y as Array<Number>, z as Array<Number>) as Void {
-        var osie = [x, y, z];
-        var ile = x.size();
-        if (y.size() < ile) { ile = y.size(); }
-        if (z.size() < ile) { ile = z.size(); }
+        dodajKanaly([x, y, z]);
+    }
+
+    function dodajKanaly(osie as Array<Array<Number>>) as Void {
+        var kan = osie.size() < KANALY ? osie.size() : KANALY;
+        if (kan > _ile) {
+            _ile = kan;
+        }
+        var ile = osie[0].size();
+        for (var o = 1; o < kan; o++) {
+            if (osie[o].size() < ile) { ile = osie[o].size(); }
+        }
         for (var i = 0; i < ile; i++) {
-            for (var o = 0; o < 3; o++) {
-                var a = (osie[o][i] as Number).toFloat();
+            for (var o = 0; o < kan; o++) {
+                var a = (osie[o][i] as Numeric).toFloat();
                 if (n == 0) {
                     _g[o] = a;                           // start filtra = pierwsza probka
                 }
@@ -69,8 +104,7 @@ class LicznikPowtorzen {
                 _s2[o] += v * v;
                 var m = _s1[o] / (n + 1);
                 var war = _s2[o] / (n + 1) - m * m;
-                var prog = K_prog(war);
-                _det[o].probka(v, n, prog, minOdstep);
+                _det[o].probka(v, n, K_prog(war), minOdstep);
             }
             n++;
         }
@@ -97,7 +131,12 @@ class LicznikPowtorzen {
     }
 
     function liczba() as Number {
-        return _det[dominujaca()].liczba;
+        return _det[kanal >= 0 && kanal < _ile ? kanal : dominujaca()].liczba;
+    }
+
+    // liczba z konkretnego kanalu (do nauki: co by bylo na innym kanale)
+    function liczbaKanalu(o as Number) as Number {
+        return o < _ile ? _det[o].liczba : 0;
     }
 
     // cechy ruchu serii (os dominujaca): null, gdy < 4 powtorzenia
@@ -129,6 +168,46 @@ class LicznikPowtorzen {
 
     static function zaokr(x as Float) as Float {
         return Math.round(x * 1000.0).toFloat() / 1000.0;
+    }
+}
+
+// Nauka liczenia dla cwiczenia: gdy poprawisz powtorzenia, zegarek przelicza zapisana serie z innymi parametrami
+// (kanal, k, minOdstep) i zapamietuje pierwsze, ktore daja Twoja liczbe (najblizsze obecnym). Storage "powt".
+module PowtNauka {
+    const K = [0.55, 0.45, 0.7, 0.35, 0.9];
+    const ODSTEP = [15, 11, 20, 27];
+
+    function parametry(nazwa as String) as Array or Null {
+        var w = Application.Storage.getValue("powt") as Dictionary or Null;
+        return w != null ? w[nazwa] as Array or Null : null;
+    }
+
+    function zapisz(nazwa as String, p as Array) as Void {
+        var w = Application.Storage.getValue("powt") as Dictionary or Null;
+        if (w == null) {
+            w = {};
+        }
+        w[nazwa] = p;
+        Application.Storage.setValue("powt", w);
+    }
+
+    // kandydat nr i: [kanal, k, minOdstep]; kanaly od nauczonego/dominujacego, potem reszta
+    function kandydat(i as Number, kanaly as Array<Number>) as Array or Null {
+        var nK = K.size() * ODSTEP.size();
+        if (i >= nK * kanaly.size()) {
+            return null;
+        }
+        var kp = i % nK;
+        return [kanaly[i / nK], K[kp / ODSTEP.size()], ODSTEP[kp % ODSTEP.size()]];
+    }
+
+    // liczba powtorzen jednego kanalu dla parametrow (ten sam algorytm, co LicznikPowtorzen)
+    function licz(probki as Array<Number>, k as Float, minOdstep as Number) as Number {
+        var l = new LicznikPowtorzen();
+        l.k = k;
+        l.minOdstep = minOdstep;
+        l.dodajKanaly([probki]);
+        return l.liczbaKanalu(0);
     }
 }
 

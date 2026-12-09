@@ -8,6 +8,8 @@ import Toybox.Sensor;
 import Toybox.System;
 import Toybox.Time;
 import Toybox.Time.Gregorian;
+import Toybox.Timer;
+import Toybox.WatchUi;
 
 // Fazy treningu
 enum {
@@ -20,22 +22,35 @@ enum {
 //
 // Cwiczenie (z planu Trenera, pola jak w /api/zegarek/silka):
 //   "n" nazwa, "s" serie, "r" powt. albo "cs" czas serii [s], "kg", "p" przerwa [s], "i" nr kroku planu,
-//   "min" = krok na czas (rozgrzewka/schlodzenie). Dodawane tu: "g" grupa (superseria), "d" zrobione serie.
-// Superseria = kolejne cwiczenia z tym samym "g": po serii A od razu B, przerwa dopiero po rundzie
-// (przerwa = "p" cwiczenia konczacego runde).
+//   "min" = krok na czas (rozgrzewka/schlodzenie), "ph" = przerwa do spadku tetna do ph bpm (wtedy "p" = maks.),
+//   "k" = kategoria Garmina (np. BENCH_PRESS). Dodawane tu: "g" grupa (superseria/multiseria), "d" zrobione serie,
+//   "id" staly numer (log "x" = id, bo kolejnosc cwiczen mozna zmieniac w trakcie).
+// Superseria = kolejne cwiczenia z tym samym "g": po serii A krotkie przejscie (PRZEJSCIE s) na B, pelna przerwa
+// dopiero po rundzie (przerwa = "p" cwiczenia konczacego runde).
+// Koniec przerwy: 15 s przed = krotka wibracja + bip, 10 s = dwie krotkie + bip bip, 0 = mocna wibracja i seria
+// startuje sama. Czasy w logu z dokladnoscia do ms (System.getTimer), liczone od startu nagrywania.
+const PRZEJSCIE = 20;                     // s miedzy cwiczeniami superserii
+
 class Trening {
+
     var planId as Number or Null = null;
     var tytul as String = "Siłownia";
     var cw as Array<Dictionary> = [];
     var cur as Number = 0;
     var faza as Number = FAZA_PRZERWA;
     var przerwaDo as Number = 0;          // s; 0 = bez odliczania ("Get ready")
+    var przejscie as Boolean = false;     // przerwa = przejscie miedzy cwiczeniami superserii
+    var przerwaTetno as Number = 0;       // > 0: przerwa konczy sie, gdy tetno spadnie do tej wartosci
+    var hrStartPrzerwy as Number = 0;
+    var hrHist as Array<Number> = [];     // [sekunda, tetno, ...] co 5 s z treningu (zapas, gdy brak historii zegarka)
     var log as Array<Dictionary> = [];
     var bezNagrywania as Boolean = false; // testy jednostkowe: logika bez sesji Garmina
     var licznik as LicznikPowtorzen = new LicznikPowtorzen();
     var pytanieRir as Number = -1;        // nr wpisu w logu, o ktory zapytac "ile jeszcze?" (-1 = nie)
     var pytajRir as Boolean = true;       // ustawienia (Storage): pytanie o RIR, surowe dane do Trenera
     var debug as Boolean = false;
+    var poZmianie as Method or Null = null; // widok na wierzchu (edytor), gdy seria wystartuje sama
+    var glownyWidoczny as Boolean = false;  // ekran treningu na wierzchu (TreningView.onShow/onHide)
 
     private var _czujnik as Boolean = false;
     private var _surowe as Array<Array<Number>> = [[], [], []];
@@ -46,6 +61,18 @@ class Trening {
     private var _startSesji as Time.Moment or Null = null;
     private var _nastepnaGrupa as Number = 5000;
     private var _wibrowano as Boolean = false;
+    private var _t0Ms as Number = 0;      // System.getTimer() na starcie nagrywania
+    private var _timer as Timer.Timer or Null = null;
+    private var _sygnal as Number = 0;    // 0 nic, 1 po sygnale 15 s, 2 po sygnale 10 s
+    private var _przerwaS as Double or Null = null;   // faktyczna przerwa przed biezaca seria [s]
+    private var _hrSuma as Number = 0;
+    private var _hrN as Number = 0;
+    private var _hrMax as Number = 0;
+    private var _hrPonizej as Number = 0;  // kolejne odczyty tetna <= progu przerwy
+    private var _hrOstatni as Number = 0;  // s ostatniego wpisu do hrHist
+    private var _surowe6 as Array<Array<Number>> = [];   // probki biezacej serii (6 kanalow, do nauki liczenia)
+    private var _probkiSerii as Dictionary = {};          // nr wpisu w logu -> probki (ostatnie 4 serie)
+    private var _nauka as Array or Null = null;           // [nr, cel, kanaly, i, nazwa] przeliczanie w tle
     private var _polePowt as FitContributor.Field or Null = null;
     private var _poleKg as FitContributor.Field or Null = null;
     private var _poleCw as FitContributor.Field or Null = null;
@@ -66,7 +93,11 @@ class Trening {
             var g = c["g"];
             // superserie z planu: 1..n; pojedyncze dostaja wlasny numer
             c["g"] = g != null ? g : 1000 + k;
+            if (g != null) {
+                c["gt"] = true;                         // multiseria od Trenera
+            }
             c["d"] = 0;
+            c["id"] = k;
             if (c["min"] != null) {
                 c["s"] = 1;
             } else if (c["s"] == null) {
@@ -114,21 +145,29 @@ class Trening {
             _sesja = s;
             _startSesji = Time.now();
             _startMs = System.getTimer();
+            _t0Ms = _startMs;
         }
         (_sesja as ActivityRecording.Session).start();
-        wlaczCzujnik();
+        if (_timer == null) {
+            _timer = new Timer.Timer();
+            (_timer as Timer.Timer).start(method(:tik), 500, true);
+        }
+        if (faza == FAZA_SERIA) {
+            wlaczCzujnik();                              // wznowienie w trakcie serii
+        }
         wibruj(300);
     }
 
     // ------------------------------------------------------------ akcelerometr (25 Hz, tylko w trakcie serii)
     function wlaczCzujnik() as Void {
-        if (_czujnik || !(Sensor has :registerSensorDataListener)) {
+        if (_czujnik || bezNagrywania || !(Sensor has :registerSensorDataListener)) {
             return;
         }
         try {
             Sensor.registerSensorDataListener(method(:daneCzujnika), {
                 :period => 1,
-                :accelerometer => {:enabled => true, :sampleRate => LicznikPowtorzen.HZ}
+                :accelerometer => {:enabled => true, :sampleRate => LicznikPowtorzen.HZ},
+                :gyroscope => {:enabled => true, :sampleRate => LicznikPowtorzen.HZ}
             });
             _czujnik = true;
         } catch (e) {
@@ -154,7 +193,22 @@ class Trening {
         if (x == null || y == null || z == null) {
             return;
         }
-        licznik.dodaj(x, y, z);
+        var osie = [x, y, z] as Array<Array<Number>>;
+        var gy = d has :gyroscopeData ? d.gyroscopeData : null;
+        if (gy != null && gy.x != null && gy.y != null && gy.z != null) {
+            osie.addAll([gy.x as Array<Number>, gy.y as Array<Number>, gy.z as Array<Number>]);
+        }
+        licznik.dodajKanaly(osie);
+        if (_surowe6.size() == 0) {
+            for (var o = 0; o < osie.size(); o++) {
+                _surowe6.add([] as Array<Number>);
+            }
+        }
+        if (_surowe6[0].size() < 1500) {                 // do 60 s serii do nauki liczenia
+            for (var o = 0; o < osie.size() && o < _surowe6.size(); o++) {
+                _surowe6[o].addAll(osie[o]);
+            }
+        }
         if (debug && _surowe[0].size() < 3000) {      // max 2 min serii
             _surowe[0].addAll(x);
             _surowe[1].addAll(y);
@@ -249,10 +303,14 @@ class Trening {
         if (_poleSuma != null) {
             (_poleSuma as FitContributor.Field).setData(suma);
         }
+        zatrzymajTimer();
         wylaczCzujnik();
         wyslijSurowe();
         s.save();
         _sesja = null;
+        if (planId != null) {
+            Siec.oznaczZrobiony(planId as Number);       // offline: zapisany plan nie pozwoli zaczac drugi raz
+        }
         return wynik();
     }
 
@@ -264,7 +322,15 @@ class Trening {
             }
             s.discard();
             _sesja = null;
+            zatrzymajTimer();
             wylaczCzujnik();
+        }
+    }
+
+    private function zatrzymajTimer() as Void {
+        if (_timer != null) {
+            (_timer as Timer.Timer).stop();
+            _timer = null;
         }
     }
 
@@ -297,22 +363,35 @@ class Trening {
             zapiszPolaLap(0, 0.0, 0, 255);
             nowyLap();
             wyslijSurowe();
+            _przerwaS = log.size() > 0 ? sekundy(System.getTimer() - _startMs) : null;
+            var auto = _sygnal == 3;                 // start z konca przerwy: mocna wibracja juz byla
             faza = FAZA_SERIA;
+            przejscie = false;
             nowaFaza();
-            wibruj(100);
+            wlaczCzujnik();                          // akcelerometr i zyroskop tylko w trakcie serii (bateria)
+            if (!auto) {
+                wibruj(100);
+            }
             return;
         }
-        // koniec serii
+        // koniec serii: czasy z dokladnoscia do ms od startu nagrywania
         var c = biezace();
-        var dl = sekundyFazy();
-        var t0 = (_startSesji != null) ? Time.now().value() - (_startSesji as Time.Moment).value() - dl : 0;
-        var wpis = {"x" => cur, "i" => c["i"], "n" => c["n"], "t" => t0, "dt" => dl};
+        var teraz = System.getTimer();
+        var dl = sekundy(teraz - _startMs);
+        var wpis = {"x" => c["id"], "i" => c["i"], "n" => c["n"], "t" => sekundy(_startMs - _t0Ms), "dt" => dl};
+        if (_przerwaS != null) {
+            wpis["pr"] = _przerwaS;
+        }
+        if (_hrN > 0) {
+            wpis["hr"] = _hrSuma / _hrN;
+            wpis["hrx"] = _hrMax;
+        }
         pytanieRir = -1;
         if (!naCzas(c)) {
             var powt = c["r"];
             if (c["cs"] != null) {
                 powt = null;
-                wpis["cs"] = dl;
+                wpis["cs"] = ((teraz - _startMs + 500) / 1000).toNumber();
             } else {
                 // akcelerometr: liczy, gdy wykryl >= 2 powt.; inaczej (maszyny, brak ruchu nadgarstka) cel z planu
                 var ra = licznik.liczba();
@@ -341,23 +420,30 @@ class Trening {
             zapiszPolaLap(0, 0.0, cur + 1, 255);
         }
         log.add(wpis);
+        if (_surowe6.size() > 0 && wpis["ra"] != null) {
+            _probkiSerii[log.size() - 1] = [_surowe6, licznik.kanal >= 0 ? licznik.kanal : licznik.dominujaca()];
+            _probkiSerii.remove(log.size() - 5);
+        }
         nowyLap();
+        wylaczCzujnik();
         c["d"] = (c["d"] as Number) + 1;
 
+        // "ile jeszcze?": dopoki model RIR tego cwiczenia sie uczy po kazdej serii, potem kontrolnie po ostatniej
+        if (pytajRir && wpis["r"] != null && Rir.pytac(c["n"] as String, !zostalo(cur))) {
+            pytanieRir = log.size() - 1;
+        }
         var nast = nastepny(cur);
         if (nast[0] < 0) {
             faza = FAZA_KONIEC;
             wibruj(800);
-        } else if (nast[1]) {
-            cur = nast[0];                   // superseria: od razu nastepne cwiczenie
-            faza = FAZA_SERIA;
-            wibruj(150);
         } else {
-            // "ile jeszcze?" po serii (w superserii dopiero po rundzie, zeby nie spowalniac)
-            if (pytajRir && wpis["r"] != null) {
-                pytanieRir = log.size() - 1;
+            przejscie = nast[1] as Boolean;  // superseria: krotkie przejscie na nastepne cwiczenie
+            przerwaDo = przejscie ? PRZEJSCIE : (naCzas(c) || c["p"] == null ? 0 : c["p"] as Number);
+            przerwaTetno = !przejscie && c["ph"] != null ? c["ph"] as Number : 0;
+            if (przerwaTetno > 0 && przerwaDo == 0) {
+                przerwaDo = 300;                 // przerwa do tetna: najwyzej 5 min, gdy plan nie podal
             }
-            przerwaDo = naCzas(c) || c["p"] == null ? 0 : c["p"] as Number;
+            hrStartPrzerwy = tetno();
             cur = nast[0];
             faza = FAZA_PRZERWA;
             wibruj(150);
@@ -365,27 +451,145 @@ class Trening {
         nowaFaza();
     }
 
-    // wolane co sekunde przez widok: wibracja na koniec przerwy / czasu serii
+    // co 0,5 s (timer od start()): sygnaly konca przerwy, automatyczny start serii, tetno w serii, odswiezenie ekranu
     function tik() as Void {
-        if (_wibrowano || !trwa()) {
+        krokNauki();
+        var hrTeraz = tetno();
+        var sek = System.getTimer() / 1000;
+        if (hrTeraz > 0 && sek - _hrOstatni >= 5) {
+            _hrOstatni = sek;
+            hrHist.addAll([sek, hrTeraz]);
+            if (hrHist.size() > 720) {
+                hrHist = hrHist.slice(2, null);
+            }
+        }
+        if (trwa()) {
+            if (faza == FAZA_PRZERWA && przerwaTetno > 0 && sekundyFazy() >= 30) {
+                // przerwa do tetna: koniec, gdy tetno <= prog przez 2 odczyty (1 s); blisko progu krotki sygnal
+                _hrPonizej = hrTeraz > 0 && hrTeraz <= przerwaTetno ? _hrPonizej + 1 : 0;
+                if (_hrPonizej >= 2 && _sygnal < 3) {
+                    _sygnal = 3;
+                    sygnal(3);
+                }
+                if (_hrPonizej >= 2 && autoStartMozliwy()) {
+                    lap();
+                    if (poZmianie != null) {
+                        (poZmianie as Method).invoke();
+                    }
+                    WatchUi.requestUpdate();
+                    return;
+                }
+                if (_sygnal < 1 && hrTeraz > 0 && hrTeraz <= przerwaTetno + 8) {
+                    _sygnal = 1;
+                    sygnal(1);
+                }
+            }
+            if (faza == FAZA_PRZERWA && przerwaDo > 0) {
+                var zostalo = przerwaDo * 1000 - (System.getTimer() - _startMs);
+                if (zostalo <= 0 && _sygnal < 3) {
+                    _sygnal = 3;
+                    sygnal(3);
+                }
+                if (zostalo <= 0 && autoStartMozliwy()) {
+                    lap();                                   // przerwa minela: seria startuje sama
+                    if (poZmianie != null) {
+                        (poZmianie as Method).invoke();
+                    }
+                } else if (zostalo <= 10000 && _sygnal < 2 && przerwaDo > 10) {
+                    _sygnal = 2;
+                    sygnal(2);
+                } else if (zostalo <= 15000 && _sygnal < 1 && przerwaDo > 15 && !przejscie) {
+                    _sygnal = 1;
+                    sygnal(1);
+                }
+            } else if (faza == FAZA_SERIA) {
+                var info = Activity.getActivityInfo();
+                var hr = info != null ? info.currentHeartRate : null;
+                if (hr != null && hr > 0) {
+                    _hrSuma += hr;
+                    _hrN++;
+                    if (hr > _hrMax) {
+                        _hrMax = hr;
+                    }
+                }
+                var c = biezace();
+                var limit = naCzas(c) ? ((c["min"] as Numeric) * 60).toNumber() : (c["cs"] != null ? c["cs"] as Number : 0);
+                if (!_wibrowano && limit > 0 && sekundyFazy() >= limit) {
+                    _wibrowano = true;
+                    sygnal(3);
+                }
+            }
+        }
+        if (glownyWidoczny) {                                // inne ekrany odswiezaja sie same, gdy cos sie zmienia
+            WatchUi.requestUpdate();
+        }
+    }
+
+    // seria startuje sama tylko z ekranu treningu (albo z edytora, ktory wtedy zapisuje i sie zamyka);
+    // w panelach (przebieg, szczegoly, wykres) czeka na powrot
+    private function autoStartMozliwy() as Boolean {
+        return glownyWidoczny || poZmianie != null;
+    }
+
+    function tetno() as Number {
+        var info = Activity.getActivityInfo();
+        var hr = info != null ? info.currentHeartRate : null;
+        return hr != null ? hr : 0;
+    }
+
+    // ------------------------------------------------------------ nauka liczenia powtorzen
+    // Po poprawce powtorzen: przeliczaj zapisane probki serii z kolejnymi parametrami (1 zestaw na tik, zeby nie
+    // blokowac zegarka), pierwszy dajacy Twoja liczbe zostaje zapamietany dla cwiczenia.
+    function naucz(nr as Number, cel as Number) as Void {
+        var p = _probkiSerii[nr] as Array or Null;
+        if (p == null) {
             return;
         }
-        var limit = 0;
-        if (faza == FAZA_PRZERWA) {
-            limit = przerwaDo;
-        } else if (faza == FAZA_SERIA) {
-            var c = biezace();
-            limit = naCzas(c) ? ((c["min"] as Numeric) * 60).toNumber() : (c["cs"] != null ? c["cs"] as Number : 0);
+        var probki = p[0] as Array<Array<Number>>;
+        var kanaly = [p[1] as Number] as Array<Number>;
+        for (var o = 0; o < probki.size(); o++) {
+            if (kanaly.indexOf(o) < 0) {
+                kanaly.add(o);
+            }
         }
-        if (limit > 0 && sekundyFazy() >= limit) {
-            _wibrowano = true;
-            if (Attention has :vibrate) {
-                Attention.vibrate([new Attention.VibeProfile(100, 400), new Attention.VibeProfile(0, 200),
-                    new Attention.VibeProfile(100, 400)]);
-            }
-            if (Attention has :playTone) {
-                Attention.playTone(Attention.TONE_TIME_ALERT);
-            }
+        _nauka = [nr, cel, kanaly, 0, log[nr]["n"]];
+    }
+
+    function krokNauki() as Void {
+        if (_nauka == null) {
+            return;
+        }
+        var z = _nauka as Array;
+        var p = _probkiSerii[z[0]] as Array or Null;
+        var kand = PowtNauka.kandydat(z[3] as Number, z[2] as Array<Number>);
+        if (p == null || kand == null) {
+            _nauka = null;                                // nic nie pasuje: zostaja stare parametry
+            return;
+        }
+        z[3] = (z[3] as Number) + 1;
+        var probki = (p[0] as Array<Array<Number>>)[kand[0] as Number];
+        if (PowtNauka.licz(probki, kand[1] as Float, kand[2] as Number) == z[1]) {
+            PowtNauka.zapisz(z[4] as String, kand);
+            _nauka = null;
+        }
+    }
+
+    function uczySie() as Boolean {
+        return _nauka != null;
+    }
+
+    // 1: krotka wibracja + bip, 2: dwie krotkie + bip bip, 3: mocna dluga wibracja
+    function sygnal(n as Number) as Void {
+        if (Attention has :vibrate) {
+            var v = n == 3 ? [new Attention.VibeProfile(100, 900)]
+                : (n == 2 ? [new Attention.VibeProfile(60, 90), new Attention.VibeProfile(0, 90), new Attention.VibeProfile(60, 90)]
+                : [new Attention.VibeProfile(60, 150)]);
+            Attention.vibrate(v);
+        }
+        if (n < 3 && Attention has :playTone && Attention has :ToneProfile) {
+            var t = n == 2 ? [new Attention.ToneProfile(2800, 80), new Attention.ToneProfile(0, 80),
+                new Attention.ToneProfile(2800, 80)] : [new Attention.ToneProfile(2800, 120)];
+            Attention.playTone({:toneProfile => t});
         }
     }
 
@@ -469,10 +673,170 @@ class Trening {
         if (faza != FAZA_SERIA && log.size() > 0) {
             var w = log[log.size() - 1];
             w["kg"] = v;
-            cw[w["x"] as Number]["kg"] = v;
+            cwId(w["x"] as Number)["kg"] = v;
         } else {
             biezace()["kg"] = v;
         }
+    }
+
+    // edytor serii: powtorzenia i ciezar wpisu w logu; nowy ciezar idzie tez do dalszych serii cwiczenia
+    function poprawSerie(nr as Number, r as Number or Null, kg as Float or Null) as Void {
+        var w = log[nr];
+        if (w["r"] != null && r != null && w["r"] != r) {
+            w["r"] = r;
+            if (w["ra"] != null && w["ra"] != r) {
+                naucz(nr, r);
+            }
+        }
+        var v = kg != null && kg > 0.0 ? kg : null;
+        if (w["kg"] != v) {
+            w["kg"] = v;
+            cwId(w["x"] as Number)["kg"] = v;
+        }
+    }
+
+    // ------------------------------------------------------------ kolejnosc i multiserie (z przebiegu treningu)
+    function cwId(id as Number) as Dictionary {
+        for (var k = 0; k < cw.size(); k++) {
+            if (cw[k]["id"] == id) {
+                return cw[k];
+            }
+        }
+        return cw[0];
+    }
+
+    // [od, do] grupy cwiczenia k
+    function grupa(k as Number) as Array<Number> {
+        var g = cw[k]["g"];
+        var od = k;
+        while (od > 0 && cw[od - 1]["g"] == g) {
+            od--;
+        }
+        var doo = k;
+        while (doo < cw.size() - 1 && cw[doo + 1]["g"] == g) {
+            doo++;
+        }
+        return [od, doo];
+    }
+
+    // przenies grupe [od, do] tak, zeby zaczynala sie na pozycji na (indeks w liscie bez tej grupy)
+    private function przenies(od as Number, doo as Number, na as Number) as Void {
+        var idCur = cw[cur]["id"];
+        var blok = cw.slice(od, doo + 1);
+        var reszta = cw.slice(0, od);
+        reszta.addAll(cw.slice(doo + 1, null));
+        if (na > reszta.size()) {
+            na = reszta.size();
+        }
+        var nowa = reszta.slice(0, na);
+        nowa.addAll(blok);
+        nowa.addAll(reszta.slice(na, null));
+        cw = nowa;
+        for (var k = 0; k < cw.size(); k++) {
+            if (cw[k]["id"] == idCur) {
+                cur = k;
+            }
+        }
+    }
+
+    // "Zrob teraz": w przerwie to cwiczenie (z multiseria) idzie przed biezace i staje sie nastepne;
+    // w trakcie serii idzie zaraz po biezacej grupie
+    function zrobTeraz(k as Number) as Void {
+        if (faza == FAZA_KONIEC || !zostalo(k)) {
+            return;
+        }
+        var gk = grupa(k);
+        var gc = grupa(cur);
+        if (gk[0] == gc[0]) {
+            return;
+        }
+        if (faza == FAZA_SERIA) {
+            var za = gc[1] + 1 - (gk[0] < gc[0] ? gk[1] - gk[0] + 1 : 0);
+            przenies(gk[0], gk[1], za);
+        } else {
+            var przed = gc[0] - (gk[0] < gc[0] ? gk[1] - gk[0] + 1 : 0);
+            przenies(gk[0], gk[1], przed);
+            cur = przed;
+            przejscie = false;
+            przerwaDo = 0;
+            przerwaTetno = 0;
+        }
+    }
+
+    // "Na koniec": cwiczenie (z multiseria) idzie na koniec treningu
+    function naKoniec(k as Number) as Void {
+        var gk = grupa(k);
+        var biezaca = cur >= gk[0] && cur <= gk[1];
+        przenies(gk[0], gk[1], cw.size());
+        if (biezaca && faza == FAZA_PRZERWA) {
+            var n = pierwszaNiezrobiona(0);
+            cur = n >= 0 ? n : cur;
+            przejscie = false;
+            przerwaDo = 0;
+            przerwaTetno = 0;
+        }
+    }
+
+    // multiseria ulozona przez Trenera (g z planu): nie da sie do niej dolaczac
+    function odTrenera(k as Number) as Boolean {
+        var g = grupa(k);
+        for (var j = g[0]; j <= g[1]; j++) {
+            if (cw[j]["gt"] == true) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // czy grupa cwiczenia k juz ruszyla (jest zrobiona seria albo wlasnie trwa)
+    function grupaRuszyla(k as Number) as Boolean {
+        var g = grupa(k);
+        for (var j = g[0]; j <= g[1]; j++) {
+            if ((cw[j]["d"] as Number) > 0 || faza == FAZA_SERIA && j == cur) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // przeciagniecie w lewo "troche": cwiczenie k dolacza do multiserii z BIEZACYM cwiczeniem (staje za jego grupa)
+    function moznaDolaczyc(k as Number) as Boolean {
+        if (faza == FAZA_KONIEC || !zostalo(k) || naCzas(cw[k]) || naCzas(cw[cur])) {
+            return false;
+        }
+        var gc = grupa(cur);
+        if (k >= gc[0] && k <= gc[1] || odTrenera(cur)) {
+            return false;
+        }
+        return !wGrupie(k) || moznaUsunac(k);
+    }
+
+    function dolaczDoBiezacego(k as Number) as Boolean {
+        if (!moznaDolaczyc(k)) {
+            return false;
+        }
+        var gc = grupa(cur);
+        cw[k]["g"] = cw[cur]["g"];
+        cw[k].remove("gt");
+        przenies(k, k, k < gc[0] ? gc[1] : gc[1] + 1);
+        return true;
+    }
+
+    // usuniecie z multiserii: wlasna dowolnie, od Trenera tylko zanim ruszy
+    function moznaUsunac(k as Number) as Boolean {
+        return wGrupie(k) && (!odTrenera(k) || !grupaRuszyla(k));
+    }
+
+    // cwiczenie dostaje wlasna grupe i staje za nia (grupa zostaje ciagla)
+    function usunZGrupy(k as Number) as Void {
+        if (!moznaUsunac(k)) {
+            return;
+        }
+        var gk = grupa(k);
+        cw[k]["g"] = _nastepnaGrupa;
+        cw[k].remove("gt");
+        _nastepnaGrupa++;
+        przenies(k, k, gk[1]);
     }
 
     function dodajSerie() as Void {
@@ -490,6 +854,8 @@ class Trening {
             cur = n;
             faza = FAZA_PRZERWA;
             przerwaDo = 0;
+            przerwaTetno = 0;
+            przejscie = false;
         }
         nowaFaza();
     }
@@ -501,7 +867,8 @@ class Trening {
         while (doo < cw.size() - 1 && cw[doo + 1]["g"] == g) {
             doo++;
         }
-        return doo < cw.size() - 1 && !naCzas(cw[cur]) && !naCzas(cw[doo + 1]);
+        return doo < cw.size() - 1 && !naCzas(cw[cur]) && !naCzas(cw[doo + 1]) && !odTrenera(cur)
+            && !odTrenera(doo + 1);
     }
 
     // "Link with next": nastepna grupa (albo cwiczenie) dolacza do grupy biezacego
@@ -530,8 +897,14 @@ class Trening {
     private function nowaFaza() as Void {
         _startMs = System.getTimer();
         _wibrowano = false;
+        _sygnal = 0;
+        _hrPonizej = 0;
         if (faza == FAZA_SERIA) {
-            licznik.reset();
+            _hrSuma = 0;
+            _hrN = 0;
+            _hrMax = 0;
+            _surowe6 = [];
+            licznik.ustaw(auto(biezace()) ? PowtNauka.parametry(biezace()["n"] as String) : null);
             _surowe = [[], [], []];
         }
     }
@@ -549,6 +922,11 @@ class Trening {
             (_poleCw as FitContributor.Field).setData(nr);
             (_poleRir as FitContributor.Field).setData(rir);
         }
+    }
+
+    // ms -> s (Double, do logu)
+    private function sekundy(ms as Number) as Double {
+        return ms.toDouble() / 1000;
     }
 
     private function max0(x as Number) as Number {

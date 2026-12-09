@@ -61,22 +61,63 @@ Safari → adres apki → Share → **Add to Home Screen** → otwórz z ekranu 
 Własna watch-app na fēnix 7 Pro (id urządzenia `fenix7pro`, SDK 9.3.0) tylko do siłowni. Cel: plan siłki prosto
 z Trenera (bez slotów Garmin Workouts), serie/ciężar/powtórzenia, przerwy, superserie, powtórzenia z akcelerometru,
 szacunek RIR, nagrywanie aktywności „trening siłowy” (lap = seria), log do Trenera, a Trener wpisuje serie do Garmina.
-- **Stan (8.12):** MVP. Plan z Trenera (offline: plan dnia zapamiętany), ekran serii (ćwiczenie, seria x/y, powt. × kg,
-  czas serii, tętno), przerwa z odliczaniem i wibracją, superserie (przerwa po rundzie), łącz/rozłącz w trakcie,
-  nagrywanie `SPORT_TRAINING`/`STRENGTH_TRAINING` z lapem na serię i przerwę, pola FIT reps/weight/exercise, log do
-  Trenera (kolejka, gdy brak telefonu). Napisy po polsku. Przyciski: **START** pauza + Wznów/Zapisz/Odrzuć, **BACK/LAP** koniec serii /
-  start serii, **UP/DOWN** powtórzenia (w przerwie poprawka ostatniej serii), **przytrzymaj UP (MENU)** = Przebieg treningu,
-  Ciężar, Dodaj serię, Auto powtórzenia, Połącz z następnym, Rozłącz, Pomiń ćwiczenie, Pytaj o RIR, Surowe dane,
-  Zakończ trening; **tap** = ciężar.
-- **Wygląd (8.12):** pierścień na krawędzi = postęp (seria: segmenty serii ćwiczenia, przerwa: upływ czasu, niebieski →
-  zielony „GO!” po czasie), duże powtórzenia (zielone = liczy akcelerometr), ciężar, tętno, karta „NEXT” w przerwie.
-  **Swipe w lewo** (albo MENU → „Przebieg treningu”) = przebieg całego treningu: lista ćwiczeń z kropką stanu, kreską
-  superserii, serie x/y i zrobione powtórzenia; UP/DOWN przewija, BACK / swipe w prawo wraca. Podgląd ekranów:
-  `zegarek-silka/docs/ekrany.png`. Wspólne rysowanie w `source/Rys.mc` (MIP: tylko 4 poziomy na kanał, więc bez szarości
-  ciemniejszych niż 0x555555).
+- **Stan (8.12):** plan z Trenera (offline: plan dnia zapamiętany), ekran serii (ćwiczenie, seria x/y, powt. × kg,
+  czas serii, tętno), przerwa z odliczaniem, superserie, łącz/rozłącz w trakcie, nagrywanie `SPORT_TRAINING`/
+  `STRENGTH_TRAINING` z lapem na serię i przerwę, pola FIT reps/weight/exercise/rir_est, log do Trenera (kolejka, gdy
+  brak telefonu). Napisy po polsku.
+- **Ekran startu:** `GET /api/zegarek/silka` bez parametrów = `silka_zegarek.stan_dnia`: pierwsza niezrobiona siłka
+  dnia albo `{brak, pow: zrobiony|inny|wolne, t, nast}` — zegarek pokazuje „Dziś zrobione” / „Dziś nie siłownia”
+  (tytuł innego treningu) / „Dziś wolne” + następną siłkę i nie pozwala zacząć (START = odśwież). Zrobione = log
+  z zegarka z `plan_id` albo aktywność Garmina tej kategorii tego dnia (kolejne zaliczają kolejne plany); offline
+  zegarek pamięta plan zapisany na nim dziś (Storage `zrobione`). Swipe z dołu do góry (albo DOWN) = **kalendarz**
+  7 dni (`GET /api/zegarek/kalendarz`, `KalendarzView`, kopia w Storage `kal` na offline); swipe w dół na górze listy
+  albo BACK = powrót.
+- **Przyciski:** **START** pauza + Wznów/Zapisz/Odrzuć; **BACK/LAP** koniec serii / start serii — tylko fizyczny
+  przycisk na ekranie treningu (fenix wywołuje „Back”/„Select” też ze swipe'a i tapnięcia; apka rozróżnia je przez
+  `onKeyPressed`, `source/Przyciski.mc`); w panelach, szczegółach i edytorze LAP tylko zamyka/zapisuje, nigdy seria.
+  **UP/DOWN** powtórzenia (w przerwie poprawka ostatniej serii); **przytrzymaj UP (MENU)** = menu ćwiczenia.
+- **Dotyk (wszystko klikalne):** nazwa ćwiczenia / karta „DALEJ” = szczegóły; liczba powt. i ramka kg = edytor;
+  tętno = wykres 30 min (najwyższe/najniższe, `TetnoView`, historia zegarka + próbki z treningu co 5 s); w przerwie
+  „8 × 60 kg” i „RIR” każdej serii = edytor na tym polu; na końcu statystyki = przebieg, pastylka = zapis.
+- **Gesty:** swipe w lewo = **panel boczny** (cały trening, wyjście swipe w prawo), swipe w dół = **panel górny**
+  (bieżąca seria/multiseria, wyjście swipe w górę); zawsze też BACK. Muzyki apka nie otwiera (brak API, `System.exitTo`
+  zakończyłby nagrywanie) — jest w systemowym menu sterowania (przytrzymaj LIGHT). Panele: tap / START na wierszu = szczegóły, UP/DOWN = wybór, przeciąganie
+  pionowe = przewijanie. Przeciągnięcie wiersza w **lewo**: w panelu bocznym trochę (18–55% szer.) = dołącz do
+  multiserii z **bieżącym** ćwiczeniem (staje za jego grupą; nie do multiserii od Trenera), dalej = na koniec
+  treningu; w panelu górnym = usuń z multiserii. Multiseria od Trenera (`g` z planu, `gt`): nic się do niej nie
+  dołącza, a ćwiczenie można z niej usunąć tylko przed jej pierwszą serią; własne multiserie — zawsze.
+- **Szczegóły ćwiczenia (`CwiczenieView`):** 3 strony (swipe/UP/DOWN): animowany schemat ruchu (własny ludzik, 14
+  wzorców: wyciskanie, nad głowę, rozpiętki, przysiad, martwy/biodra, podciąganie, wiosłowanie, uginanie,
+  prostowanie, wznosy, łydki, deska, brzuch, cardio), mapa mięśni przód/tył (główne pomarańczowe, pomocnicze ciemniejsze;
+  `source/Cwiczenia.mc`, z kategorii Garmina `k` albo słów w nazwie — najdłuższe pasujące słowo), zrobione serie
+  i akcje **Zrób teraz** / **Na koniec** / **Usuń z multiserii** / **Połącz z poprz.** (tap albo START = menu).
+  Rysunki są własne (animacji i grafik Garmina apka nie może użyć).
+- **Edytor serii (`EdycjaView`, własny ekran zamiast menu Garmina):** kolumny powt. / kg / RIR, UP/DOWN (swipe) zmienia
+  wybraną z płynną animacją, START (przycisk) = następna kolumna w kółko, tap = wybór kolumny (+/− górą/dołem), BACK
+  / LAP / swipe w prawo / „OK” = zapisz. Działa też przy pytaniu o RIR (powt. i kg da się zmienić). Nowy ciężar
+  przechodzi na dalsze serie ćwiczenia. Jeśli przerwa skończy się w trakcie, zapisuje się sam (RIR tylko, gdy ruszony).
+- **Przerwa:** 15 s przed końcem krótka wibracja + bip, 10 s dwie krótkie + bip bip, ostatnie 5 s na zielono, na 0 mocna
+  wibracja i seria startuje sama — ale tylko, gdy na wierzchu jest ekran treningu albo edytor; w panelach, szczegółach
+  i na wykresie tylko sygnał, seria rusza po powrocie. Superseria: po ćwiczeniu A **przejście 20 s** (`PRZEJSCIE`) na
+  B z poprawką serii A i pytaniem o RIR, pełna przerwa po rundzie. **Przerwa do tętna:** gdy plan ma `ph` (Trener:
+  `przerwa_tetno` przy ciężkich wielostawowych / obwodach), przerwa trwa aż tętno spadnie do `ph` (min. 30 s,
+  2 odczyty), `p` = maksimum.
+- **Dokładność:** `t`/`dt`/`pr` (start serii od startu nagrywania, czas serii, faktyczna przerwa przed serią) w sekundach
+  z ms, `hr`/`hrx` średnie i max tętno serii; Trener wpisuje do Garmina starty z dokładnością 0,1 s.
+- **Wygląd (8.12):** cienki pierścień na krawędzi = postęp (seria: segmenty serii ćwiczenia, przerwa: upływ czasu),
+  tekst zawsze w kole; za długi tekst stoi 2 s, potem powoli przewija się do końca (`Rys.napis`). Przebieg treningu
+  przewija się płynnie. Jeden wspólny timer animacji (`Rys.dalej`, ~20 kl./s tylko gdy coś się rusza) + timer
+  treningu co 0,5 s. Bateria: ekran treningu odświeża się tylko, gdy jest na wierzchu, napis stojący nie budzi
+  ekranu, czujniki ruchu tylko w serii, animacja ludzika 10 kl./s tylko na jego stronie. Podgląd: `zegarek-silka/docs/ekrany.png`. MIP: bez szarości ciemniejszych niż 0x555555.
 - **Adres i token na zegarku:** apka z USB nie ma ustawień w Garmin Connect, więc `zbuduj.ps1` wstrzykuje je przy
   buildzie z lokalnego `silka.json` obok klucza (`{"url", "token"}`) do `bin/konfig/Konfig.mc` (poza gitem). Nowy token
   na Pi = nowy `silka.json` + build + wgranie. Testy logiki: `.\zbuduj.ps1 -Testy`.
+- **Beta w sklepie Connect IQ (bez sekretów w paczce):** adres i token są też ustawieniami apki
+  (`resources/settings/`, `Siec.url()`/`token()`: ustawienie z telefonu ma pierwszeństwo, puste = `Konfig`). Paczka:
+  `monkeyc -e -r -f monkey.jungle -o bin\silka.iq -y <klucz>` (bierze pusty `demo/Konfig.mc`). Wgranie: strona
+  deweloperska Connect IQ → Upload an App → zaznacz Beta (widoczna tylko dla konta Antka; beta nie zmienia się w
+  publiczną). Po instalacji z telefonu: aplikacja Connect IQ → Siłka → Ustawienia → „Adres Trenera” i „Token zegarka”
+  (zmiana w trakcie ekranu startu od razu pobiera plan). Nowa wersja = ta sama komenda + „Upload new version”.
 - **Klikanie w symulatorze (F5):** w VS Code workspace `Documents\Garmin\Garmin.code-workspace` (folder
   `zegarek-silka`), otwórz dowolny `.mc` z niego, F5 → `fenix7pro`. Build z F5 bierze `demo/Konfig.mc` (pusty adres),
   więc start pokazuje plan demo („demo · bez Trenera”) i nic nie idzie do Trenera. `zbuduj.ps1` podmienia `demo/`
@@ -91,12 +132,17 @@ szacunek RIR, nagrywanie aktywności „trening siłowy” (lap = seria), log do
   `?id=`) i `POST /api/zegarek/wynik` (log treningu → tabela `zegarek_wyniki`, idempotentnie po `u`). Zawsze token
   `Authorization: Bearer …` (też z tailnetu), bez ciasteczek; 5 złych prób = 5 min blokady. Nowy token (stary przestaje
   działać): `python -m trener token-zegarka`; w bazie tylko sha256, jawnie tylko w `dane/zegarek_token.txt` na Pi.
-- **Powtórzenia (etap 4):** akcelerometr 25 Hz w trakcie serii, detektor pół-cykli na osi dominującej
-  (`source/Powtorzenia.mc`). Mniej niż 2 wykryte (np. maszyny na nogi) = cel z planu; MENU → „Auto powtórzenia: Wył.” wyłącza
-  liczenie dla ćwiczenia na stałe. Liczbę zawsze poprawisz UP/DOWN w przerwie.
+- **Powtórzenia (etap 4 + nauka):** akcelerometr i żyroskop 25 Hz tylko w trakcie serii (6 kanałów), detektor
+  pół-cykli (`source/Powtorzenia.mc`). Bez nauki liczy oś dominującą akcelerometru. Gdy poprawisz liczbę (UP/DOWN albo
+  edytor), zegarek w tle przelicza ostatnie serie tego ćwiczenia na każdym kanale i progach (`PowtNauka`, po jednym
+  kandydacie na tik) i zapamiętuje najlepszy kanał/próg dla ćwiczenia (Storage `powt`). Mniej niż 2 wykryte = cel
+  z planu; MENU → „Auto powtórzenia: Wył.” wyłącza liczenie dla ćwiczenia. Tętno serii (`hr`/`hrx`) jest w logu,
+  ale model RIR na razie używa tylko ruchu.
 - **RIR (etap 5):** spadek „prędkości” powtórzeń (ostatnie 2 vs pierwsze 2) → szacunek 0–5 (`source/Rir.mc`). Po serii
-  pytanie **Ile jeszcze?** (podświetlony szacunek); odpowiedzi kalibrują model osobno dla każdego ćwiczenia. Wyłączenie:
-  MENU → „Pytaj o RIR”. W logu: `ra` (licznik), `f` (cechy vl/dr/jr/v1/n), `re` (szacunek), `rir` (odpowiedź).
+  edytor **Ile jeszcze?** z szacunkiem (niebieski = zgaduje zegarek); odpowiedzi kalibrują model osobno dla każdego
+  ćwiczenia. Nauczony = ≥ 6 odpowiedzi i średni błąd ≤ 0,8 (zwykle ~2 treningi z danym ćwiczeniem): wtedy pyta tylko
+  kontrolnie po ostatniej serii ćwiczenia, w pozostałych pokazuje „~RIR n” (tap = poprawka). Edytor pokazuje
+  „uczę się x/6”. Wyłączenie pytań: MENU → „Pytaj o RIR”. W logu: `ra` (licznik), `f` (cechy vl/dr/jr/v1/n), `re` (szacunek), `rir` (odpowiedź).
 - **Strojenie:** MENU → „Surowe dane: Wł.” → surowe x/y/z każdej serii do `POST /api/zegarek/surowe`
   (`dane/zegarek_surowe/`), potem `python zegarek-silka/narzedzia/strojenie.py <katalog> [--szukaj]`.
 - **Serie do Garmin Connect (etap 6, `silka_zegarek.wpisz_serie`, krok 7 w `cykl`):** log z zegarka → siłka w Garminie

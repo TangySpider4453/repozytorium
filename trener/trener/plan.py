@@ -15,7 +15,8 @@ PROSTY = {"type": "object", "properties": {
     "cel": {"type": "string", "enum": ["brak", "strefa_tetna", "tetno", "moc", "strefa_mocy", "tempo", "kadencja"]},
     "od": {"type": "number"}, "do": {"type": "number"}, "strefa": {"type": "integer"},
     "nazwa": {"type": "string"}, "garmin": {"type": "string"}, "serie": {"type": "integer"}, "powt": {"type": "integer"},
-    "czas_s": {"type": "integer"}, "kg": {"type": "number"}, "przerwa_s": {"type": "integer"}, "opis": {"type": "string"}},
+    "czas_s": {"type": "integer"}, "kg": {"type": "number"}, "przerwa_s": {"type": "integer"},
+    "przerwa_tetno": {"type": "integer"}, "opis": {"type": "string"}},
     "required": ["rodzaj"]}
 KROK = {"type": "object", "properties": {**PROSTY["properties"],
                                          "rodzaj": {"type": "string", "enum": PROSTY["properties"]["rodzaj"]["enum"] + ["powtorz"]},
@@ -49,6 +50,9 @@ ZASADY = """ZASADY FORMATU PLANU:
 - Siłka: rozgrzewka (czas_min), potem {"rodzaj":"cwiczenie","nazwa": polska nazwa (najlepiej z listy Antka),
   "garmin":"KATEGORIA/NAZWA" z listy Garmina, "serie","powt" albo "czas_s","kg" (gdy znasz z historii),
   "przerwa_s"}. Superserie/obwody: "powtorz" z ćwiczeniami w środku (bez "serie" w środku). Na koniec schlodzenie.
+  Przy ciężkich ćwiczeniach wielostawowych (przysiad, martwy ciąg, wiosłowanie sztangą) i w obwodach możesz dodać
+  "przerwa_tetno": bpm, do którego ma spaść tętno przed kolejną serią (zwykle 100-115, wg stref Antka) — zegarek
+  liczy wtedy przerwę do tego tętna, a "przerwa_s" jest maksymalną przerwą. Nie dawaj go przy izolacjach.
 - Ciężary dobieraj z historii siłowni (serie z ostatnich treningów). Gdy brak historii — bez kg.
 - Rower z mocą: własne strefy mocy Antka w STAŁYCH WYMAGANIACH → bierz W z nich; inaczej (znane FTP) % FTP wg stref
   Coggana z bazy wiedzy (Z2 = 56–75% FTP itd.).

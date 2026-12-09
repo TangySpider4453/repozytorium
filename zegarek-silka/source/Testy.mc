@@ -27,7 +27,7 @@ static function krok(t as Trening, faza as Number, cur as Number, log as Test.Lo
 }
 }
 
-// superseria A+B: po A od razu B, przerwa po rundzie = p ostatniego (B, 90 s)
+// superseria A+B: po A przejscie (PRZEJSCIE s) na B, przerwa po rundzie = p ostatniego (B, 90 s)
 (:test)
 function testSuperseria(log as Test.Logger) as Boolean {
     var t = new Trening(Pom.planTestowy());
@@ -36,10 +36,11 @@ function testSuperseria(log as Test.Logger) as Boolean {
     t.lap(); ok = ok && Pom.krok(t, FAZA_SERIA, 0, log, "rozgrzewka");
     t.lap(); ok = ok && Pom.krok(t, FAZA_PRZERWA, 1, log, "po rozgrzewce") && t.przerwaDo == 0;
     t.lap(); ok = ok && Pom.krok(t, FAZA_SERIA, 1, log, "A1");
-    t.lap(); ok = ok && Pom.krok(t, FAZA_SERIA, 2, log, "B1 bez przerwy");
+    t.lap(); ok = ok && Pom.krok(t, FAZA_PRZERWA, 2, log, "przejscie na B1") && t.przejscie && t.przerwaDo == PRZEJSCIE;
+    t.lap(); ok = ok && Pom.krok(t, FAZA_SERIA, 2, log, "B1") && !t.przejscie;
     t.lap(); ok = ok && Pom.krok(t, FAZA_PRZERWA, 1, log, "przerwa po rundzie");
-    ok = ok && t.przerwaDo == 90;
-    t.lap(); t.lap(); t.lap();           // A2, B2 -> przerwa przed C
+    ok = ok && t.przerwaDo == 90 && !t.przejscie;
+    t.lap(); t.lap(); t.lap(); t.lap();  // A2, przejscie, B2 -> przerwa przed C
     ok = ok && Pom.krok(t, FAZA_PRZERWA, 3, log, "przed C");
     t.lap(); t.lap(); ok = ok && Pom.krok(t, FAZA_PRZERWA, 4, log, "przed D") && t.przerwaDo == 120;
     t.lap(); t.lap(); ok = ok && Pom.krok(t, FAZA_KONIEC, 0, log, "koniec");
@@ -84,11 +85,16 @@ function testPoprawki(log as Test.Logger) as Boolean {
     t.pominCwiczenie();                  // bez rozgrzewki
     var ok = Pom.krok(t, FAZA_PRZERWA, 1, log, "po pominieciu");
     t.lap(); t.zmienPowt(-2);            // cel A: 8
-    t.lap(); t.lap();                    // A1 (8), B1 -> przerwa
+    t.lap(); t.lap(); t.lap();           // A1 (8), przejscie, B1 -> przerwa
     t.zmienPowt(1);                      // B1: 13
     t.ustawCiezar(12.5);                 // B1 i dalsze B: 12,5
     var a1 = t.log[0];
     var b1 = t.log[1];
+    // czasy z ms i edytor serii (poprawSerie): powtorzenia + ciezar do dalszych serii
+    ok = ok && a1["t"] instanceof Double && a1["dt"] instanceof Double;
+    t.poprawSerie(0, 9, 22.5);
+    ok = ok && a1["r"] == 9 && t.cw[1]["kg"] == 22.5;
+    t.poprawSerie(0, 8, 20.0);
     ok = ok && a1["r"] == 8 && b1["r"] == 13 && b1["kg"] == 12.5 && t.cw[2]["kg"] == 12.5;
     if (!ok) {
         log.error("A1 " + a1["r"] + ", B1 " + b1["r"] + " x " + b1["kg"]);
@@ -168,6 +174,119 @@ function testRir(log as Test.Logger) as Boolean {
     Application.Storage.setValue("rir", w);
     if (!ok) {
         log.error("RIR po kalibracji: " + po + " model " + Rir.model(n));
+    }
+    return ok;
+}
+
+// RIR: pytanie po kazdej serii, dopoki model sie uczy; potem tylko po ostatniej serii cwiczenia
+(:test)
+function testPytanieRir(log as Test.Logger) as Boolean {
+    var n = "_test_pyt_";
+    var w = Application.Storage.getValue("rir") as Dictionary or Null;
+    if (w != null) {
+        w.remove(n);
+        Application.Storage.setValue("rir", w);
+    }
+    var ok = Rir.pytac(n, false) && Rir.pytac(n, true) && !Rir.nauczony(n);
+    for (var i = 0; i < 6; i++) {                  // odpowiedzi zgodne z modelem startowym
+        var vl = 0.1 + 0.05 * i;
+        Rir.zapamietaj(n, vl, Math.round(Rir.A0 + Rir.B0 * vl).toNumber());
+    }
+    ok = ok && Rir.nauczony(n) && !Rir.pytac(n, false) && Rir.pytac(n, true);
+    w = Application.Storage.getValue("rir") as Dictionary;
+    w.remove(n);
+    Application.Storage.setValue("rir", w);
+    if (!ok) {
+        log.error("pytanie RIR");
+    }
+    return ok;
+}
+
+// zrob teraz / na koniec / dolaczenie do biezacego / usuniecie z multiserii; multiseria od Trenera; cur sledzi id
+(:test)
+function testKolejnosc(log as Test.Logger) as Boolean {
+    var t = new Trening(Pom.planTestowy());
+    t.bezNagrywania = true;
+    t.lap(); t.lap();                                   // rozgrzewka zrobiona, przerwa przed A (cur 1)
+    var ok = Pom.krok(t, FAZA_PRZERWA, 1, log, "przed A");
+    t.zrobTeraz(4);                                     // D przed A+B
+    ok = ok && t.cur == 1 && t.cw[1]["n"].equals("D") && t.cw[2]["n"].equals("A");
+    t.naKoniec(1);                                      // D z powrotem na koniec, biezace = A
+    ok = ok && t.cw[4]["n"].equals("D") && t.cw[t.cur]["n"].equals("A");
+    // A+B jest od Trenera: nie da sie do niej dolaczyc, a usunac tylko przed startem
+    ok = ok && t.odTrenera(1) && !t.moznaDolaczyc(3) && t.moznaUsunac(2);
+    t.lap();                                            // start serii A: grupa ruszyla
+    ok = ok && !t.moznaUsunac(1) && !t.moznaUsunac(2);
+    t.lap(); t.lap(); t.lap();                          // A1, przejscie, B1 -> przerwa przed A2
+    t.usunZGrupy(2);
+    ok = ok && t.wGrupie(1) && t.wGrupie(2);            // nadal razem
+    if (!ok) {
+        log.error("trener: cur " + t.cur + " faza " + t.faza);
+    }
+    // C jako biezace (wlasne), D dolacza do niego, potem wychodzi
+    var t2 = new Trening(Pom.planTestowy());
+    t2.bezNagrywania = true;
+    t2.cur = 3;
+    ok = ok && t2.moznaDolaczyc(4) && !t2.moznaDolaczyc(0) && !t2.moznaDolaczyc(3);
+    t2.dolaczDoBiezacego(4);
+    ok = ok && t2.wGrupie(3) && t2.cw[4]["g"] == t2.cw[3]["g"] && t2.cw[4]["n"].equals("D") && t2.moznaUsunac(4);
+    t2.usunZGrupy(3);                                   // C wychodzi: staje za D
+    ok = ok && t2.cw[3]["n"].equals("D") && t2.cw[4]["n"].equals("C") && !t2.wGrupie(3) && t2.cur == 4;
+    ok = ok && (t2.cwId(t2.cw[4]["id"] as Number)["n"] as String).equals("C");
+    if (!ok) {
+        var s = "";
+        for (var i = 0; i < t2.cw.size(); i++) {
+            s += t2.cw[i]["n"] + "/" + t2.cw[i]["g"] + " ";
+        }
+        log.error("kolejnosc: " + s + " cur " + t2.cur);
+    }
+    t.odrzuc();
+    t2.odrzuc();
+    return ok;
+}
+
+// nauka: przeliczenie jednego kanalu tym samym algorytmem; wzorce ruchu z nazwy / kategorii
+(:test)
+function testNaukaIWzorce(log as Test.Logger) as Boolean {
+    var p = [] as Array<Number>;
+    for (var i = 0; i < 25 * 20; i++) {
+        p.add((300 * Math.sin(2 * Math.PI * i / 50.0) + ((i * 7919) % 41) - 20).toNumber());
+    }
+    var n = PowtNauka.licz(p, 0.55, 15);
+    var ok = n >= 9 && n <= 11;
+    if (!ok) {
+        log.error("licz " + n);
+    }
+    var w1 = Cwiczenia.wzorzec({"n" => "Wyciskanie hantli skos"});
+    var w2 = Cwiczenia.wzorzec({"n" => "Przysiad ze sztangą"});
+    var w3 = Cwiczenia.wzorzec({"n" => "Cokolwiek", "k" => "row/Dumbbell Row"});
+    var w4 = Cwiczenia.wzorzec({"n" => "Wyciskanie nad głowę"});
+    var w5 = Cwiczenia.wzorzec({"n" => "x", "k" => "calf_raise/Standing Calf Raise"});
+    var w6 = Cwiczenia.wzorzec({"n" => "Prostowanie nóg na maszynie"});
+    ok = ok && Cwiczenia.glowne(w5).indexOf(Cwiczenia.LYDKI) >= 0 && Cwiczenia.glowne(w6).indexOf(Cwiczenia.CZWOROGLOWE) >= 0;
+    ok = ok && Cwiczenia.glowne(w1).indexOf(Cwiczenia.KLATKA) >= 0 && Cwiczenia.glowne(w2).indexOf(Cwiczenia.CZWOROGLOWE) >= 0
+        && Cwiczenia.glowne(w3).indexOf(Cwiczenia.PLECY) >= 0 && Cwiczenia.glowne(w4).indexOf(Cwiczenia.BARKI) >= 0;
+    if (!ok) {
+        log.error("wzorce " + w1 + " " + w2 + " " + w3 + " " + w4);
+    }
+    return ok;
+}
+
+// ustawienia z telefonu maja pierwszenstwo przed Konfig; spacje i "/" na koncu adresu obciete
+(:test)
+function testUstawienia(log as Test.Logger) as Boolean {
+    var stUrl = Application.Properties.getValue("url");
+    var stTok = Application.Properties.getValue("token");
+    Application.Properties.setValue("url", " https://przyklad.test/ ");
+    Application.Properties.setValue("token", "abc");
+    var ok = Siec.url().equals("https://przyklad.test") && Siec.token().equals("abc") && Siec.skonfigurowane();
+    Application.Properties.setValue("url", "");
+    ok = ok && Siec.url().equals(Konfig.URL);
+    Application.Properties.setValue("url", stUrl == null ? "" : stUrl as String);
+    Application.Properties.setValue("token", stTok == null ? "" : stTok as String);
+    ok = ok && Siec.dzienKrotko("2026-12-09").equals("śr 09.12") && Siec.dzienKrotko("2026-12-13").equals("nd 13.12");
+    if (!ok) {
+        log.error("url '" + Siec.url() + "' dzien " + Siec.dzienKrotko("2026-12-09"));
     }
     return ok;
 }

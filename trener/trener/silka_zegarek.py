@@ -68,6 +68,11 @@ def _cwiczenie(k, i, serie=None, grupa=None, nr=None):
     for klucz, pole in (("kg", "kg"), ("przerwa_s", "p")):
         if k.get(klucz):
             c[pole] = _liczba(k[klucz])
+    if k.get("przerwa_tetno"):
+        c["ph"] = int(k["przerwa_tetno"])            # przerwa do spadku tętna (bpm); "p" = maks.
+    kat = (k.get("garmin") or "").split("/")[0].strip().lower()
+    if kat:
+        c["k"] = kat[:24]                             # kategoria Garmina: rysunek ruchu i mięśni na zegarku
     if grupa is not None:
         c["g"], c["j"] = grupa, nr
     return c
@@ -111,6 +116,71 @@ def plan(db, dzien=None, pid=None):
     w = wiersze[0]
     return {"id": w["id"], "d": w["dzien"], "t": (w["tytul"] or "Siłka")[:40],
             "c": zwarty(json.loads(w["kroki"] or "[]")), "inne": [x["id"] for x in wiersze[1:]]}
+
+
+DNI = ("pn", "wt", "śr", "cz", "pt", "sb", "nd")
+
+
+def _zrobione(db, dzien, plany):
+    """id planów z listy (jednego dnia, po kolei), które są już zrobione: log z zegarka z plan_id albo aktywność
+    w Garminie tej kategorii (kolejne aktywności zaliczają kolejne plany danego sportu)"""
+    from . import kontekst
+    zrob = {r[0] for r in db.execute("SELECT plan_id FROM zegarek_wyniki WHERE plan_id IS NOT NULL")
+            if r[0] in {p["id"] for p in plany}}
+    akt = {}
+    for (typ,) in db.execute("SELECT typ FROM aktywnosci WHERE dzien=?", (dzien,)):
+        k = kontekst.kategoria(typ)
+        akt[k] = akt.get(k, 0) + 1
+    for sport in {p["sport"] for p in plany}:
+        juz = sum(1 for p in plany if p["sport"] == sport and p["id"] in zrob)
+        wolne = akt.get(sport, 0) - juz                # aktywności bez logu z zegarka
+        for p in plany:
+            if wolne <= 0:
+                break
+            if p["sport"] == sport and p["id"] not in zrob:
+                zrob.add(p["id"])
+                wolne -= 1
+    return zrob
+
+
+def _plany_dnia(db, dzien):
+    return [dict(r) for r in db.execute(
+        "SELECT id, dzien, sport, tytul FROM plan WHERE dzien=? AND stan NOT IN ('usuniety','do_usuniecia') ORDER BY id",
+        (dzien,))]
+
+
+def stan_dnia(db, dzien=None):
+    """plan siłki na dziś (pierwsza niezrobiona) albo {"brak": 1, "pow": "zrobiony"|"inny"|"wolne", "t", "nast"}"""
+    dzien = dzien or date.today().isoformat()
+    plany = _plany_dnia(db, dzien)
+    zrob = _zrobione(db, dzien, plany)
+    silki = [p for p in plany if p["sport"] == "silka"]
+    for p in silki:
+        if p["id"] not in zrob:
+            return plan(db, dzien, p["id"])
+    nast = nastepna(db, dzien)
+    if silki:
+        return {"brak": 1, "pow": "zrobiony", "t": (silki[-1]["tytul"] or "Siłka")[:40], "nast": nast}
+    inne = [p for p in plany if p["sport"] not in ("silka", "odpoczynek")]
+    if inne:
+        return {"brak": 1, "pow": "inny", "t": (inne[0]["tytul"] or inne[0]["sport"])[:40],
+                "z": 1 if inne[0]["id"] in zrob else 0, "nast": nast}
+    return {"brak": 1, "pow": "wolne", "nast": nast}
+
+
+def kalendarz(db, dni=7):
+    """najbliższe treningi dla zegarka: {"k": [{"d": "09.12", "w": "wt", "s": sport, "t": tytuł, "z": 0|1}]}"""
+    from datetime import timedelta
+    dzis = date.today()
+    wyn = []
+    for i in range(dni):
+        dz = dzis + timedelta(days=i)
+        plany = _plany_dnia(db, dz.isoformat())
+        zrob = _zrobione(db, dz.isoformat(), plany) if i == 0 else set()
+        for p in plany:
+            wyn.append({"d": dz.strftime("%d.%m"), "w": "dziś" if i == 0 else DNI[dz.weekday()], "s": p["sport"],
+                        "t": (p["tytul"] or p["sport"])[:30], "z": 1 if p["id"] in zrob else 0})
+    return {"k": wyn[:14]}
 
 
 def nastepna(db, dzien=None):
@@ -170,6 +240,11 @@ def zapisz_surowe(surowe):
 # czasie startu). Ruszamy TYLKO aktywności, do których jest log z apki; oryginał przed pierwszym zapisem w
 # dane/kopie_serii/<id>.json. PUT podmienia całą tablicę; waga w GRAMACH; ćwiczenie z enumu FIT (budowa.dopasuj).
 CZAS_GC = "%Y-%m-%dT%H:%M:%S.0"
+
+
+def _gc(t):
+    """czas dla Garmin Connect z dziesiątą częścią sekundy (zegarek mierzy serie z dokładnością do ms)"""
+    return t.strftime("%Y-%m-%dT%H:%M:%S.") + str(t.microsecond // 100000)
 TOLERANCJA_S = 300
 PROB = 5
 
@@ -226,17 +301,17 @@ def zbuduj_serie(db, dane, aid, wzor=None):
     for w in dane.get("serie") or []:
         if w.get("r") is None and w.get("cs") is None:
             continue                                  # rozgrzewka / schłodzenie
-        t0 = start + timedelta(seconds=int(w.get("t") or 0))
+        t0 = start + timedelta(seconds=float(w.get("t") or 0))
         dt = float(w.get("dt") or 0)
-        if koniec_poprz is not None and (t0 - koniec_poprz).total_seconds() >= 1:
+        if koniec_poprz is not None and (t0 - koniec_poprz).total_seconds() >= 0.5:
             serie.append(dict(puste, exercises=[], duration=(t0 - koniec_poprz).total_seconds(),
                               repetitionCount=None, weight=None, setType="REST",
-                              startTime=koniec_poprz.strftime(CZAS_GC)))
+                              startTime=_gc(koniec_poprz)))
         kat, cw = _cwiczenie_garmin(db, dane.get("id"), w)
         kg = w.get("kg")
         serie.append(dict(puste, exercises=[{"category": kat, "name": cw, "probability": 100.0}], duration=dt,
                           repetitionCount=w.get("r"), weight=float(kg) * 1000 if kg else 0.0, setType="ACTIVE",
-                          startTime=t0.strftime(CZAS_GC)))
+                          startTime=_gc(t0)))
         koniec_poprz = t0 + timedelta(seconds=dt)
     for n, s in enumerate(serie):
         s["wktStepIndex"], s["messageIndex"] = None, n

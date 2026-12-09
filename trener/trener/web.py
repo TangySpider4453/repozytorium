@@ -212,10 +212,18 @@ def api_zegarek_silka():
     from . import silka_zegarek
     d = db()
     pid = request.args.get("id", type=int)
-    p = silka_zegarek.plan(d, request.args.get("dzien") or None, pid)
-    if not p:
-        return jsonify({"brak": 1, "nast": silka_zegarek.nastepna(d)})
+    if pid is None and not request.args.get("dzien"):
+        p = silka_zegarek.stan_dnia(d)              # dziś: pierwsza niezrobiona siłka albo powód, czemu brak
+    else:
+        p = silka_zegarek.plan(d, request.args.get("dzien") or None, pid) or {"brak": 1, "nast": silka_zegarek.nastepna(d)}
     return app.response_class(json.dumps(p, ensure_ascii=False, separators=(",", ":")),
+                              mimetype="application/json")
+
+
+@app.route("/api/zegarek/kalendarz")
+def api_zegarek_kalendarz():
+    from . import silka_zegarek
+    return app.response_class(json.dumps(silka_zegarek.kalendarz(db()), ensure_ascii=False, separators=(",", ":")),
                               mimetype="application/json")
 
 

@@ -37,6 +37,38 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - Pomysły: plan vs wykonanie w analizach, power curve, FTP z testu, pływanie.
 
 ## Dziennik (najnowsze na górze; starsze: `archiwum/sesje-*.md`)
+- 2026-12-08 (12): **Apka siłowa: dzień bez siłki + kalendarz.** Pi: `silka_zegarek.stan_dnia`/`kalendarz`
+  + `/api/zegarek/kalendarz` w `web.py` (md5 751fe866… i 83dbeb60…, kopia ~/kopie/2026-12-08-zegarek-kalendarz,
+  restart trener-web, sprawdzone curl-em: dziś „zrobiony” Siłka Pull — aktywność 25328580749 z rana). Zegarek: ekran
+  „Dziś zrobione / nie siłownia / wolne” bez startu, kalendarz 7 dni swipe w górę. Wgrane przez MTP (203 KB). Testy 10/10.
+- 2026-12-08 (11): **Apka siłowa na zegarku + beta Connect IQ.** Wgrana przez MTP (fenix 7 Pro bez litery dysku:
+  Shell.Application → Internal Storage\GARMIN\Apps\silka.prg), działa. Adres/token jako ustawienia apki (properties +
+  settings, `Siec.url()`/`token()`, `onSettingsChanged` pobiera plan), paczka `bin/silka.iq` bez sekretów (sprawdzone na
+  `.prg` z tej samej konfiguracji; `.iq` to 7z). Do wgrania na stronę deweloperską jako Beta robi Antek. Testy 10/10.
+- 2026-12-08 (10): **Apka siłowa: gesty paneli.** Wyjście z paneli odwrotnym gestem (boczny: w prawo, górny: w górę;
+  wcześniej pionowy drag blokował swipe), przeciąganie wierszy w lewo, jedno zamknięcie na gest (`Akcje.zamknieto`).
+  Muzyka: brak API do sterowania muzyką z watch-appa — podpowiedź usunięta, swipe w górę nic nie robi.
+  Multiseria: przeciągnięte ćwiczenie dołącza do bieżącego (`dolaczDoBiezacego`), nie do grup od Trenera (`gt`);
+  z grupy od Trenera usuwanie tylko przed jej startem (`moznaUsunac`, `grupaRuszyla`).
+- 2026-12-08 (9): **Apka siłowa: panele, szczegóły ćwiczeń, przerwa do tętna, nauka powtórzeń.** `Przyciski.mc`:
+  tap/swipe nie udają już START/LAP (naprawia „dotyk w przerwie otwiera pauzę”). Edytor: START = następna kolumna
+  w kółko, BACK = zapis (przy pytaniu o RIR da się zmienić powt./kg). Panel boczny (swipe w lewo) i górny (swipe w dół):
+  wybór, tap = szczegóły, przeciąganie w prawo = multiseria / na koniec / usuń z multiserii (`zrobTeraz`, `naKoniec`,
+  `dolaczDoPoprzedniego`, `usunZGrupy`, ćwiczenia mają `id`, log `x` = id). `CwiczenieView` + `Cwiczenia.mc`: własny
+  animowany ludzik (14 wzorców) i mapa mięśni. `TetnoView`: wykres 30 min z min/max (uprawnienie SensorHistory).
+  Przerwa do tętna `ph`; auto-start serii tylko z ekranu treningu/edytora. Powtórzenia: 6 kanałów (akcel. + żyroskop),
+  nauka kanału/progu po poprawce. Segmenty serii cieńsze (4 px), nagłówek „MULTISERIA x/y”, w edytorze ciężar z przecinkiem mniejszą czcionką (nie nachodzi na kolumny). Spotify: nie da się
+  uruchomić z apki (exitTo kończy nagrywanie) → podpowiedź LIGHT. Testy 9/9. Pi: `plan.py` (pole `przerwa_tetno`
+  + zasada w prompcie, md5 870a499c…) i `silka_zegarek.py` (`ph`, `k` = kategoria Garmina, md5 e2a040fe…), kopia
+  ~/kopie/2026-12-08-przerwa-tetno, restart trener-web.
+- 2026-12-08 (8): **Apka siłowa: edytor serii, sygnały przerwy, superserie, dokładne czasy.** Własny `EdycjaView`
+  (powt./kg/RIR) zamiast `CiezarView` i menu RIR; w przerwie dotyk na „8 × 60 kg” / „RIR” każdej serii (po rundzie
+  superserii wszystkie). LAP tylko z fizycznego przycisku (`onKeyPressed`; fenix daje „Back” też ze swipe'a). Przerwa:
+  15 s bip+wibracja, 10 s podwójne, 0 mocna wibracja + auto-start serii (timer w `Trening`, 0,5 s). Superseria: przejście
+  20 s z poprawką i RIR po każdym ćwiczeniu. RIR: nauczony po 6 odpowiedziach (błąd ≤ 0,8) → pyta tylko po ostatniej
+  serii. Przewijany długi tekst (2 s stoi, potem jedzie), płynne przewijanie przebiegu, wspólny timer animacji. Log:
+  `t`/`dt`/`pr` z ms, `hr`/`hrx`. Pi: `silka_zegarek.py` — start serii float, Garmin z 0,1 s (md5 92d2f29f…,
+  kopia ~/kopie/2026-12-08-zegarek-czasy, restart trener-web). Testy 7/7.
 - 2026-12-08 (7): **Apka siłowa: cieńszy pierścień (4 px), tekst w kole.** `Rys.tekst` mierzy cięciwę koła wewnątrz
   pierścienia na wysokości tekstu i w razie potrzeby zmniejsza czcionkę / ucina wielokropkiem; przebieg liczy lewą
   krawędź wierszy z cięciwy. Testy 6/6.

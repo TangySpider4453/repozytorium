@@ -1,3 +1,6 @@
 <resources>
     <string id="AppName">Silka</string>
+    <string id="UstawUrl">Adres Trenera</string>
+    <string id="UstawUrlPodpowiedz">https://... (bez / na koncu)</string>
+    <string id="UstawToken">Token zegarka</string>
 </resources>
