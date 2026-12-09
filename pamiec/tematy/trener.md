@@ -18,6 +18,13 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
   `bin/silka.prg` (`zbuduj.ps1`, kopia przez MTP: `Internal Storage\GARMIN\Apps`), zegarek był odłączony;
   (3) Antek zgłosił „wywala z symulacji” — nie odtworzone (scenariusz w symulatorze przechodzi bez wyjątków),
   czekamy na opis kroku albo log z Debug Console; (4) beta `.iq` wgrywa Antek na stronie deweloperskiej.
+- [ ] **Rekordy siłowe: synchronizacja zegarek ↔ Trener ↔ Garmin (prośba Antka 9.12).** Plan: (1) na Pi sprawdzić, co
+  daje Garmin (`garminconnect.get_personal_record()` — czy ma rekordy siłowe, czy tylko bieg/rower/kroki); (2) jeśli
+  nie ma, Trener liczy rekordy sam z historii siłek (`aktywnosci.szczegoly` → exerciseSets: max e1RM per ćwiczenie,
+  z datą i nazwą/ID aktywności, w której padł) + logi z zegarka; (3) `GET /api/zegarek/rekordy` → zegarek łączy
+  z lokalnymi (max) i pokazuje datę i trening; (4) webapka: zakładka/karta „Rekordy” (ćwiczenie, kg × powt., 1RM,
+  data, link do treningu), jak „Rekordy osobiste” w Garmin Connect. Nazwy: Garmin ma nazwy FIT (np. BARBELL_BENCH_PRESS),
+  zegarek polskie z planu — mapowanie przez `cwiczenia_antka.json` / pole `garmin` planu.
 - [ ] **Apka siłowa na fenixa (Connect IQ, `zegarek-silka/`).** Ustalone: własna watch-app (nie datafield), plan
   z Trenera przez makeWebRequest (bez slotów Workouts), łączenie/rozłączanie serii, powtórzenia z akcelerometru
   (~25 Hz; maszyny na nogi = ręczne +/−), RIR ze spadku prędkości/szarpania (kalibracja z odpowiedzi „ile jeszcze?”),
