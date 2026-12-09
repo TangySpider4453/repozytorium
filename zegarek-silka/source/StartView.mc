@@ -9,6 +9,7 @@ class StartView extends WatchUi.View {
     var stan as String = "Ładowanie...";
     var offline as Boolean = false;
     var demo as Boolean = false;
+    var zKalendarza as String or Null = null;   // plan wybrany w kalendarzu ("śr 09.12")
     var brak as Dictionary or Null = null;      // {pow: zrobiony|inny|wolne, t, z, nast}
     private var _wyslane as String = "";
 
@@ -22,6 +23,7 @@ class StartView extends WatchUi.View {
 
     function pobierz() as Void {
         brak = null;
+        zKalendarza = null;
         if (!Siec.skonfigurowane()) {
             plan = Siec.planZPamieci();
             if (plan == null) {
@@ -107,7 +109,9 @@ class StartView extends WatchUi.View {
                 Rys.tekst(dc, xs[i], h * 0.59, Graphics.FONT_SMALL, wart[i], Graphics.COLOR_WHITE);
                 Rys.tekst(dc, xs[i], h * 0.67, Graphics.FONT_XTINY, opis[i], Rys.SZARY);
             }
-            if (demo) {
+            if (zKalendarza != null) {
+                Rys.tekst(dc, w / 2, h * 0.735, Graphics.FONT_XTINY, "z kalendarza: " + zKalendarza, Rys.NIEBIESKI);
+            } else if (demo) {
                 Rys.tekst(dc, w / 2, h * 0.735, Graphics.FONT_XTINY, "demo · ustaw Trenera w Connect IQ", Graphics.COLOR_YELLOW);
             } else if (offline) {
                 Rys.tekst(dc, w / 2, h * 0.735, Graphics.FONT_XTINY, "offline · zapisany plan", Graphics.COLOR_YELLOW);
@@ -150,6 +154,13 @@ class StartDelegate extends Przyciski {
     function initialize(v as StartView) {
         Przyciski.initialize();
         _v = v;
+    }
+
+    // swipe z gory na dol albo UP: rekordy
+    function onPreviousPage() as Boolean {
+        var r = new RekordyView();
+        WatchUi.pushView(r, new RekordyDelegate(r), WatchUi.SLIDE_DOWN);
+        return true;
     }
 
     // swipe z dolu do gory albo DOWN: kalendarz najblizszych treningow

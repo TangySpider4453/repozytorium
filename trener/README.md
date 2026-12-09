@@ -72,6 +72,16 @@ szacunek RIR, nagrywanie aktywności „trening siłowy” (lap = seria), log do
   zegarek pamięta plan zapisany na nim dziś (Storage `zrobione`). Swipe z dołu do góry (albo DOWN) = **kalendarz**
   7 dni (`GET /api/zegarek/kalendarz`, `KalendarzView`, kopia w Storage `kal` na offline); swipe w dół na górze listy
   albo BACK = powrót.
+- **Kalendarz → szczegóły:** tap na treningu w kalendarzu = `KalTreningView` (`GET /api/zegarek/trening?id=`):
+  siłka = ćwiczenia (serie×powt., kg, przerwa / do tętna, MS) + **ZRÓB DZIŚ** (plan na ekran startu z dopiskiem
+  „z kalendarza”, START zaczyna, Trener zalicza ten plan); rower/bieg = opis i kroki (czas, strefy, waty, tempo).
+- **Rekordy:** szacowany 1RM (Epley, `Trening.e1rm`) na ćwiczenie w Storage `rekordy` (`Rekordy.mc`: e1RM, kg, powt.,
+  data; zapis przy zapisie treningu, po poprawkach). W serii pod ciężarem „rekord +2.5” / „rek. -1.3” (ile kg ponad /
+  poniżej rekordu przy bieżących powt.), po serii lepszej niż wszystko wcześniej: „REKORD 1RM ~X kg” + wibracja.
+  Swipe z góry na dół na ekranie startu = lista rekordów (od najmocniejszego). Pierwszy trening danego ćwiczenia
+  tylko zapisuje rekord.
+- **Talerze:** w szczegółach ćwiczenia ze sztangą (nazwa „sztang…”, martwy bez hantli) strona 4: talerze na stronę
+  gryfu 20 kg (25/20/15/10/5/2,5/1,25, kolory jak na siłowni). **Przerwa:** tap na czasie = +30 s.
 - **Przyciski:** **START** pauza + Wznów/Zapisz/Odrzuć; **BACK/LAP** koniec serii / start serii — tylko fizyczny
   przycisk na ekranie treningu (fenix wywołuje „Back”/„Select” też ze swipe'a i tapnięcia; apka rozróżnia je przez
   `onKeyPressed`, `source/Przyciski.mc`); w panelach, szczegółach i edytorze LAP tylko zamyka/zapisuje, nigdy seria.

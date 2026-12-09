@@ -176,4 +176,21 @@ module Cwiczenia {
             }
         }
     }
+
+    // ile talerzy na strone sztangi (gryf 20 kg): [[waga, kolor]...], reszta (nie da sie dolozyc)
+    const TALERZE = [25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25];
+    const KOLORY_T = [0xFF0000, 0x0055FF, 0xFFFF00, 0x00AA00, Graphics.COLOR_WHITE, 0xFF0000, Graphics.COLOR_LT_GRAY];
+    const GRYF = 20.0;
+
+    function naStrone(kg as Float) as Array<Number> {
+        var zostalo = (kg - GRYF) / 2.0;
+        var wyn = [] as Array<Number>;
+        for (var i = 0; i < TALERZE.size() && zostalo > 0.01; i++) {
+            while (zostalo >= TALERZE[i] - 0.001 && wyn.size() < 8) {
+                wyn.add(i);
+                zostalo -= TALERZE[i];
+            }
+        }
+        return wyn;
+    }
 }

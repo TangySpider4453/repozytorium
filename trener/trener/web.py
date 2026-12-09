@@ -220,6 +220,15 @@ def api_zegarek_silka():
                               mimetype="application/json")
 
 
+@app.route("/api/zegarek/trening")
+def api_zegarek_trening():
+    from . import silka_zegarek
+    t = silka_zegarek.trening(db(), request.args.get("id", type=int))
+    if not t:
+        return jsonify({"blad": "brak"}), 404
+    return app.response_class(json.dumps(t, ensure_ascii=False, separators=(",", ":")), mimetype="application/json")
+
+
 @app.route("/api/zegarek/kalendarz")
 def api_zegarek_kalendarz():
     from . import silka_zegarek

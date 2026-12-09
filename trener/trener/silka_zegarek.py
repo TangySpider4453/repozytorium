@@ -176,11 +176,57 @@ def kalendarz(db, dni=7):
     for i in range(dni):
         dz = dzis + timedelta(days=i)
         plany = _plany_dnia(db, dz.isoformat())
-        zrob = _zrobione(db, dz.isoformat(), plany) if i == 0 else set()
+        zrob = _zrobione(db, dz.isoformat(), plany)      # też przyszłe: siłka zrobiona wcześniej z kalendarza
         for p in plany:
-            wyn.append({"d": dz.strftime("%d.%m"), "w": "dziś" if i == 0 else DNI[dz.weekday()], "s": p["sport"],
+            wyn.append({"id": p["id"], "d": dz.strftime("%d.%m"), "w": "dziś" if i == 0 else DNI[dz.weekday()], "s": p["sport"],
                         "t": (p["tytul"] or p["sport"])[:30], "z": 1 if p["id"] in zrob else 0})
     return {"k": wyn[:14]}
+
+
+def _min_s(x):
+    x = int(x or 0)
+    return f"{x // 60}:{x % 60:02d}"
+
+
+def _krok_linia(k):
+    """jeden krok treningu (rower/bieg) jako krótki tekst na zegarek"""
+    if k.get("rodzaj") == "powtorz":
+        sub = [_krok_linia(x) for x in k.get("kroki") or []]
+        return f"{k.get('razy') or 1}× (" + " / ".join(sub) + ")"
+    t = NAZWY_KROKOW.get(k.get("rodzaj"), (k.get("nazwa") or "Krok"))
+    if k.get("czas_min"):
+        t += f" {_liczba(k['czas_min'])} min"
+    elif k.get("dystans_km"):
+        t += f" {_liczba(k['dystans_km'])} km"
+    cel, od, do = k.get("cel"), k.get("od"), k.get("do")
+    if cel == "strefa_tetna" and k.get("strefa"):
+        t += f" Z{k['strefa']} tętno"
+    elif cel == "strefa_mocy" and k.get("strefa"):
+        t += f" Z{k['strefa']} moc"
+    elif cel == "tetno" and od:
+        t += f" {_liczba(od)}-{_liczba(do)} bpm"
+    elif cel == "moc" and od:
+        t += f" {_liczba(od)}-{_liczba(do)} W"
+    elif cel == "tempo" and od:
+        t += f" {_min_s(od)}-{_min_s(do)}/km"
+    elif cel == "kadencja" and od:
+        t += f" kad. {_liczba(od)}-{_liczba(do)}"
+    return t
+
+
+def trening(db, pid):
+    """szczegóły jednego treningu z kalendarza: siłka = plan jak dla zegarka (+ "s", "z"), inne = linie kroków + opis"""
+    r = db.execute("SELECT id, dzien, sport, tytul, opis, kroki FROM plan WHERE id=? "
+                   "AND stan NOT IN ('usuniety','do_usuniecia')", (pid,)).fetchone()
+    if not r:
+        return None
+    z = 1 if r["id"] in _zrobione(db, r["dzien"], _plany_dnia(db, r["dzien"])) else 0
+    if r["sport"] == "silka":
+        p = plan(db, pid=pid) or {}
+        return dict(p, s="silka", z=z)
+    kroki = json.loads(r["kroki"] or "[]")
+    return {"id": r["id"], "d": r["dzien"], "s": r["sport"], "t": (r["tytul"] or r["sport"])[:40], "z": z,
+            "o": (r["opis"] or "")[:300], "l": [_krok_linia(k)[:80] for k in kroki][:20]}
 
 
 def nastepna(db, dzien=None):

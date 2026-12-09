@@ -104,6 +104,14 @@ class TreningView extends WatchUi.View {
         Rys.ramka(dc, (w * 0.73).toNumber(), (h * 0.53).toNumber(), (w * 0.30).toNumber(), (h * 0.24).toNumber(), Rys.SZARY);
         Rys.tekst(dc, w * 0.73, h * 0.50, Graphics.FONT_NUMBER_MILD, kg(c["kg"]), Graphics.COLOR_WHITE);
         Rys.tekst(dc, w * 0.73, h * 0.60, Graphics.FONT_XTINY, "kg", Rys.SZARY);
+        // do rekordu z poprzednich treningow (przy biezacych powtorzeniach)
+        var rek = _t.doRekordu();
+        if (rek != null) {
+            var d = rek as Float;
+            var tr = d >= 0.05 ? "rekord +" + TreningView.kg((d * 10).toNumber() / 10.0)
+                : (d > -0.05 ? "= rekord" : "rek. " + TreningView.kg((d * 10).toNumber() / 10.0));
+            Rys.napis(dc, w * 0.73, h * 0.69, Graphics.FONT_XTINY, tr, d > -0.05 ? Rys.ZIELONY : Rys.SZARY, w * 0.36, false);
+        }
         dodajStrefe(w * 0.73, h * 0.53, w * 0.32, h * 0.28, :edytuj, -1, EdycjaView.POLE_KG);
 
         // dol: czas serii i tetno
@@ -141,10 +149,17 @@ class TreningView extends WatchUi.View {
             Rys.tekst(dc, w / 2, h * 0.13, Graphics.FONT_XTINY, naglowek, zostalo <= 5 ? Rys.ZIELONY : Rys.NIEBIESKI);
             Rys.tekst(dc, w / 2, h * 0.29, Graphics.FONT_NUMBER_HOT, czas(zostalo < 0 ? 0 : zostalo),
                 zostalo <= 5 ? Rys.ZIELONY : Graphics.COLOR_WHITE);
+            Rys.tekst(dc, w * 0.86, h * 0.29, Graphics.FONT_XTINY, "+30", Rys.SZARY);
+            dodajStrefe(w / 2, h * 0.29, w * 0.8, h * 0.2, :dluzej, null, null);       // tap = przerwa +30 s
         } else {
             Rys.pierscien(dc, 1.0, Rys.CIEMNY, Rys.CIEMNY);
             Rys.tekst(dc, w / 2, h * 0.13, Graphics.FONT_XTINY, _t.log.size() == 0 ? "PRZYGOTUJ SIĘ" : "NASTĘPNE", Rys.ZIELONY);
             Rys.tekst(dc, w / 2, h * 0.29, Graphics.FONT_NUMBER_MEDIUM, czas(sek), Graphics.COLOR_LT_GRAY);
+        }
+
+        if (System.getTimer() < _t.rekordDo) {
+            Rys.pastylka(dc, w / 2, (h * 0.13).toNumber(), _t.rekordTekst, Graphics.FONT_XTINY, Rys.POMARANCZ,
+                Graphics.COLOR_BLACK);
         }
 
         var lista = doPoprawki();

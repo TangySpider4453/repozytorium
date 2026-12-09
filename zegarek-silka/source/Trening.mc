@@ -49,6 +49,8 @@ class Trening {
     var pytanieRir as Number = -1;        // nr wpisu w logu, o ktory zapytac "ile jeszcze?" (-1 = nie)
     var pytajRir as Boolean = true;       // ustawienia (Storage): pytanie o RIR, surowe dane do Trenera
     var debug as Boolean = false;
+    var rekordDo as Number = 0;            // ms: do kiedy pokazac "REKORD" w przerwie
+    var rekordTekst as String = "";
     var poZmianie as Method or Null = null; // widok na wierzchu (edytor), gdy seria wystartuje sama
     var glownyWidoczny as Boolean = false;  // ekran treningu na wierzchu (TreningView.onShow/onHide)
 
@@ -308,6 +310,7 @@ class Trening {
         wyslijSurowe();
         s.save();
         _sesja = null;
+        zapiszRekordy();
         if (planId != null) {
             Siec.oznaczZrobiony(planId as Number);       // offline: zapisany plan nie pozwoli zaczac drugi raz
         }
@@ -420,6 +423,7 @@ class Trening {
             zapiszPolaLap(0, 0.0, cur + 1, 255);
         }
         log.add(wpis);
+        sprawdzRekord(log.size() - 1);
         if (_surowe6.size() > 0 && wpis["ra"] != null) {
             _probkiSerii[log.size() - 1] = [_surowe6, licznik.kanal >= 0 ? licznik.kanal : licznik.dominujaca()];
             _probkiSerii.remove(log.size() - 5);
@@ -693,6 +697,97 @@ class Trening {
             w["kg"] = v;
             cwId(w["x"] as Number)["kg"] = v;
         }
+        if (nr == log.size() - 1) {
+            rekordDo = 0;
+            sprawdzRekord(nr);                           // po poprawce ostatniej serii rekord liczy sie od nowa
+        }
+    }
+
+    // tap na czasie przerwy: +s (sygnaly 15/10/5 s przyjda jeszcze raz przed nowym koncem)
+    function wydluzPrzerwe(s as Number) as Void {
+        if (faza == FAZA_PRZERWA && przerwaDo > 0 && przerwaTetno == 0) {
+            przerwaDo += s;
+            _sygnal = 0;
+            wibruj(30);
+        }
+    }
+
+    // ------------------------------------------------------------ rekordy (szacowany 1RM, wzor Epleya)
+    static function e1rm(r as Number, kg as Float) as Float {
+        var rr = r > 15 ? 15 : r;
+        return kg * (1.0 + rr / 30.0);
+    }
+
+    private function e1rmWpisu(o as Dictionary) as Float {
+        var r = o["r"];
+        var kg = o["kg"];
+        if (r == null || kg == null || (r as Number) < 1 || (kg as Numeric).toFloat() <= 0.0) {
+            return 0.0;
+        }
+        return e1rm(r as Number, (kg as Numeric).toFloat());
+    }
+
+    // seria nr lepsza niz wszystko wczesniej (poprzednie treningi z Storage + inne serie dzis): komunikat + wibracja.
+    // Bez historii cwiczenia (pierwszy raz) nie ma rekordu. Zapis do Storage dopiero przy zapisie treningu (po poprawkach).
+    function sprawdzRekord(nr as Number) as Boolean {
+        var o = log[nr];
+        var e = e1rmWpisu(o);
+        if (e <= 0.0 || o["x"] == null) {
+            return false;
+        }
+        var b = Rekordy.e1rm(cwId(o["x"] as Number)["n"] as String);
+        if (b == null) {
+            return false;
+        }
+        var ref = b as Float;
+        for (var i = 0; i < log.size(); i++) {
+            if (i != nr && log[i]["x"] == o["x"]) {
+                var e2 = e1rmWpisu(log[i]);
+                if (e2 > ref) {
+                    ref = e2;
+                }
+            }
+        }
+        if (e > ref + 0.05) {
+            rekordDo = System.getTimer() + 10000;
+            rekordTekst = "REKORD  1RM ~" + e.format("%.1f") + " kg";
+            sygnal(3);
+            return true;
+        }
+        return false;
+    }
+
+    function zapiszRekordy() as Void {
+        for (var i = 0; i < log.size(); i++) {
+            var e = e1rmWpisu(log[i]);
+            if (e > 0.0 && log[i]["x"] != null) {
+                var n = cwId(log[i]["x"] as Number)["n"] as String;
+                var b = Rekordy.e1rm(n);
+                if (b == null || e > (b as Float) + 0.05) {
+                    Rekordy.zapisz(n, e, (log[i]["kg"] as Numeric).toFloat(), log[i]["r"] as Number);
+                }
+            }
+        }
+    }
+
+    // ekran serii: ile kg ponad / ponizej rekordu przy biezacych powt. (licznik, gdy liczy wiecej niz plan); null = brak
+    function doRekordu() as Float or Null {
+        var c = cw[cur];
+        if (c["kg"] == null || c["cs"] != null || naCzas(c)) {
+            return null;
+        }
+        var r = c["r"] != null ? c["r"] as Number : 1;
+        if (auto(c) && licznik.liczba() > r) {
+            r = licznik.liczba();
+        }
+        var sesja = 0.0;
+        for (var i = 0; i < log.size(); i++) {
+            if (log[i]["x"] == c["id"]) {
+                var e = e1rmWpisu(log[i]);
+                sesja = e > sesja ? e : sesja;
+            }
+        }
+        return Rekordy.roznica(c["n"] as String, (c["kg"] as Numeric).toFloat(), r, sesja);
     }
 
     // ------------------------------------------------------------ kolejnosc i multiserie (z przebiegu treningu)

@@ -5,7 +5,7 @@ import Toybox.WatchUi;
 
 // Kalendarz najblizszych treningow (7 dni z Trenera), swipe z dolu do gory na ekranie startu.
 // Wiersz: dzien + data, kropka sportu (siłka pomaranczowa, rower niebieski, bieg zielony, wolne szara), tytul,
-// zrobione = ptaszek. Bez telefonu: ostatnio pobrany kalendarz. Swipe/UP/DOWN przewija, BACK / swipe w dol
+// zrobione = ptaszek. Tap na wierszu = szczegoly treningu (KalTreningView). Bez telefonu: ostatnio pobrany kalendarz. Swipe/UP/DOWN przewija, BACK / swipe w dol
 // na gorze listy / swipe w prawo = powrot. Rysowanie tylko po zmianie (plynne przewijanie przez Rys.zbliz).
 class KalendarzView extends WatchUi.View {
     const WIERSZ = 40;
@@ -14,6 +14,7 @@ class KalendarzView extends WatchUi.View {
     var stan as String = "Ładowanie...";
     var gora as Number = 0;
     private var _y as Float = -1.0;
+    private var _y0 as Number = 60;
 
     function initialize() {
         View.initialize();
@@ -38,6 +39,15 @@ class KalendarzView extends WatchUi.View {
             stan = kod == 401 ? "Zły token" : "Brak połączenia (" + kod + ")";
         }
         WatchUi.requestUpdate();
+    }
+
+    // wiersz pod punktem y (-1 = zaden)
+    function wierszPod(y as Number) as Number {
+        if (y < _y0 || y > _y0 + OKNO * WIERSZ) {
+            return -1;
+        }
+        var p = ((y - _y0 + (_y < 0 ? gora * WIERSZ : _y)) / WIERSZ).toNumber();
+        return p < lista.size() ? p : -1;
     }
 
     // false = juz na gorze (swipe w dol zamyka)
@@ -68,6 +78,7 @@ class KalendarzView extends WatchUi.View {
             return;
         }
         var y0 = (h * 0.23).toNumber();
+        _y0 = y0;
         var cel = (gora * WIERSZ).toFloat();
         _y = _y < 0 ? cel : Rys.zbliz(_y, cel);
         var x0 = (w * 0.12).toNumber();
@@ -139,6 +150,15 @@ class KalendarzDelegate extends Przyciski {
     }
 
     function onSelect() as Boolean {
+        return !przycisk(WatchUi.KEY_ENTER) ? false : true;
+    }
+
+    function onTap(evt as WatchUi.ClickEvent) as Boolean {
+        var p = _v.wierszPod(evt.getCoordinates()[1]);
+        if (p >= 0) {
+            var d = new KalTreningView(_v.lista[p] as Dictionary);
+            WatchUi.pushView(d, new KalTreningDelegate(d), WatchUi.SLIDE_LEFT);
+        }
         return true;
     }
 }

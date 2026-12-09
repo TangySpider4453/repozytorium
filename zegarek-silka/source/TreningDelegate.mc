@@ -122,6 +122,9 @@ module Akcje {
         } else if (akcja == :tetno) {
             var v = new TetnoView(t);
             WatchUi.pushView(v, new ZamknijDelegate(), WatchUi.SLIDE_UP);
+        } else if (akcja == :dluzej) {
+            t.wydluzPrzerwe(30);
+            WatchUi.requestUpdate();
         } else if (akcja == :przebieg) {
             przebieg(t, false);
         } else if (akcja == :zapisz) {

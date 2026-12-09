@@ -290,3 +290,32 @@ function testUstawienia(log as Test.Logger) as Boolean {
     }
     return ok;
 }
+
+// talerze na strone, rekord (e1RM) wzgledem historii i innych serii, przerwa +30 s
+(:test)
+function testTalerzeRekordy(log as Test.Logger) as Boolean {
+    var t1 = Cwiczenia.naStrone(72.5);
+    var ok = t1.size() == 2 && t1[0] == 0 && t1[1] == 6 && Cwiczenia.naStrone(100.0).size() == 2 && Cwiczenia.naStrone(20.0).size() == 0;
+    ok = ok && (Trening.e1rm(10, 60.0) - 80.0).abs() < 0.01;
+    var st = Application.Storage.getValue("rekordy");
+    Application.Storage.setValue("rekordy", {"C" => 60.0});
+    var t = new Trening(Pom.planTestowy());
+    t.bezNagrywania = true;
+    t.cur = 3;                                          // C: 8 x 50 kg -> e1RM 63,3 > 60
+    t.lap(); t.lap();
+    ok = ok && t.rekordDo > 0 && t.rekordTekst.find("63.3") != null;
+    t.poprawSerie(t.log.size() - 1, 5, 50.0);           // poprawka: 5 x 50 = 58,3 < 60 -> bez rekordu
+    ok = ok && t.rekordDo == 0;
+    t.zapiszRekordy();
+    ok = ok && ((Application.Storage.getValue("rekordy") as Dictionary)["C"] as Float) < 60.01;
+    // przerwa +30 s
+    var p0 = t.przerwaDo;
+    t.wydluzPrzerwe(30);
+    ok = ok && (t.faza != FAZA_PRZERWA || p0 == 0 || t.przerwaDo == p0 + 30);
+    Application.Storage.setValue("rekordy", st);
+    if (!ok) {
+        log.error("talerze " + t1 + " rekord " + t.rekordTekst + " do " + t.rekordDo);
+    }
+    t.odrzuc();
+    return ok;
+}

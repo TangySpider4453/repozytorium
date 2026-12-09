@@ -7,7 +7,7 @@ import Toybox.WatchUi;
 // 2 = zrobione serie i akcje (Zrob teraz / Na koniec / Usun z multiserii). START = menu akcji, BACK = powrot.
 // Animacja chodzi tylko na stronie 0 i tylko gdy widok jest na wierzchu (klatka co 100 ms).
 class CwiczenieView extends WatchUi.View {
-    const STRONY = 3;
+    var strony as Number = 3;                     // + strona talerzy dla sztangi
     private var _t as Trening;
     private var _id as Number;
     private var _w as Number;                      // wzorzec ruchu (Cwiczenia.WZORCE)
@@ -20,6 +20,9 @@ class CwiczenieView extends WatchUi.View {
         _t = t;
         _id = t.cw[k]["id"] as Number;
         _w = Cwiczenia.wzorzec(t.cw[k]);
+        if (sztanga(t.cw[k]["n"] as String)) {
+            strony = 4;
+        }
     }
 
     function onShow() as Void {
@@ -41,7 +44,7 @@ class CwiczenieView extends WatchUi.View {
     }
 
     function przewin(o as Number) as Void {
-        strona = (strona + o + STRONY) % STRONY;
+        strona = (strona + o + strony) % strony;
         WatchUi.requestUpdate();
     }
 
@@ -119,13 +122,15 @@ class CwiczenieView extends WatchUi.View {
             if (po.size() > 0) {
                 Rys.dopasowany(dc, h * 0.84, Graphics.FONT_XTINY, "+ " + lista(po), 0xAA5500, 1.0);
             }
-        } else {
+        } else if (strona == 2) {
             serie(dc, c, w, h);
+        } else {
+            talerze(dc, c, w, h);
         }
         // kropki stron
-        for (var i = 0; i < STRONY; i++) {
+        for (var i = 0; i < strony; i++) {
             dc.setColor(i == strona ? Graphics.COLOR_WHITE : Rys.SZARY, Graphics.COLOR_TRANSPARENT);
-            dc.fillCircle(w / 2 + (i - 1) * 10, (h * 0.93).toNumber(), 3);
+            dc.fillCircle(w / 2 + i * 10 - (strony - 1) * 5, (h * 0.93).toNumber(), 3);
         }
     }
 
@@ -166,6 +171,45 @@ class CwiczenieView extends WatchUi.View {
             Rys.pastylka(dc, w / 2, yy, a[i][1] as String, Graphics.FONT_XTINY, kolor, Graphics.COLOR_WHITE);
             _strefy.add([yy - 14, yy + 14, a[i][0]]);
         }
+    }
+
+    static function sztanga(n as String) as Boolean {
+        var t = n.toLower();
+        return t.find("sztang") != null || t.find("martwy") != null && t.find("hantl") == null;
+    }
+
+    private function talerze(dc as Dc, c as Dictionary, w as Number, h as Number) as Void {
+        var kg = c["kg"] != null ? (c["kg"] as Numeric).toFloat() : 0.0;
+        Rys.tekst(dc, w / 2, h * 0.21, Graphics.FONT_XTINY, "TALERZE · " + TreningView.kg(kg) + " kg", Rys.POMARANCZ);
+        if (kg <= Cwiczenia.GRYF) {
+            Rys.tekst(dc, w / 2, h * 0.5, Graphics.FONT_SMALL, kg > 0.0 ? "sam gryf" : "brak ciężaru", Graphics.COLOR_WHITE);
+            return;
+        }
+        var t = Cwiczenia.naStrone(kg);
+        // gryf od lewej, talerze od tulei na prawo (wysokosc wg wagi)
+        var y = (h * 0.47).toNumber();
+        var x = (w * 0.30).toNumber();
+        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle((w * 0.12).toNumber(), y - 3, x - (w * 0.12).toNumber(), 6);
+        dc.fillRectangle(x - 4, y - 12, 4, 24);
+        var opis = "";
+        var suma = 0.0;
+        for (var i = 0; i < t.size(); i++) {
+            var p = t[i];
+            var wys = (16 + (Cwiczenia.TALERZE.size() - p) * 9).toNumber();
+            var szer = p < 4 ? 9 : 6;
+            dc.setColor(Cwiczenia.KOLORY_T[p], Graphics.COLOR_TRANSPARENT);
+            dc.fillRoundedRectangle(x, y - wys / 2, szer, wys, 2);
+            x += szer + 2;
+            opis += (i > 0 ? " + " : "") + (p == 6 ? "1.25" : TreningView.kg(Cwiczenia.TALERZE[p]));
+            suma += Cwiczenia.TALERZE[p];
+        }
+        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(x, y - 3, (w * 0.86).toNumber() - x, 6);
+        Rys.dopasowany(dc, h * 0.71, Graphics.FONT_TINY, opis, Graphics.COLOR_WHITE, 0.85);
+        var reszta = kg - Cwiczenia.GRYF - 2 * suma;
+        Rys.tekst(dc, w / 2, h * 0.80, Graphics.FONT_XTINY, reszta > 0.01
+            ? "na stronę · brakuje " + TreningView.kg(reszta) : "na stronę · gryf 20 kg", Rys.SZARY);
     }
 
     // "4×10 · 60kg · przerwa 2:00" / "do tętna 110"

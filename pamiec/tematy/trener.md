@@ -37,6 +37,12 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - Pomysły: plan vs wykonanie w analizach, power curve, FTP z testu, pływanie.
 
 ## Dziennik (najnowsze na górze; starsze: `archiwum/sesje-*.md`)
+- 2026-12-09: **Apka siłowa: klikalny kalendarz, rekordy, talerze, +30 s.** `KalTreningView` (+ „ZRÓB DZIŚ”),
+  `Rekordy.mc` (e1RM, różnica do rekordu w serii, lista rekordów swipe w dół na starcie), talerze w szczegółach,
+  tap na czasie przerwy +30 s. Trener: `silka_zegarek.trening` + `/api/zegarek/trening`, `id` i „zrobione” dla
+  wszystkich dni w kalendarzu — **jeszcze nie na Pi** (Tailscale SSH chciał dodatkowego potwierdzenia logowania).
+  Scenariusz w symulatorze (start z czujnikami, lapy, panele, szczegóły, edytor, kalendarz, zapis) bez wyjątków.
+  Testy 11/11.
 - 2026-12-08 (12): **Apka siłowa: dzień bez siłki + kalendarz.** Pi: `silka_zegarek.stan_dnia`/`kalendarz`
   + `/api/zegarek/kalendarz` w `web.py` (md5 751fe866… i 83dbeb60…, kopia ~/kopie/2026-12-08-zegarek-kalendarz,
   restart trener-web, sprawdzone curl-em: dziś „zrobiony” Siłka Pull — aktywność 25328580749 z rana). Zegarek: ekran
