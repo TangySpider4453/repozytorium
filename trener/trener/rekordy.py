@@ -133,3 +133,131 @@ def dla_zegarka(db):
             wyn[n[:40]] = [s["e"], s["kg"], s["r"], f"{d[8:10]}.{d[5:7]}.{d[:4]}" if len(d) >= 10 else "",
                            (s["trening"] or "")[:30]]
     return {"r": wyn}
+
+
+# ---------------------------------------------------------------- historia ćwiczeń (dla planu na zegarek)
+def historia(db, do_dnia=None):
+    """(kategoria, nazwa) → lista sesji od najstarszej: {"dzien", "aid", "s": [(kg, powt.), ...]}; sesja = jedna
+    aktywność (Garmin) albo jeden log z zegarka, który jeszcze nie trafił do Garmina. Tylko dni przed `do_dnia`."""
+    from . import silka_zegarek
+    do_dnia = do_dnia or date.today().isoformat()
+    h = {}
+    for aid, dzien, sz in db.execute(
+            "SELECT id, dzien, szczegoly FROM aktywnosci WHERE typ='strength_training' AND szczegoly IS NOT NULL "
+            "AND dzien < ? ORDER BY start", (do_dnia,)):
+        sesje = {}
+        for x in (baza.rozpakuj(sz) or {}).get("exerciseSets") or []:
+            if x.get("setType") != "ACTIVE":
+                continue
+            kg, r = (x.get("weight") or 0) / 1000, x.get("repetitionCount") or 0
+            e = (x.get("exercises") or [{}])[0] or {}
+            if r < 1 or not e.get("category") or e["category"] == "UNKNOWN":
+                continue
+            sesje.setdefault((e["category"], e.get("name") or ""), []).append((round(kg, 2), int(r)))
+        for k, s in sesje.items():
+            h.setdefault(k, []).append({"dzien": dzien, "aid": aid, "s": s})
+    for pid, dane, stan in db.execute("SELECT plan_id, dane, garmin_stan FROM zegarek_wyniki WHERE plan_id > 0"):
+        if stan and stan.startswith("ok"):
+            continue                                  # już są w Garminie (wyżej)
+        d = json.loads(dane)
+        dzien = (d.get("start") or "")[:10]
+        if dzien >= do_dnia:
+            continue
+        sesje = {}
+        for x in d.get("serie") or []:
+            if not x.get("r"):
+                continue
+            kat, cw = silka_zegarek._cwiczenie_garmin(db, pid, x)
+            if kat != "UNKNOWN":
+                sesje.setdefault((kat, cw or ""), []).append((float(x.get("kg") or 0), int(x["r"])))
+        for k, s in sesje.items():
+            h.setdefault(k, []).append({"dzien": dzien, "aid": None, "s": s})
+    for v in h.values():
+        v.sort(key=lambda x: x["dzien"])
+    return h
+
+
+def _dm(d):
+    return f"{d[8:10]}.{d[5:7]}" if d and len(d) >= 10 else ""
+
+
+def dla_planu(db, plan, kroki, dzien):
+    """dopisuje do planu dla zegarka: c[]["o"] = ostatnio [[kg, powt.], ...] + c[]["od"] = "dd.mm",
+    c[]["h"] = progres [["dd.mm", 1RM], ...] (do 8 sesji), plan["pt"] = poprzedni podobny trening"""
+    h = historia(db, dzien)
+    garmin = {}
+    for k in kroki:
+        for x in [k] + (k.get("kroki") or []):
+            if x.get("rodzaj") == "cwiczenie" and x.get("nazwa"):
+                garmin[(x["nazwa"] or "")[:40]] = x.get("garmin", "")
+    klucze = set()
+    for c in plan.get("c") or []:
+        if c.get("min") is not None:
+            continue
+        kat, cw = budowa.dopasuj(c["n"], garmin.get(c["n"], ""))
+        sesje = h.get((kat, cw or "")) if kat else None
+        if not sesje:
+            continue
+        klucze.add((kat, cw or ""))
+        ost = sesje[-1]
+        c["o"] = [[_liczba(kg), r] for kg, r in ost["s"][:6]]
+        c["od"] = _dm(ost["dzien"])
+        z_kg = [s for s in sesje if any(kg > 0 for kg, _ in s["s"])]
+        if z_kg:
+            c["h"] = [[_dm(s["dzien"]), round(max(e1rm(kg, r) for kg, r in s["s"] if kg > 0), 1)] for s in z_kg[-8:]]
+    # poprzedni podobny trening: ostatnia siłka, w której było >= połowa ćwiczeń z tego planu
+    if klucze:
+        akt = {}
+        for k in klucze:
+            for s in h.get(k, []):
+                if s["aid"]:
+                    akt.setdefault(s["aid"], {"dzien": s["dzien"], "k": 0, "ton": 0.0, "s": 0})
+                    a = akt[s["aid"]]
+                    a["k"] += 1
+        for aid in sorted(akt, key=lambda a: akt[a]["dzien"], reverse=True):
+            a = akt[aid]
+            if a["k"] * 2 < len(klucze):
+                continue
+            r = db.execute("SELECT dane, szczegoly, nazwa FROM aktywnosci WHERE id=?", (aid,)).fetchone()
+            ton, ile = 0.0, 0
+            for x in (baza.rozpakuj(r["szczegoly"]) or {}).get("exerciseSets") or []:
+                if x.get("setType") == "ACTIVE" and (x.get("repetitionCount") or 0) > 0:
+                    ton += (x.get("weight") or 0) / 1000 * x["repetitionCount"]
+                    ile += 1
+            j = baza.rozpakuj(r["dane"]) or {}
+            plan["pt"] = {"d": _dm(a["dzien"]), "t": (r["nazwa"] or "")[:30], "ton": round(ton), "s": ile,
+                          "min": round((j.get("duration") or 0) / 60)}
+            break
+    return plan
+
+
+def _liczba(x):
+    x = float(x)
+    return int(x) if x.is_integer() else round(x, 2)
+
+
+def tekst_dla_trenera(db, ile=3):
+    """kontekst planowania: ostatnie siłki z apki na zegarku (progresja, rozgrzewka, tętno regeneracji, RIR)
+    + najlepsze rekordy"""
+    w = []
+    for (dane,) in db.execute("SELECT dane FROM zegarek_wyniki WHERE plan_id > 0 ORDER BY id DESC LIMIT ?", (ile,)):
+        d = json.loads(dane)
+        serie = [x for x in d.get("serie") or [] if x.get("r")]
+        hrr = [x["hrr"] for x in serie if x.get("hrr")]
+        rir = [x["rir"] for x in serie if x.get("rir") is not None]
+        t = f"- {(d.get('start') or '')[:10]} {d.get('t') or ''}: {len(serie)} serii"
+        if d.get("rozg"):
+            t += f" + {len(d['rozg'])} rozgrzewkowych"
+        if hrr:
+            t += f", tętno regeneracji śr. −{round(sum(hrr) / len(hrr))} bpm/60 s"
+        if rir:
+            t += f", RIR śr. {sum(rir) / len(rir):.1f}"
+        if d.get("pp"):
+            t += "; zegarek proponuje progresję: " + ", ".join(
+                f"{p.get('n')} {p.get('kg')} kg × {p.get('r')}" for p in d["pp"])
+        w.append(t)
+    rek = licz(db)[:12]
+    if rek:
+        w.append("Rekordy (najlepsza seria, szac. 1RM): " + "; ".join(
+            f"{x['nazwa']} {x['naj']['kg']:g}×{x['naj']['r']} (~{x['naj']['e']:g}, {x['naj']['dzien']})" for x in rek))
+    return "\n".join(w)

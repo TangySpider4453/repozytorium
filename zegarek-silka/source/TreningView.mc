@@ -81,11 +81,31 @@ class TreningView extends WatchUi.View {
 
         // naglowek: seria x/y (+ multiseria) i nazwa
         var grupa = _t.wGrupie(_t.cur);
-        Rys.tekst(dc, w / 2, h * 0.14, Graphics.FONT_XTINY,
-            (grupa ? "MULTISERIA  " : "SERIA ") + ((c["d"] as Number) + 1) + "/" + c["s"],
-            grupa ? Rys.NIEBIESKI : Rys.POMARANCZ);
-        Rys.dopasowany(dc, h * 0.27, Graphics.FONT_TINY, c["n"] as String, Graphics.COLOR_WHITE, 0.74);
+        var rozg = _t.wRozg && _t.rozg.size() > 0 ? _t.rozg[0] as Array : null;
+        if (rozg != null) {
+            Rys.tekst(dc, w / 2, h * 0.14, Graphics.FONT_XTINY, "ROZGRZEWKA " + (_t.rozgNr + 1) + "/" + _t.rozgIle, Rys.ZIELONY);
+        } else {
+            Rys.tekst(dc, w / 2, h * 0.14, Graphics.FONT_XTINY,
+                (grupa ? "MULTISERIA  " : "SERIA ") + ((c["d"] as Number) + 1) + "/" + c["s"],
+                grupa ? Rys.NIEBIESKI : Rys.POMARANCZ);
+        }
+        Rys.dopasowany(dc, h * 0.25, Graphics.FONT_TINY, c["n"] as String, Graphics.COLOR_WHITE, 0.74);
         dodajStrefe(w / 2, h * 0.22, w * 0.8, h * 0.18, :cwiczenie, _t.cur, null);
+        // ostatnio (z historii w Trenerze): "ost. 26.11: 70×8 70×8 70×7"
+        var ost = rozg != null ? "nie liczy się do serii" : ostatnio(c);
+        if (ost != null) {
+            Rys.dopasowany(dc, h * 0.345, Graphics.FONT_XTINY, ost as String, rozg != null ? Rys.ZIELONY : Rys.SZARY, 0.72);
+        }
+        if (rozg != null) {
+            // rozgrzewka: cel i ciezar z listy, bez licznika i rekordu
+            Rys.tekst(dc, w * 0.36, h * 0.52, Graphics.FONT_NUMBER_HOT, rozg[1].toString(), Graphics.COLOR_WHITE);
+            Rys.tekst(dc, w * 0.36, h * 0.69, Graphics.FONT_XTINY, "powt.", Rys.SZARY);
+            Rys.tekst(dc, w * 0.73, h * 0.50, Graphics.FONT_NUMBER_MILD, kg(rozg[0]), Graphics.COLOR_WHITE);
+            Rys.tekst(dc, w * 0.73, h * 0.60, Graphics.FONT_XTINY, "kg", Rys.SZARY);
+            Rys.tekst(dc, w * 0.36, h * 0.80, Graphics.FONT_SMALL, czas(sek), Graphics.COLOR_LT_GRAY);
+            Rys.tetno(dc, (w * 0.66).toNumber(), (h * 0.80).toNumber(), hr());
+            return;
+        }
 
         // powtorzenia: duza liczba (zielona, gdy liczy zegarek), pod spodem cel
         var auto = _t.auto(c);
@@ -100,8 +120,7 @@ class TreningView extends WatchUi.View {
             dodajStrefe(w * 0.36, h * 0.56, w * 0.36, h * 0.30, :edytuj, -1, EdycjaView.POLE_POWT);
         }
 
-        // ciezar (obrys = mozna dotknac)
-        Rys.ramka(dc, (w * 0.73).toNumber(), (h * 0.53).toNumber(), (w * 0.30).toNumber(), (h * 0.24).toNumber(), Rys.SZARY);
+        // ciezar (dotkniecie = edytor; strefa niewidoczna)
         var tkg = kg(c["kg"]);
         var fkg = Graphics.FONT_NUMBER_MILD as Graphics.FontDefinition;
         if (dc.getTextWidthInPixels(tkg, fkg) > w * 0.27) {          // "102.25" nie miesci sie w ramce
@@ -187,6 +206,13 @@ class TreningView extends WatchUi.View {
             Rys.dopasowany(dc, dalejY + h * 0.04, Graphics.FONT_TINY, (c["n"] as String) + "  " + c["min"] + " min",
                 Graphics.COLOR_WHITE, 0.74);
             dodajStrefe(w / 2, dalejY, w * 0.8, h * 0.18, :cwiczenie, _t.cur, null);
+        } else if (_t.rozgrzewka().size() > 0) {
+            var r0 = _t.rozg[0] as Array;
+            Rys.tekst(dc, w / 2, dalejY - h * 0.05, Graphics.FONT_XTINY,
+                "DALEJ  ·  ROZGRZEWKA " + (_t.rozgNr + 1) + "/" + _t.rozgIle, Rys.ZIELONY);
+            Rys.dopasowany(dc, dalejY + h * 0.04, Graphics.FONT_TINY, c["n"] as String, Graphics.COLOR_WHITE, 0.74);
+            Rys.tekst(dc, w / 2, dalejY + h * 0.13, Graphics.FONT_XTINY, r0[1] + " × " + kg(r0[0]) + " kg", Rys.ZIELONY);
+            dodajStrefe(w / 2, dalejY + h * 0.04, w * 0.8, h * 0.26, :cwiczenie, _t.cur, null);
         } else {
             Rys.tekst(dc, w / 2, dalejY - h * 0.05, Graphics.FONT_XTINY,
                 "DALEJ  ·  SERIA " + ((c["d"] as Number) + 1) + "/" + c["s"] + (_t.wGrupie(_t.cur) ? "  ·  MS" : ""), Rys.SZARY);
@@ -310,6 +336,20 @@ class TreningView extends WatchUi.View {
     static function czas(s as Number) as String {
         var m = (s < 0 ? -s : s);
         return (s < 0 ? "-" : "") + (m / 60) + ":" + (m % 60).format("%02d");
+    }
+
+    // "ost. 26.11: 70×8 70×8 70×7" z planu (Trener dokleja historie) albo null
+    static function ostatnio(c as Dictionary) as String or Null {
+        var o = c["o"] as Array or Null;
+        if (o == null || o.size() == 0) {
+            return null;
+        }
+        var t = "ost." + (c["od"] != null ? " " + c["od"] : "") + ":";
+        for (var i = 0; i < o.size(); i++) {
+            var s = o[i] as Array;
+            t += " " + ((s[0] as Numeric).toFloat() > 0.0 ? kg(s[0]) + "×" : "") + s[1];
+        }
+        return t;
     }
 
     static function kg(v) as String {

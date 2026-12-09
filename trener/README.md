@@ -87,6 +87,21 @@ szacunek RIR, nagrywanie aktywności „trening siłowy” (lap = seria), log do
   w dół na starcie = lista rekordów z datą i treningiem; szczegóły ćwiczenia (strona serii) = „rekord: 70 kg × 8 · data”.
 - **Talerze:** w szczegółach ćwiczenia ze sztangą (nazwa „sztang…”, martwy bez hantli) strona 4: talerze na stronę
   gryfu 20 kg (25/20/15/10/5/2,5/1,25, kolory jak na siłowni). **Przerwa:** tap na czasie = +30 s.
+- **Historia w planie (Trener → zegarek, `rekordy.dla_planu`):** każde ćwiczenie dostaje `o` (ostatnia sesja
+  [[kg, powt.]…]) + `od` (data) i `h` (1RM z ostatnich 8 sesji), plan `pt` = poprzedni podobny trening (≥ połowa
+  ćwiczeń: data, tonaż, serie, min). Zegarek: pod nazwą „ost. 26.11: 65×8 65×8 65×7”, w szczegółach strona
+  **PROGRES** (wykres 1RM + dziś, najlepszy na zielono).
+- **Serie rozgrzewkowe:** przed pierwszą serią boju ze sztangą ≥ 40 kg (nie w multiserii) zegarek sam daje ~40/60/80%
+  × 8/5/3 (co 2,5 kg, min. 20), przerwy 45 s, po ostatniej 90 s; osobny log `rozg` (nie do Garmina, nie do rekordów
+  ani RIR). MENU: „Pomiń rozgrzewkę”, „Rozgrzewka auto: Wł./Wył.”.
+- **Tętno regeneracji:** spadek tętna w 60 s przerwy po serii → `hrr` w logu serii; średnia w podsumowaniu i w
+  kontekście Trenera.
+- **Progresja:** ćwiczenie ze wszystkimi seriami na celu i RIR ≥ 2 (odpowiedź albo szacunek) → `pp` w logu: +2,5 kg
+  (poniżej 20 kg +1 kg), bez ciężaru +1 powt. Trener widzi to w kontekście („SIŁKA Z APKI NA ZEGARKU”) i ZASADACH planu.
+- **ETA:** start: widełki całego treningu (min–max; serie × (czas serii + przerwa), rozgrzewki, −10%/+15%); panel
+  boczny na dole: „~27 min · 11:33” (z dotychczasowych czasów serii).
+- **Podsumowanie po zapisie (`PodsumowanieView`):** czas, serie (+ rozgrzewkowe), tonaż z % względem poprzedniego
+  podobnego treningu, poprzedni trening, pobite rekordy, średnie tętno regeneracji, propozycje progresji, stan wysyłki.
 - **Przyciski:** **START** pauza + Wznów/Zapisz/Odrzuć; **BACK/LAP** koniec serii / start serii — tylko fizyczny
   przycisk na ekranie treningu (fenix wywołuje „Back”/„Select” też ze swipe'a i tapnięcia; apka rozróżnia je przez
   `onKeyPressed`, `source/Przyciski.mc`); w panelach, szczegółach i edytorze LAP tylko zamyka/zapisuje, nigdy seria.

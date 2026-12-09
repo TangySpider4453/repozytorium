@@ -114,8 +114,15 @@ def plan(db, dzien=None, pid=None):
     if not wiersze:
         return None
     w = wiersze[0]
-    return {"id": w["id"], "d": w["dzien"], "t": (w["tytul"] or "Siłka")[:40],
-            "c": zwarty(json.loads(w["kroki"] or "[]")), "inne": [x["id"] for x in wiersze[1:]]}
+    kroki = json.loads(w["kroki"] or "[]")
+    p = {"id": w["id"], "d": w["dzien"], "t": (w["tytul"] or "Siłka")[:40], "c": zwarty(kroki),
+         "inne": [x["id"] for x in wiersze[1:]]}
+    try:                                              # ostatnio / progres / poprzedni trening (zegarek pokazuje)
+        from . import rekordy
+        rekordy.dla_planu(db, p, kroki, w["dzien"])
+    except Exception:
+        log.exception("historia do planu zegarka")
+    return p
 
 
 DNI = ("pn", "wt", "śr", "cz", "pt", "sb", "nd")

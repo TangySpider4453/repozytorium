@@ -1,10 +1,13 @@
 """Zwięzły obraz danych dla Claude: ostatnie dni, aktywności, tygodnie, miesiące z całej historii, plan."""
 import json
+import logging
 from collections import defaultdict
 from datetime import date, timedelta
 from statistics import mean
 
 from . import baza, config, dane
+
+log = logging.getLogger(__name__)
 
 
 def kategoria(typ):
@@ -175,6 +178,14 @@ def pelny(db, dni=14, akt_dni=28, tygodnie=16, cel=None):
     cz.append(f"\nTYGODNIE (ostatnie {tygodnie}):\n" + "\n".join(
         agregaty(db, "tydzien", (dzis - timedelta(weeks=tygodnie)).isoformat())))
     cz.append("\nMIESIĄCE (cała historia):\n" + "\n".join(agregaty(db, "miesiac")))
+    try:
+        from . import rekordy
+        sz = rekordy.tekst_dla_trenera(db)
+        if sz:
+            cz.append("\nSIŁKA Z APKI NA ZEGARKU (serie, rozgrzewka, tętno regeneracji, RIR; progresja = propozycja "
+                      "zegarka, gdy wszystkie serie zrobione z RIR ≥ 2 — uwzględnij ją przy doborze kg):\n" + sz)
+    except Exception:
+        log.exception("siłka z zegarka do kontekstu")
     prop = baza.kv(db, "propozycja_planu")
     if prop and prop.get("do", "") >= dzis.isoformat():
         cz.append("CZEKA NA DECYZJĘ ANTKA (propozycja po ocenie snu, jeszcze NIE wprowadzona — nie wprowadzaj jej sam): "

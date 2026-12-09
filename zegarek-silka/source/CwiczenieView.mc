@@ -4,10 +4,12 @@ import Toybox.WatchUi;
 
 // Szczegoly cwiczenia (dotkniecie nazwy, wiersza w przebiegu albo karty "DALEJ").
 // Strony (swipe gora/dol, UP/DOWN): 0 = jak robic (animowany ludzik) + plan, 1 = miesnie (przod / tyl),
-// 2 = zrobione serie i akcje (Zrob teraz / Na koniec / Usun z multiserii). START = menu akcji, BACK = powrot.
+// 2 = zrobione serie, rekord, ostatnio i akcje (Zrob teraz / Na koniec / Usun z multiserii), dalej (gdy sa dane):
+// wykres progresu 1RM z historii w Trenerze i talerze dla sztangi. START = menu akcji, BACK = powrot.
 // Animacja chodzi tylko na stronie 0 i tylko gdy widok jest na wierzchu (klatka co 100 ms).
 class CwiczenieView extends WatchUi.View {
-    var strony as Number = 3;                     // + strona talerzy dla sztangi
+    var strony as Number = 3;                     // + wykres progresu, + talerze dla sztangi
+    private var _rodzaje as Array<Symbol> = [:sRuch, :sMiesnie, :sSerie];
     private var _t as Trening;
     private var _id as Number;
     private var _w as Number;                      // wzorzec ruchu (Cwiczenia.WZORCE)
@@ -20,9 +22,13 @@ class CwiczenieView extends WatchUi.View {
         _t = t;
         _id = t.cw[k]["id"] as Number;
         _w = Cwiczenia.wzorzec(t.cw[k]);
-        if (sztanga(t.cw[k]["n"] as String)) {
-            strony = 4;
+        if (t.cw[k]["h"] != null) {
+            _rodzaje.add(:sWykres);
         }
+        if (sztanga(t.cw[k]["n"] as String)) {
+            _rodzaje.add(:sTalerze);
+        }
+        strony = _rodzaje.size();
     }
 
     function onShow() as Void {
@@ -124,6 +130,8 @@ class CwiczenieView extends WatchUi.View {
             }
         } else if (strona == 2) {
             serie(dc, c, w, h);
+        } else if (_rodzaje[strona] == :sWykres) {
+            wykres(dc, c, w, h);
         } else {
             talerze(dc, c, w, h);
         }
@@ -156,6 +164,11 @@ class CwiczenieView extends WatchUi.View {
             Rys.dopasowany(dc, y, Graphics.FONT_XTINY, "rekord: " + rek, Rys.POMARANCZ, 0.8);
             y += 22;
         }
+        var ost = TreningView.ostatnio(c);
+        if (ost != null) {
+            Rys.dopasowany(dc, y, Graphics.FONT_XTINY, ost as String, Rys.SZARY, 0.8);
+            y += 22;
+        }
         if (wiersze.size() == 0) {
             Rys.tekst(dc, w / 2, y, Graphics.FONT_XTINY, "jeszcze bez serii", Rys.SZARY);
             y += 22;
@@ -176,6 +189,71 @@ class CwiczenieView extends WatchUi.View {
             Rys.pastylka(dc, w / 2, yy, a[i][1] as String, Graphics.FONT_XTINY, kolor, Graphics.COLOR_WHITE);
             _strefy.add([yy - 14, yy + 14, a[i][0]]);
         }
+    }
+
+    // progres 1RM: kolejne treningi z historii (Trener) + dzisiejsza najlepsza seria, kropka rekordu
+    private function wykres(dc as Dc, c as Dictionary, w as Number, h as Number) as Void {
+        var pkt = [] as Array<Array>;
+        var hist = c["h"] as Array or Null;
+        if (hist != null) {
+            pkt.addAll(hist);
+        }
+        var dzis = 0.0;
+        for (var i = 0; i < _t.log.size(); i++) {
+            var o = _t.log[i];
+            if (o["x"] == _id && o["r"] != null && o["kg"] != null && (o["kg"] as Numeric).toFloat() > 0.0) {
+                var e = Trening.e1rm(o["r"] as Number, (o["kg"] as Numeric).toFloat());
+                dzis = e > dzis ? e : dzis;
+            }
+        }
+        if (dzis > 0.0) {
+            pkt.add(["dziś", dzis]);
+        }
+        Rys.tekst(dc, w / 2, h * 0.21, Graphics.FONT_XTINY, "PROGRES · 1RM (szac.)", Rys.POMARANCZ);
+        if (pkt.size() == 0) {
+            Rys.tekst(dc, w / 2, h * 0.5, Graphics.FONT_XTINY, "brak historii", Rys.SZARY);
+            return;
+        }
+        var mn = 9999.0;
+        var mx = 0.0;
+        var iMx = 0;
+        for (var i = 0; i < pkt.size(); i++) {
+            var v = ((pkt[i] as Array)[1] as Numeric).toFloat();
+            mn = v < mn ? v : mn;
+            if (v >= mx) {
+                mx = v;
+                iMx = i;
+            }
+        }
+        var zakres = mx - mn < 5.0 ? 5.0 : mx - mn;
+        var x0 = w * 0.16;
+        var x1 = w * 0.84;
+        var y0 = h * 0.32;
+        var y1 = h * 0.68;
+        dc.setColor(Rys.SZARY, Graphics.COLOR_TRANSPARENT);
+        dc.drawLine(x0, y1, x1, y1);
+        var px = null;
+        var py = null;
+        dc.setPenWidth(2);
+        for (var i = 0; i < pkt.size(); i++) {
+            var v = ((pkt[i] as Array)[1] as Numeric).toFloat();
+            var x = pkt.size() > 1 ? x0 + (x1 - x0) * i / (pkt.size() - 1) : (x0 + x1) / 2;
+            var y = y1 - (y1 - y0) * (v - mn) / zakres;
+            dc.setColor(Rys.POMARANCZ, Graphics.COLOR_TRANSPARENT);
+            if (px != null) {
+                dc.drawLine(px as Numeric, py as Numeric, x, y);
+            }
+            var biez = "dziś".equals((pkt[i] as Array)[0]);
+            dc.setColor(i == iMx ? Rys.ZIELONY : (biez ? Graphics.COLOR_WHITE : Rys.POMARANCZ), Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(x, y, i == iMx || biez ? 5 : 3);
+            px = x;
+            py = y;
+        }
+        dc.setPenWidth(1);
+        Rys.tekst(dc, w / 2, h * 0.74, Graphics.FONT_XTINY, (pkt[0] as Array)[0] + "  –  " + (pkt[pkt.size() - 1] as Array)[0],
+            Rys.SZARY);
+        Rys.tekst(dc, w / 2, h * 0.82, Graphics.FONT_XTINY, "najlepiej ~" + mx.format("%.0f") + " kg · " + (pkt[iMx] as Array)[0],
+            Rys.ZIELONY);
     }
 
     static function sztanga(n as String) as Boolean {

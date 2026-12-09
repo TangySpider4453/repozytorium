@@ -366,3 +366,41 @@ function testRekordySync(log as Test.Logger) as Boolean {
     }
     return ok;
 }
+
+// rozgrzewka przed ciezkim bojem ze sztanga (osobny log), progresja po serii z RIR >= 2, ETA, wynik
+(:test)
+function testRozgrzewkaProgresja(log as Test.Logger) as Boolean {
+    var st = Application.Storage.getValue("rozgrzewka");
+    Application.Storage.setValue("rozgrzewka", true);
+    var t = new Trening({"id" => 9, "t" => "x", "c" => [
+        {"n" => "Przysiad ze sztangą", "s" => 2, "r" => 5, "kg" => 60, "p" => 120},
+        {"n" => "Uginanie", "s" => 1, "r" => 10, "kg" => 12, "p" => 60}]});
+    t.bezNagrywania = true;
+    var e0 = t.eta();
+    var ok = t.rozgrzewka().size() == 3 && ((t.rozg[0] as Array)[0] as Float) == 25.0 && ((t.rozg[2] as Array)[0] as Float) == 47.5;
+    ok = ok && e0[0] > 500 && e0[1] > e0[0];
+    for (var i = 0; i < 3; i++) {
+        t.lap();                                          // start rozgrzewki
+        ok = ok && t.wRozg;
+        t.lap();                                          // koniec rozgrzewki -> przerwa
+        ok = ok && t.faza == FAZA_PRZERWA && t.cur == 0 && t.przerwaDo == (i < 2 ? 45 : 90);
+    }
+    ok = ok && t.rozgLog.size() == 3 && t.log.size() == 0 && t.cw[0]["d"] == 0;
+    t.lap();                                              // seria robocza
+    ok = ok && !t.wRozg && t.faza == FAZA_SERIA;
+    t.lap(); t.log[0]["rir"] = 3;
+    t.lap(); t.lap(); t.log[1]["rir"] = 2;                // druga seria -> uginanie
+    t.lap(); t.lap(); t.log[2]["rir"] = 1;                // uginanie RIR 1 -> bez progresji
+    var pp = t.progresja();
+    ok = ok && pp.size() == 1 && (pp[0] as Dictionary)["n"].equals("Przysiad ze sztangą")
+        && ((pp[0] as Dictionary)["kg"] as Float) == 62.5;
+    var w = t.wynik();
+    ok = ok && (w["rozg"] as Array).size() == 3 && (w["pp"] as Array).size() == 1;
+    ok = ok && (t.tonaz() - (60 * 5 * 2 + 12 * 10)).abs() < 0.1 && t.serieRobocze() == 3;
+    if (!ok) {
+        log.error("rozg " + t.rozgLog.size() + " log " + t.log.size() + " pp " + pp + " eta " + e0);
+    }
+    Application.Storage.setValue("rozgrzewka", st == null ? true : st);
+    t.odrzuc();
+    return ok;
+}

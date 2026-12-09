@@ -96,7 +96,6 @@ class StartView extends WatchUi.View {
             var c = p["c"] as Array or Null;
             var ile = 0;
             var serii = 0;
-            var minut = 0;
             if (c != null) {
                 for (var k = 0; k < c.size(); k++) {
                     var e = c[k] as Dictionary;
@@ -106,11 +105,11 @@ class StartView extends WatchUi.View {
                     }
                 }
             }
-            minut = serii * 2 + 10;                     // z grubsza: seria + przerwa ~2 min, plus rozgrzewka
+            var eta = new Trening(p).eta();              // widelki czasu calego treningu
             Rys.dopasowany(dc, h * 0.44, Graphics.FONT_MEDIUM, p["t"] as String, Graphics.COLOR_WHITE, 0.78);
             // trzy liczby: cwiczenia, serie, ~minuty
             var xs = [w * 0.27, w * 0.50, w * 0.73];
-            var wart = [ile.toString(), serii.toString(), "~" + minut];
+            var wart = [ile.toString(), serii.toString(), ((eta[0] + 30) / 60) + "–" + ((eta[1] + 30) / 60)];
             var opis = ["ćwiczeń", "serii", "min"];
             for (var i = 0; i < 3; i++) {
                 Rys.tekst(dc, xs[i], h * 0.59, Graphics.FONT_SMALL, wart[i], Graphics.COLOR_WHITE);

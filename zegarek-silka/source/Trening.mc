@@ -49,6 +49,17 @@ class Trening {
     var pytanieRir as Number = -1;        // nr wpisu w logu, o ktory zapytac "ile jeszcze?" (-1 = nie)
     var pytajRir as Boolean = true;       // ustawienia (Storage): pytanie o RIR, surowe dane do Trenera
     var debug as Boolean = false;
+    // serie rozgrzewkowe (przed pierwsza seria ciezkiego boju ze sztanga): osobno od logu serii roboczych
+    var rozg as Array = [];                 // czekajace [[kg, powt.], ...] dla biezacego cwiczenia
+    var wRozg as Boolean = false;           // biezaca seria jest rozgrzewkowa
+    var rozgNr as Number = 0;
+    var rozgIle as Number = 0;
+    var rozgLog as Array = [];              // zrobione rozgrzewki (do Trenera jako "rozg")
+    var rozgWl as Boolean = true;           // MENU: rozgrzewka auto
+    private var _rozgDla as Number = -1;
+    private var _hrrNr as Number = -1;      // wpis logu, ktoremu po 60 s przerwy zapisac spadek tetna ("hrr")
+    var pt as Dictionary or Null = null;    // poprzedni podobny trening z Trenera (do podsumowania)
+    var pobite as Array = [];               // rekordy pobite w tym treningu (po zapisie)
     var rekordDo as Number = 0;            // ms: do kiedy pokazac "REKORD" w przerwie
     var rekordTekst as String = "";
     var poZmianie as Method or Null = null; // widok na wierzchu (edytor), gdy seria wystartuje sama
@@ -109,6 +120,9 @@ class Trening {
         }
         var u = Application.Storage.getValue("pytaj_rir");
         pytajRir = u == null ? true : u as Boolean;
+        u = Application.Storage.getValue("rozgrzewka");
+        rozgWl = u == null ? true : u as Boolean;
+        pt = plan["pt"] as Dictionary or Null;
         u = Application.Storage.getValue("debug");
         debug = u == null ? false : u as Boolean;
         cur = pierwszaNiezrobiona(0);
@@ -339,8 +353,16 @@ class Trening {
 
     function wynik() as Dictionary {
         var u = _startSesji != null ? (_startSesji as Time.Moment).value() : Time.now().value();
-        return {"u" => u.toString(), "id" => planId, "start" => iso(_startSesji), "koniec" => iso(Time.now()),
+        var w = {"u" => u.toString(), "id" => planId, "start" => iso(_startSesji), "koniec" => iso(Time.now()),
             "t" => tytul, "serie" => log};
+        if (rozgLog.size() > 0) {
+            w["rozg"] = rozgLog;
+        }
+        var pp = progresja();
+        if (pp.size() > 0) {
+            w["pp"] = pp;
+        }
+        return w;
     }
 
     // ------------------------------------------------------------ przebieg
@@ -368,6 +390,7 @@ class Trening {
             wyslijSurowe();
             _przerwaS = log.size() > 0 ? sekundy(System.getTimer() - _startMs) : null;
             var auto = _sygnal == 3;                 // start z konca przerwy: mocna wibracja juz byla
+            wRozg = rozgrzewka().size() > 0;
             faza = FAZA_SERIA;
             przejscie = false;
             nowaFaza();
@@ -381,6 +404,30 @@ class Trening {
         var c = biezace();
         var teraz = System.getTimer();
         var dl = sekundy(teraz - _startMs);
+        if (wRozg && rozg.size() > 0) {
+            // seria rozgrzewkowa: osobny log, krotka przerwa, to samo cwiczenie dalej
+            var r0 = rozg[0] as Array;
+            var wr = {"x" => c["id"], "n" => c["n"], "kg" => r0[0], "r" => r0[1], "t" => sekundy(_startMs - _t0Ms), "dt" => dl};
+            if (_hrN > 0) {
+                wr["hr"] = _hrSuma / _hrN;
+            }
+            rozgLog.add(wr);
+            zapiszPolaLap(r0[1] as Number, (r0[0] as Numeric).toFloat(), 0, 255);
+            rozg = rozg.slice(1, null);
+            rozgNr++;
+            wRozg = false;
+            nowyLap();
+            wylaczCzujnik();
+            przejscie = false;
+            przerwaTetno = 0;
+            przerwaDo = rozg.size() > 0 ? 45 : 90;
+            hrStartPrzerwy = tetno();
+            _hrrNr = -1;
+            faza = FAZA_PRZERWA;
+            wibruj(150);
+            nowaFaza();
+            return;
+        }
         var wpis = {"x" => c["id"], "i" => c["i"], "n" => c["n"], "t" => sekundy(_startMs - _t0Ms), "dt" => dl};
         if (_przerwaS != null) {
             wpis["pr"] = _przerwaS;
@@ -448,6 +495,7 @@ class Trening {
                 przerwaDo = 300;                 // przerwa do tetna: najwyzej 5 min, gdy plan nie podal
             }
             hrStartPrzerwy = tetno();
+            _hrrNr = wpis["r"] != null || wpis["cs"] != null ? log.size() - 1 : -1;
             cur = nast[0];
             faza = FAZA_PRZERWA;
             wibruj(150);
@@ -468,6 +516,13 @@ class Trening {
             }
         }
         if (trwa()) {
+            // tetno regeneracji: o ile spadlo w 60 s przerwy po serii
+            if (faza == FAZA_PRZERWA && _hrrNr >= 0 && sekundyFazy() >= 60) {
+                if (hrTeraz > 0 && hrStartPrzerwy > 0 && _hrrNr < log.size()) {
+                    log[_hrrNr]["hrr"] = hrStartPrzerwy - hrTeraz;
+                }
+                _hrrNr = -1;
+            }
             if (faza == FAZA_PRZERWA && przerwaTetno > 0 && sekundyFazy() >= 30) {
                 // przerwa do tetna: koniec, gdy tetno <= prog przez 2 odczyty (1 s); blisko progu krotki sygnal
                 _hrPonizej = hrTeraz > 0 && hrTeraz <= przerwaTetno ? _hrPonizej + 1 : 0;
@@ -712,6 +767,182 @@ class Trening {
         }
     }
 
+    // ------------------------------------------------------------ rozgrzewka
+    // ciezki boj ze sztanga (>= 40 kg), pierwsza seria, nie w multiserii: ~40/60/80% x 8/5/3 (co 2,5 kg, min. gryf)
+    function rozgrzewkaDla(k as Number) as Array {
+        var c = cw[k];
+        var wyn = [] as Array;
+        if (!rozgWl || naCzas(c) || c["cs"] != null || c["kg"] == null || (c["d"] as Number) > 0 || wGrupie(k)
+                || !CwiczenieView.sztanga(c["n"] as String)) {
+            return wyn;
+        }
+        var kg = (c["kg"] as Numeric).toFloat();
+        if (kg < 40.0) {
+            return wyn;
+        }
+        var proc = [0.4, 0.6, 0.8];
+        var powt = [8, 5, 3];
+        for (var i = 0; i < 3; i++) {
+            var w = ((kg * proc[i] / 2.5) + 0.5).toNumber() * 2.5;
+            if (w < 20.0) {
+                w = 20.0;
+            }
+            if (w < kg - 0.01 && (wyn.size() == 0 || w > ((wyn[wyn.size() - 1] as Array)[0] as Float) + 0.01)) {
+                wyn.add([w, powt[i]]);
+            }
+        }
+        return wyn;
+    }
+
+    // czekajace rozgrzewki biezacego cwiczenia (liczone raz na cwiczenie, potem schodza po jednej)
+    function rozgrzewka() as Array {
+        var id = cw[cur]["id"] as Number;
+        if (_rozgDla != id) {
+            _rozgDla = id;
+            rozg = faza == FAZA_KONIEC ? [] : rozgrzewkaDla(cur);
+            rozgNr = 0;
+            rozgIle = rozg.size();
+        }
+        return rozg;
+    }
+
+    function pominRozgrzewke() as Void {
+        rozgrzewka();
+        rozg = [];
+        wRozg = false;
+    }
+
+    function przelaczRozgrzewke() as Void {
+        rozgWl = !rozgWl;
+        Application.Storage.setValue("rozgrzewka", rozgWl);
+        if (!rozgWl) {
+            pominRozgrzewke();
+        }
+    }
+
+    // ------------------------------------------------------------ progresja i podsumowanie
+    // cwiczenie z wszystkimi seriami na celu i RIR >= 2 w kazdej (odpowiedz albo szacunek): +2,5 kg (ponizej 20 kg
+    // +1 kg), bez ciezaru +1 powt.
+    function progresja() as Array {
+        var wyn = [] as Array;
+        for (var k = 0; k < cw.size(); k++) {
+            var c = cw[k];
+            if (naCzas(c) || c["cs"] != null || c["r"] == null) {
+                continue;
+            }
+            var ile = 0;
+            var ok = true;
+            var kg = null;
+            for (var i = 0; i < log.size(); i++) {
+                var o = log[i];
+                if (o["x"] != c["id"] || o["r"] == null) {
+                    continue;
+                }
+                ile++;
+                var rir = o["rir"] != null ? o["rir"] : o["re"];
+                if ((o["r"] as Number) < (c["r"] as Number) || rir == null || (rir as Number) < 2) {
+                    ok = false;
+                }
+                kg = o["kg"];
+            }
+            if (!ok || ile == 0 || ile < (c["s"] as Number)) {
+                continue;
+            }
+            if (kg != null && (kg as Numeric).toFloat() > 0.0) {
+                var f = (kg as Numeric).toFloat();
+                wyn.add({"n" => c["n"], "kg" => f + (f < 20.0 ? 1.0 : 2.5), "r" => c["r"]});
+            } else {
+                wyn.add({"n" => c["n"], "r" => (c["r"] as Number) + 1});
+            }
+        }
+        return wyn;
+    }
+
+    function tonaz() as Float {
+        var t = 0.0;
+        for (var i = 0; i < log.size(); i++) {
+            if (log[i]["r"] != null && log[i]["kg"] != null) {
+                t += (log[i]["kg"] as Numeric).toFloat() * (log[i]["r"] as Number);
+            }
+        }
+        return t;
+    }
+
+    function serieRobocze() as Number {
+        var n = 0;
+        for (var i = 0; i < log.size(); i++) {
+            if (log[i]["r"] != null || log[i]["cs"] != null) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    function czasTreningu() as Number {
+        return (System.getTimer() - _t0Ms) / 1000;
+    }
+
+    // srednie tetno regeneracji (spadek w 60 s po serii) albo null
+    function hrrSrednio() as Number or Null {
+        var s = 0;
+        var n = 0;
+        for (var i = 0; i < log.size(); i++) {
+            if (log[i]["hrr"] != null) {
+                s += log[i]["hrr"] as Number;
+                n++;
+            }
+        }
+        return n > 0 ? s / n : null;
+    }
+
+    // ------------------------------------------------------------ ETA
+    // [min, max] sekund do konca: zostale serie x (czas serii + przerwa), czas serii z dotychczasowych (domyslnie 40 s),
+    // przerwa z planu (do tetna ~2 min, multiseria: przejscie), rozgrzewki; widelki -10% / +15%
+    function eta() as Array<Number> {
+        var sr = 40.0;
+        var suma = 0.0;
+        var n = 0;
+        for (var i = 0; i < log.size(); i++) {
+            if (log[i]["dt"] != null && log[i]["r"] != null) {
+                suma += (log[i]["dt"] as Numeric).toFloat();
+                n++;
+            }
+        }
+        if (n >= 2) {
+            sr = suma / n;
+        }
+        var t = 0.0;
+        for (var k = 0; k < cw.size(); k++) {
+            var c = cw[k];
+            var zost = (c["s"] as Number) - (c["d"] as Number);
+            if (zost <= 0) {
+                continue;
+            }
+            if (naCzas(c)) {
+                t += (c["min"] as Numeric).toFloat() * 60;
+                continue;
+            }
+            var dl = c["cs"] != null ? (c["cs"] as Number).toFloat() : sr;
+            var p = c["ph"] != null ? 120.0 : (c["p"] != null ? (c["p"] as Number).toFloat() : 90.0);
+            var g = grupa(k);
+            if (k < g[1]) {
+                p = PRZEJSCIE.toFloat();
+            }
+            t += zost * (dl + p);
+            if (k == cur && faza == FAZA_SERIA) {
+                var s = sekundyFazy().toFloat();
+                t -= s < dl ? s : dl;
+            }
+            var r = k == cur ? rozgrzewka() : rozgrzewkaDla(k);
+            t += r.size() * (30.0 + 45.0);
+        }
+        if (faza == FAZA_PRZERWA && przerwaDo > 0) {
+            var z = przerwaDo - sekundyFazy();
+            t += z > 0 ? z : 0;
+        }
+        return [(t * 0.9).toNumber(), (t * 1.15).toNumber()];
+    }
+
     // ------------------------------------------------------------ rekordy (szacowany 1RM, wzor Epleya)
     static function e1rm(r as Number, kg as Float) as Float {
         var rr = r > 15 ? 15 : r;
@@ -758,12 +989,16 @@ class Trening {
     }
 
     function zapiszRekordy() as Void {
+        pobite = [];
         for (var i = 0; i < log.size(); i++) {
             var e = e1rmWpisu(log[i]);
             if (e > 0.0 && log[i]["x"] != null) {
                 var n = cwId(log[i]["x"] as Number)["n"] as String;
                 var b = Rekordy.e1rm(n);
                 if (b == null || e > (b as Float) + 0.05) {
+                    if (b != null && pobite.indexOf(n) < 0) {
+                        pobite.add(n);
+                    }
                     Rekordy.zapisz(n, e, (log[i]["kg"] as Numeric).toFloat(), log[i]["r"] as Number, tytul);
                 }
             }

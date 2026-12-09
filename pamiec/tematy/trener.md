@@ -42,6 +42,13 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - Pomysły: plan vs wykonanie w analizach, power curve, FTP z testu, pływanie.
 
 ## Dziennik (najnowsze na górze; starsze: `archiwum/sesje-*.md`)
+- 2026-12-09 (4): **Apka siłowa: ostatnio, rozgrzewka, progresja, tętno regeneracji, ETA, podsumowanie, wykres.**
+  Zegarek: `Trening.rozgrzewka/progresja/eta/tonaz/hrrSrednio`, `PodsumowanieView`, strona PROGRES w szczegółach,
+  „ost.” pod nazwą, ETA na starcie i w panelu bocznym, bez obwódki kg na ekranie serii (strefa dotyku niewidoczna).
+  Trener (Pi, kopia ~/kopie/2026-12-09-funkcje, md5 zgodne, restart): `rekordy.historia/dla_planu/tekst_dla_trenera`,
+  plan dla zegarka z `o/od/h/pt` (~1,7 kB), kontekst „SIŁKA Z APKI NA ZEGARKU”, ZASADY planu (rozgrzewka robi
+  zegarek, kg co 0,25, progresja z zegarka). Testy 14/14, scenariusz w symulatorze bez wyjątków. Zegarek nie
+  podłączony — `bin/silka.prg` do wgrania.
 - 2026-12-09 (3): **Rekordy siłowe + wdrożenie na Pi.** Tailscale SSH wymagał potwierdzenia (Antek zatwierdził link).
   Pi: `silka_zegarek.py` + `web.py` (szczegóły treningu dla kalendarza; kopia ~/kopie/2026-12-09-zegarek-trening),
   potem nowy `rekordy.py`, `web.py` (`/api/rekordy`, `/api/zegarek/rekordy`), `cykl.py` (krok 8: rekordy Garmina),

@@ -53,6 +53,10 @@ ZASADY = """ZASADY FORMATU PLANU:
   Przy ciężkich ćwiczeniach wielostawowych (przysiad, martwy ciąg, wiosłowanie sztangą) i w obwodach możesz dodać
   "przerwa_tetno": bpm, do którego ma spaść tętno przed kolejną serią (zwykle 100-115, wg stref Antka) — zegarek
   liczy wtedy przerwę do tego tętna, a "przerwa_s" jest maksymalną przerwą. Nie dawaj go przy izolacjach.
+  Apka siłowa na zegarku sama dodaje 3 serie rozgrzewkowe (ok. 40/60/80% ciężaru) przed pierwszą serią ciężkiego
+  boju ze sztangą (≥ 40 kg) — nie planuj ich jako osobnych serii; rozgrzewkę ogólną (czas_min) dawaj jak dotąd.
+  Ciężary: zegarek ustawia je co 0,25 kg, więc podawaj realne (np. 22,5 / 23,75), a w sekcji „SIŁKA Z APKI NA ZEGARKU”
+  widzisz propozycję progresji zegarka i tętno regeneracji — gdy progresja jest, a regeneracja/sen nie przeczą, daj ją.
 - Ciężary dobieraj z historii siłowni (serie z ostatnich treningów). Gdy brak historii — bez kg.
 - Rower z mocą: własne strefy mocy Antka w STAŁYCH WYMAGANIACH → bierz W z nich; inaczej (znane FTP) % FTP wg stref
   Coggana z bazy wiedzy (Z2 = 56–75% FTP itd.).

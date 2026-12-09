@@ -203,6 +203,15 @@ class PrzebiegView extends WatchUi.View {
         if (gora + OKNO < _lista.size()) {
             Rys.strzalka(dc, (w / 2 + Rys.polowa(dc, h * 0.82, h * 0.86) - 12).toNumber(), (h * 0.84).toNumber(), -1, Rys.SZARY);
         }
+        if (!grupa && ciagnie < 0 && _t.faza != FAZA_KONIEC) {
+            // ETA: ile zostalo i o ktorej koniec (srodek widelek)
+            var e = _t.eta();
+            var sr = (e[0] + e[1]) / 2;
+            var zeg = System.getClockTime();
+            var m = zeg.hour * 60 + zeg.min + (sr + 30) / 60;
+            Rys.tekst(dc, w / 2, h * 0.875, Graphics.FONT_XTINY, "~" + ((sr + 30) / 60) + " min · " + (m / 60 % 24) + ":"
+                + (m % 60).format("%02d"), Rys.ZIELONY);
+        }
         if (grupa && _lista.size() > 1 && ciagnie < 0) {
             var k0 = _lista[0];
             Rys.tekst(dc, w / 2, h * 0.89, Graphics.FONT_XTINY,

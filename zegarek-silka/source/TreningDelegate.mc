@@ -160,6 +160,10 @@ module Akcje {
                     m.addItem(new WatchUi.MenuItem("Rozłącz", "wyjdź z multiserii", :rozlacz, null));
                 }
             }
+            if (t.wRozg || t.rozgrzewka().size() > 0) {
+                m.addItem(new WatchUi.MenuItem("Pomiń rozgrzewkę", "od razu serie robocze", :bezRozg, null));
+            }
+            m.addItem(new WatchUi.MenuItem("Rozgrzewka auto", t.rozgWl ? "Wł. (boje ze sztangą)" : "Wył.", :rozgWl, null));
             m.addItem(new WatchUi.MenuItem("Pomiń ćwiczenie", null, :pomin, null));
         }
         m.addItem(new WatchUi.MenuItem("Wykres tętna", "ostatnie 30 min", :tetno, null));
@@ -190,8 +194,8 @@ module Akcje {
         if (w != null) {
             Siec.doKolejki(w);
         }
-        var v = new KoniecView();
-        WatchUi.switchToView(v, new KoniecDelegate(), WatchUi.SLIDE_UP);
+        var v = new PodsumowanieView(t);
+        WatchUi.switchToView(v, new PodsumowanieDelegate(v), WatchUi.SLIDE_UP);
     }
 }
 
@@ -287,6 +291,10 @@ class MenuCwiczeniaDelegate extends WatchUi.Menu2InputDelegate {
             _t.przelaczPytajRir();
         } else if (id == :debug) {
             _t.przelaczDebug();
+        } else if (id == :bezRozg) {
+            _t.pominRozgrzewke();
+        } else if (id == :rozgWl) {
+            _t.przelaczRozgrzewke();
         } else if (id == :pomin) {
             _t.pominCwiczenie();
         } else if (id == :zakoncz) {
