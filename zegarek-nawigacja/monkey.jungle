@@ -1,1 +1,3 @@
 project.manifest = manifest.xml
+# demo/ = pusty Konfig (F5, symulator). zbuduj.ps1 podmienia demo/ na bin/konfig/ z kanalem spoza repo.
+base.sourcePath = source;demo

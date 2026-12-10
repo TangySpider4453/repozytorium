@@ -22,6 +22,10 @@ Pełny opis i instrukcja Skrótu: `zegarek-nawigacja/README.md`.
 - Dotyk CIQ: tap → najpierw `onSelect`; `onTap` (współrzędne względem widoku) dopiero gdy `onSelect` zwróci false.
   START/ENTER przez `onKey`. Sprawdzone klikaniem w symulatorze Edge 1050 (`klik2.ps1` w scratchpadzie).
 
+- Edge 1050: klawiatura Connect IQ (TextPicker) nie przyjmuje liter → kanał wbudowany przy buildzie z
+  `Documents\Garmin\klucz
+awiguj.json` (poza repo), `demo/Konfig.mc` pusty w repo.
+
 ## Otwarte
 - [ ] Wgrać nową wersję (nowy wygląd, tło, glance) na fēniksa: `bin/nawiguj.prg` przez MTP. Connect IQ Store odpada
   (bez konta dewelopera w sklepie), więc instalacja tylko kablem, a ustawienia na zegarku.

@@ -89,7 +89,10 @@ Zamiast ntfy.sh można użyć własnego serwera ntfy: pole „Serwer ntfy” w u
 .\zbuduj.ps1 -Testy
 .\zbuduj.ps1 -Paczka                # bin\nawiguj.iq na wszystkie modele (beta w Connect IQ Store)
 ```
-Klucz dewelopera jest poza repo (`Documents\Garmin\klucz\developer_key.der`). Wgranie przez kabel: `.prg` do
+Klucz dewelopera jest poza repo (`Documents\Garmin\klucz\developer_key.der`). Kanał ntfy można wbudować w apkę: plik `Documents\Garmin\klucz
+awiguj.json` z `{"kanal": "..."}` (poza repo),
+`zbuduj.ps1` robi z niego `bin/konfig/Konfig.mc`. To konieczne na Edge 1040/1050, gdzie klawiatura Connect IQ nie przyjmuje liter.
+Build z F5 / samego `monkey.jungle` bierze pusty `demo/Konfig.mc`. Wgranie przez kabel: `.prg` do
 `GARMIN\Apps`. Na fēniksie jest to MTP bez litery dysku, więc kopiuj przez Eksplorator. Ustawienia z telefonu (pole Cel,
 kanał) działają tylko w wersji z Connect IQ Store (beta). W wersji z kabla kanał wpisz na zegarku (ostatnia pozycja menu,
 „Kanał ntfy”): wtedy Skrót / ntfy działa tak samo, nie działa tylko pole Cel.

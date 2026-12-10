@@ -41,6 +41,9 @@ class Odbior {
                 ustawKanal(k);
             }
         }
+        if (k.length() == 0) {
+            k = Konfig.KANAL;   // wbudowany przy buildzie (nawiguj.json poza repo)
+        }
         // kanal moze byc wklejony jako pelny adres https://ntfy.sh/abc
         var i = Cel.ostatnie(k, "/");
         return i != null ? k.substring(i + 1, k.length()) : k;
