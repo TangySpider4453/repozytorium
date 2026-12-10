@@ -129,10 +129,27 @@ class Odbior {
 
     // ---------- OpenStreetMap ----------
 
+    private var _zapytania as Array = [];
+
     function szukaj(q as String) as Void {
+        _zapytania = Cel.zapytania(q);
+        szukajNastepne();
+    }
+
+    function szukajNastepne() as Void {
+        var q = _zapytania[0] as String;
+        _zapytania = _zapytania.slice(1, _zapytania.size());
         trwa = true;
+        var par = {"q" => q, "format" => "geojson", "limit" => "1", "accept-language" => "pl"};
+        // blisko mnie: ~50 km wokol pozycji; samo slowo bez adresu (np. "Dom", "Biedronka") tylko w tym obszarze
+        var p = Miejsca.pozycja();
+        if (p != null) {
+            par["viewbox"] = (p[1] - 0.7).format("%.4f") + "," + (p[0] + 0.45).format("%.4f") + "," +
+                (p[1] + 0.7).format("%.4f") + "," + (p[0] - 0.45).format("%.4f");
+            par["bounded"] = q.find(",") == null ? "1" : "0";
+        }
         Communications.makeWebRequest("https://nominatim.openstreetmap.org/search",
-            {"q" => q, "format" => "geojson", "limit" => "1", "accept-language" => "pl"},
+            par,
             {:method => Communications.HTTP_REQUEST_METHOD_GET,
              :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON},
             method(:onSzukaj));
@@ -141,6 +158,10 @@ class Odbior {
     function onSzukaj(kod as Number, dane as Dictionary or String or Null) as Void {
         trwa = false;
         var f = cecha(kod, dane);
+        if (f == null && kod == 200 && _zapytania.size() > 0) {
+            szukajNastepne();
+            return;
+        }
         if (f == null) {
             _wynik.invoke(null, kod == 200 ? "Nie znaleziono: " + Cel.skroc(_tekst, 30) : bladSieci(kod));
             return;

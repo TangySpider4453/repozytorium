@@ -104,3 +104,26 @@ function testDystans(log as Test.Logger) as Boolean {
     }
     return ok;
 }
+
+// Google na iPhonie: rozwiniety link konczy na stronie zgody (consent.google.com/ml?continue=...)
+(:test)
+function testGoogleZgoda(log as Test.Logger) as Boolean {
+    var t = "https://consent.google.com/ml?continue=https://maps.google.com/maps?q%3DKawiarnia%2BTestowa%2B-%2BNajlepsza%2Bkawa,%2BMarsza%25C5%2582kowska%2B10,%2B00-001%2BWarszawa%26ftid%3D0x0:0x1%26entry%3Dgps&gl=PL&m=0&hl=pl&src=1";
+    var c = Cel.parsuj(t);
+    var ok = true;
+    if (c == null || c["q"] == null || (c["q"] as String).find("Marszałkowska 10") == null) {
+        log.error("zgoda q: " + c);
+        ok = false;
+    }
+    ok = TPom.nazwa(c, "Kawiarnia Testowa", log, "zgoda nazwa") && ok;
+    var z = Cel.zapytania("Kawiarnia Testowa - Najlepsza kawa, Marszałkowska 10, 00-001 Warszawa");
+    if (z.size() != 2 || !(z[1] as String).equals("Marszałkowska 10, 00-001 Warszawa")) {
+        log.error("zapytania: " + z);
+        ok = false;
+    }
+    // z danymi wejsciowymi z Apple (tekst) w pierwszej linii
+    var a = Cel.parsuj("Stary Rynek
+https://maps.apple.com/place?coordinate=52.4064,16.9252&name=Stary%20Rynek");
+    ok = TPom.blisko(a, 52.4064d, 16.9252d, log, "apple z tekstem") && ok;
+    return ok;
+}

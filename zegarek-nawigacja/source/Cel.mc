@@ -18,6 +18,7 @@ module Cel {
         if (t.length() == 0) {
             return null;
         }
+        t = rozpakuj(t);
         var dek = odkoduj(t);
         var nazwa = nazwaZ(t, dek);
         var p = wspolrzedne(dek);
@@ -32,6 +33,54 @@ module Cel {
             return {"q" => q, "n" => (nazwa != null ? nazwa : q)};
         }
         return null;
+    }
+
+    // Google bez ciasteczek przekierowuje na consent.google.com/ml?continue=<zakodowany prawdziwy link>.
+    // Wyciagamy "continue" (raz odkodowany = zwykly link Map) i dopisujemy reszte tekstu (nazwa z Apple itp.).
+    function rozpakuj(t as String) as String {
+        for (var k = 0; k < 3; k++) {
+            var i = t.find("continue=");
+            if (i == null || (i > 0 && "?&".find(t.substring(i - 1, i)) == null)) {
+                return t;
+            }
+            var j = i + 9;
+            var e = j;
+            while (e < t.length() && "&\n ".find(t.substring(e, e + 1)) == null) {
+                e++;
+            }
+            // poczatek linku consent (http...) wycinamy razem z nim
+            var start = i;
+            while (start > 0 && "\n ".find(t.substring(start - 1, start)) == null) {
+                start--;
+            }
+            var koniec = e;
+            while (koniec < t.length() && "\n ".find(t.substring(koniec, koniec + 1)) == null) {
+                koniec++;
+            }
+            t = t.substring(0, start) + odkoduj(t.substring(j, e)) + t.substring(koniec, t.length());
+        }
+        return t;
+    }
+
+    // Kolejne zapytania do OSM: pelne, potem bez poczatkowych czlonow ("Firma, Ulica 1, Miasto" -> "Ulica 1, Miasto"),
+    // bo nazwa firmy z Google czesto nie wystepuje w OSM, a adres tak.
+    function zapytania(q as String) as Array {
+        var w = [q];
+        var r = q;
+        while (true) {
+            var i = r.find(",");
+            if (i == null) {
+                break;
+            }
+            r = oczysc(r.substring(i + 1, r.length()));
+            if (r.find(",") == null && w.size() > 1) {
+                break;  // zostal sam ostatni czlon (np. "60-185 Skorzewo") - za malo
+            }
+            if (r.length() >= 3) {
+                w.add(r);
+            }
+        }
+        return w;
     }
 
     // ---------- wspolrzedne ----------
@@ -251,7 +300,16 @@ module Cel {
         if (n == null) {
             return null;
         }
-        return skroc(oczysc(n as String), 40);
+        var z = oczysc(n as String);
+        var c = z.find(",");
+        if (c != null && c >= 3) {
+            z = z.substring(0, c);
+        }
+        c = z.find(" - ");
+        if (c != null && c >= 3) {
+            z = z.substring(0, c);
+        }
+        return skroc(oczysc(z), 40);
     }
 
     // do geokodera, gdy w tekscie nie ma wspolrzednych (np. skrocony link Google z nazwa i adresem w tresci)
