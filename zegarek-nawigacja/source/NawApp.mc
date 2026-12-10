@@ -76,14 +76,10 @@ class NawApp extends Application.AppBase {
 
     (:typecheck(disableBackgroundCheck))
     function getInitialView() as [Views] or [Views, InputDelegates] {
-        // kanal ustawiony -> sprawdzaj w tle co 5 min (Garmin nie pozwala czesciej)
+        // odbior w tle wylaczony (pytanie "Otworzyc?" przeszkadzalo); kasujemy rejestracje ze starszej wersji
         if (Toybox has :Background) {
             try {
-                if (Odbior.kanal().length() > 0) {
-                    Background.registerForTemporalEvent(new Time.Duration(5 * 60));
-                } else {
-                    Background.deleteTemporalEvent();
-                }
+                Background.deleteTemporalEvent();
             } catch (e) {
             }
         }
@@ -92,18 +88,9 @@ class NawApp extends Application.AppBase {
             Position.enableLocationEvents(Position.LOCATION_CONTINUOUS, method(:onPozycja));
         } catch (e) {
         }
-        // zegarki (okragly, kwadratowy): siatka ikon; Edge: lista
-        var ds = System.getDeviceSettings();
-        var typ = Uklad.typ(ds.screenWidth, ds.screenHeight);
-        var wynik;
-        if (typ == Uklad.OKRAGLY || typ == Uklad.KWADRAT) {
-            var s = new SiatkaView();
-            wynik = [s, new SiatkaDelegate(s)];
-        } else {
-            var v = new GlownyView(:wszystko);
-            glowny = v;
-            wynik = [v, new GlownyDelegate(v)];
-        }
+        // start: zegarki - siatka ikon 3 x 2, Edge - karty 2 x 3
+        var s = new SiatkaView();
+        var wynik = [s, new SiatkaDelegate(s)];
         _uiGotowe = true;
         if (_zTla != null) {
             przetworzZTla();

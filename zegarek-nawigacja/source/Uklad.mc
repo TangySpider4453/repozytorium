@@ -34,6 +34,12 @@ module Uklad {
         return h < 400 ? EDGE_MALY : EDGE_DUZY;
     }
 
+    // ile pikseli nad widokiem zajmuje systemowy pasek (Edge 1040/1050); dotyk podaje wspolrzedne calego ekranu
+    function przesuniecie(dc as Graphics.Dc) as Number {
+        var d = System.getDeviceSettings().screenHeight - dc.getHeight();
+        return d > 4 ? d : 0;
+    }
+
     function dotyk() as Boolean {
         return System.getDeviceSettings().isTouchScreen;
     }

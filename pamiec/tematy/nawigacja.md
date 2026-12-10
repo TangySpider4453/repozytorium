@@ -18,7 +18,9 @@ Pełny opis i instrukcja Skrótu: `zegarek-nawigacja/README.md`.
 - Google na iPhonie po „Rozwiń URL” daje stronę zgody (consent) bez współrzędnych; strona Google z ciasteczkiem też
   ich nie ma (sama aplikacja JS). Zostaje adres z linku → Nominatim. Etykiety bez adresu („Dom”) nie zadziałają.
 - ntfy.sh: limit ~1 zapytanie / 5 s → odpytywanie co 6 s; 429 ignorowany.
-- W tle: temporal event co 5 min + `requestApplicationWake`; GPS tylko gdy jest interfejs (onStop wołane też w tle).
+- Tło (temporal event + `requestApplicationWake`) wyłączone na prośbę Antka (przeszkadzało); glance zostaje.
+- Dotyk CIQ: tap → najpierw `onSelect`; `onTap` (współrzędne względem widoku) dopiero gdy `onSelect` zwróci false.
+  START/ENTER przez `onKey`. Sprawdzone klikaniem w symulatorze Edge 1050 (`klik2.ps1` w scratchpadzie).
 
 ## Otwarte
 - [ ] Wgrać nową wersję (nowy wygląd, tło, glance) na fēniksa: `bin/nawiguj.prg` przez MTP. Connect IQ Store odpada
@@ -29,6 +31,8 @@ Pełny opis i instrukcja Skrótu: `zegarek-nawigacja/README.md`.
   a nie wychodzi z apki). W symulatorze nie dało się kliknąć.
 
 ## Dziennik
+- 2026-12-10 (3): Edge: karty 2×3, przyciski Opcje/NAWIGUJ, dotyk naprawiony (tap szedł jako onSelect = zawsze
+  pierwszy kafelek). Tło wyłączone. Wgrane na Edge 1050; fēnix na końcu.
 - 2026-12-10 (2): Google „Dom” = ten sam link co raz → apka go pomijała jako powtórkę. Skrót dopisuje `#[Bieżąca data]`,
   apka ignoruje `#…`. Etykiety bez adresu brane z listy na zegarku (po nazwie). Zegarki: siatka 6 ikon zamiast
   przewijanej listy, osobne listy Zapisane / Ostatnie. Edge bez zmian (nietestowany na żywo).

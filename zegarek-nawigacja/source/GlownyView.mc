@@ -12,6 +12,7 @@ class GlownyView extends WatchUi.View {
     private var _gora as Number = 0;      // pierwszy widoczny wiersz (lista prostokatna)
     private var _wiersz as Number = 40;   // wysokosc wiersza (px) ostatnio rysowana
     private var _naglowek as Number = 40;
+    var naStronie as Number = 1;
     // :wszystko (Edge: jedna lista), :ulubione / :ostatnie (zegarki: z siatki ikon)
     var tryb as Symbol = :wszystko;
 
@@ -252,7 +253,11 @@ class GlownyView extends WatchUi.View {
         dc.setColor(st[1] as Number, Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(mx + 12, ys, 4);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(mx + 28, ys, Graphics.FONT_XTINY, st[0] as String, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        var ts = st[0] as String;
+        if (pasekSys && tryb != :wszystko) {
+            ts = (tryb == :ulubione ? "Zapisane" : "Ostatnie") + "  ·  " + ts;
+        }
+        dc.drawText(mx + 28, ys, Graphics.FONT_XTINY, ts, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
 
         // wiersze
         var rh = dc.getFontHeight(ft) + dc.getFontHeight(fp) + (duzy ? 16 : 10);
@@ -262,6 +267,7 @@ class GlownyView extends WatchUi.View {
         if (ile < 1) {
             ile = 1;
         }
+        naStronie = ile;
         if (wybrany < _gora) {
             _gora = wybrany;
         }
@@ -335,17 +341,50 @@ class GlownyDelegate extends WatchUi.BehaviorDelegate {
         _v = v;
     }
 
+    // ekran dotykowy (Edge): przesuniecie palcem przewija o strone; przyciski: o jeden wiersz
+    function krok() as Number {
+        if (!Uklad.dotyk()) {
+            return 1;
+        }
+        var ds = System.getDeviceSettings();
+        return Uklad.typ(ds.screenWidth, ds.screenHeight) == Uklad.OKRAGLY ? 1 : (_v.naStronie > 1 ? _v.naStronie - 1 : 1);
+    }
+
     function onNextPage() as Boolean {
-        _v.przesun(1);
+        var k = krok();
+        if (k > 1) {
+            var n = _v.pozycje.size();
+            _v.wybrany = (_v.wybrany + k < n) ? _v.wybrany + k : n - 1;
+            WatchUi.requestUpdate();
+        } else {
+            _v.przesun(1);
+        }
         return true;
     }
 
     function onPreviousPage() as Boolean {
-        _v.przesun(-1);
+        var k = krok();
+        if (k > 1) {
+            _v.wybrany = (_v.wybrany - k > 0) ? _v.wybrany - k : 0;
+            WatchUi.requestUpdate();
+        } else {
+            _v.przesun(-1);
+        }
         return true;
     }
 
+    function onKey(evt as WatchUi.KeyEvent) as Boolean {
+        if (Wejscie.zatwierdz(evt)) {
+            wybierz();
+            return true;
+        }
+        return false;
+    }
+
     function onSelect() as Boolean {
+        if (Uklad.dotyk()) {
+            return false;   // dotkniecie -> onTap ze wspolrzednymi
+        }
         wybierz();
         return true;
     }

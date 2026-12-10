@@ -12,16 +12,20 @@ i duży Edge (lista z paskiem; na Edge 1040/1050 bez własnego tytułu, bo syste
 ## Odbiór celu
 - **Apka otwarta**: sprawdza kanał co 6 s. Nowy cel od razu otwiera ekran „NOWY CEL”, z wibracją i dźwiękiem.
   ntfy.sh pozwala na około 1 zapytanie na 5 s, a przy błędzie 429 apka po cichu próbuje ponownie.
-- **Apka zamknięta**: proces w tle (`Tlo.mc`) co 5 min (częściej Garmin nie pozwala). Gdy jest nowa wiadomość,
-  zegarek pyta „Nowy cel z telefonu. Otworzyć?”, a po potwierdzeniu apka startuje od razu z tym celem.
-  Proces w tle tylko pobiera tekst, a parsuje go dopiero apka (Edge ma w tle 32 KB).
+- **Apka zamknięta**: nic nie przychodzi. Odbiór w tle z pytaniem „Otworzyć?” był, ale przeszkadzał, więc jest
+  wyłączony (`Tlo.mc` tylko kończy stare zdarzenie, a apka przy starcie kasuje rejestrację).
 - **Glance** (fēnix, Edge 540/840/850/1040/1050, Venu X1): „NAWIGUJ DO” i ostatni cel.
 
 ## Ekrany
 - **Zegarki (okrągły, kwadratowy): siatka 6 ikon (3 × 2)**: Zapisane (gwiazdka, z licznikiem), Ostatnie (zegar),
   Ostatni cel (strzałka), Zapisz tu (+), Odbierz teraz (telefon), Kanał ntfy. Pod wybraną ikoną jest podpis.
   Zapisane i Ostatnie otwierają osobne listy.
-- **Edge: jedna lista**: najpierw ulubione (gwiazdka), potem ostatnie (pinezka, z odległością), na końcu „Zapisz to miejsce”
+- **Edge: 6 dużych kart (2 kolumny × 3 rzędy)** z tymi samymi funkcjami, potem listy jak niżej. Na ekranie celu
+  są dwa przyciski: „Opcje” i „NAWIGUJ”.
+- **Dotyk**: system zamienia dotknięcie na `onSelect`. Dopiero gdy `onSelect` zwróci false, przychodzi `onTap`
+  ze współrzędnymi względem widoku (już pod paskiem systemu). Dlatego na ekranach dotykowych `onSelect` oddaje
+  dotknięcie, a przycisk START/ENTER obsługuje `onKey` (`Wejscie.mc`). Na Edge'u przesunięcie palcem przewija listę stronami.
+- **Dawna jedna lista (tryb `:wszystko`)**: najpierw ulubione (gwiazdka), potem ostatnie (pinezka, z odległością), na końcu „Zapisz to miejsce”
   i „Kanał ntfy”. Działa **bez telefonu**. Ulubione nigdy nie wypadają z listy (limit to 40 miejsc).
 - **Cel**: kompas ze strzałką w stronę celu (kierunek z GPS i kompasu), odległość, nazwa i przycisk **NAWIGUJ**
   (START albo dotknięcie). W dół, MENU albo przytrzymanie otwiera opcje: ulubione, zmiana nazwy (klawiatura Garmina),

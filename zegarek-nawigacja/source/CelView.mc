@@ -14,6 +14,7 @@ class CelView extends WatchUi.View {
     private var _timer as Timer.Timer or Null = null;
     var yPrzycisk as Number = 0;
     var hPrzycisk as Number = 0;
+    var xOpcje as Number = -1;   // Edge: prawa krawedz przycisku "Opcje" (-1 = brak)
 
     function initialize(cel as Dictionary, czyNowy as Boolean) {
         View.initialize();
@@ -126,6 +127,17 @@ class CelView extends WatchUi.View {
         var fb = duzy ? Graphics.FONT_MEDIUM : Graphics.FONT_SMALL;
         hPrzycisk = dc.getFontHeight(fb) + (duzy ? 16 : 8);
         yPrzycisk = (okr ? h * 0.80 : h - hPrzycisk / 2 - (typ == Uklad.KWADRAT ? h * 0.08 : h * 0.05)).toNumber();
+        if (typ == Uklad.EDGE_MALY || typ == Uklad.EDGE_DUZY) {
+            // Edge: dwa przyciski obok siebie - Opcje (szary) i NAWIGUJ (zielony)
+            var m = duzy ? 14 : 8;
+            var wo = ((w - m * 3) * 0.36).toNumber();
+            var wn = w - m * 3 - wo;
+            xOpcje = m + wo;
+            Uklad.przycisk(dc, m + wo / 2, yPrzycisk, wo, hPrzycisk, Uklad.CIEMNY, "Opcje", fb);
+            Uklad.przycisk(dc, m * 2 + wo + wn / 2, yPrzycisk, wn, hPrzycisk, Uklad.ZIELONY, "NAWIGUJ", fb);
+            return;
+        }
+        xOpcje = -1;
         var wb = okr ? Uklad.cieciwa(w, yPrzycisk + hPrzycisk / 2) * 2 - 16 : w * 0.8;
         Uklad.przycisk(dc, w / 2, yPrzycisk, wb, hPrzycisk, Uklad.ZIELONY, "NAWIGUJ", fb);
 
@@ -151,15 +163,31 @@ class CelDelegate extends WatchUi.BehaviorDelegate {
         _v = v;
     }
 
+    function onKey(evt as WatchUi.KeyEvent) as Boolean {
+        if (Wejscie.zatwierdz(evt)) {
+            nawiguj();
+            return true;
+        }
+        return false;
+    }
+
     function onSelect() as Boolean {
+        if (Uklad.dotyk()) {
+            return false;   // dotkniecie -> onTap (przyciski Opcje / NAWIGUJ)
+        }
         nawiguj();
         return true;
     }
 
     function onTap(evt as WatchUi.ClickEvent) as Boolean {
-        var y = evt.getCoordinates()[1];
+        var xy = evt.getCoordinates();
+        var y = xy[1];
         if ((y - _v.yPrzycisk).abs() <= _v.hPrzycisk) {
-            nawiguj();
+            if (_v.xOpcje > 0 && xy[0] <= _v.xOpcje) {
+                onMenu();
+            } else {
+                nawiguj();
+            }
         }
         return true;
     }

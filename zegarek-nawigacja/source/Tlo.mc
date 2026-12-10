@@ -22,7 +22,12 @@ class Tlo extends System.ServiceDelegate {
         return v instanceof String ? v as String : "";
     }
 
+    // wylaczone: zostaje tylko, zeby zdarzenie zarejestrowane przez starsza wersje nie wywalilo apki
     function onTemporalEvent() as Void {
+        Background.exit(null);
+    }
+
+    function onTemporalEventStare() as Void {
         var k = wlasciwosc("kanal");
         var i = k.find("/");
         while (i != null) {
@@ -59,7 +64,6 @@ class Tlo extends System.ServiceDelegate {
             Background.exit(null);
             return;
         }
-        Background.requestApplicationWake("Nowy cel z telefonu. Otworzyć Nawiguj do?");
         // dane do apki: max ~8 KB, link z Map miesci sie z zapasem
         Background.exit(t.length() > 2000 ? t.substring(0, 2000) : t);
     }
