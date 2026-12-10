@@ -18,11 +18,14 @@ $sdk  = (Get-Content "$env:APPDATA\Garmin\ConnectIQ\current-sdk.cfg" -Raw).Trim(
 if (-not (Test-Path $Klucz)) { throw "Brak klucza: $Klucz" }
 New-Item -ItemType Directory -Force (Join-Path $proj 'bin') | Out-Null
 # Kanal ntfy wbudowany w apke (Edge 1040/1050 nie maja liter w klawiaturze Connect IQ): z pliku obok klucza,
-# nawiguj.json {"kanal": "..."}; poza repo. Brak pliku = pusty kanal (ustawienie na urzadzeniu / w telefonie).
+# nawiguj.json {"kanal": "...", "kanaly": {"edge1050": "..."}}; poza repo. "kanaly" = osobny kanal dla urzadzenia.
+# Brak pliku = pusty kanal (ustawienie na urzadzeniu / w telefonie).
 $konfigJson = Join-Path (Split-Path $Klucz) 'nawiguj.json'
 $kanal = ''
 if (Test-Path $konfigJson) {
-    $kanal = [string](Get-Content $konfigJson -Raw | ConvertFrom-Json).kanal
+    $kj = Get-Content $konfigJson -Raw | ConvertFrom-Json
+    $kanal = [string]$kj.kanal
+    if ($kj.kanaly -and $kj.kanaly.$Urzadzenie) { $kanal = [string]$kj.kanaly.$Urzadzenie }
     if ($kanal -notmatch '^[A-Za-z0-9_-]*$') { throw 'Niedozwolone znaki w kanale (nawiguj.json)' }
 } else { Write-Warning "Brak $konfigJson - build bez wbudowanego kanalu" }
 $kdir = Join-Path $proj 'bin\konfig'
