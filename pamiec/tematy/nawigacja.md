@@ -29,6 +29,9 @@ Pełny opis i instrukcja Skrótu: `zegarek-nawigacja/README.md`.
   a nie wychodzi z apki). W symulatorze nie dało się kliknąć.
 
 ## Dziennik
+- 2026-12-10 (2): Google „Dom” = ten sam link co raz → apka go pomijała jako powtórkę. Skrót dopisuje `#[Bieżąca data]`,
+  apka ignoruje `#…`. Etykiety bez adresu brane z listy na zegarku (po nazwie). Zegarki: siatka 6 ikon zamiast
+  przewijanej listy, osobne listy Zapisane / Ostatnie. Edge bez zmian (nietestowany na żywo).
 - 2026-12-10: Skrót na iPhonie zrobiony; Apple Maps (miejsce) działa na zegarku. Poprawki: rozpakowanie linku consent
   Google, adres zamiast nazwy firmy, trasa Apple (cel zamiast startu). Nowy wygląd (4 układy, kompas, NOWY CEL),
   odbiór co 6 s, tło co 5 min z pytaniem „Otworzyć?”, glance, Venu X1. Testy 6/6.

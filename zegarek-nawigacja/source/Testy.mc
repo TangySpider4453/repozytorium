@@ -154,3 +154,20 @@ function testAppleTrasa(log as Test.Logger) as Boolean {
     }
     return ok;
 }
+
+// znacznik czasu ze Skrotu (#data) nie psuje celu
+(:test)
+function testZnacznik(log as Test.Logger) as Boolean {
+    var c = Cel.parsuj("Dom | 52.2297, 21.0122\n#10.12.2026, 13:45:12");
+    var ok = TPom.blisko(c, 52.2297d, 21.0122d, log, "znacznik linia");
+    ok = TPom.nazwa(c, "Dom", log, "znacznik nazwa") && ok;
+    var d = Cel.parsuj("https://maps.apple.com/place?coordinate=52.4064,16.9252&name=Rynek #10 gru 2026 13:45");
+    ok = TPom.blisko(d, 52.4064d, 16.9252d, log, "znacznik spacja") && ok;
+    // sama etykieta Google z data -> zapytanie "Dom" (bez daty)
+    var g = Cel.parsuj("https://maps.google.com/maps?q=Dom&ftid=0x1:0x2\n#10.12.2026 13:45");
+    if (g == null || g["q"] == null || !(g["q"] as String).equals("Dom")) {
+        log.error("google dom: " + g);
+        ok = false;
+    }
+    return ok;
+}

@@ -75,6 +75,22 @@ module Miejsca {
         return -1;
     }
 
+    // miejsce o tej nazwie (bez wielkosci liter) albo null
+    function poNazwie(n as String) as Dictionary or Null {
+        var szukana = Cel.oczysc(n).toLower();
+        if (szukana.length() == 0) {
+            return null;
+        }
+        var m = wszystkie();
+        for (var i = 0; i < m.size(); i++) {
+            var x = m[i] as Dictionary;
+            if ((x["n"] as String).toLower().equals(szukana)) {
+                return x;
+            }
+        }
+        return null;
+    }
+
     // dodaje albo odswieza miejsce; zwraca zapisane miejsce
     function dodaj(n as String, la as Double, lo as Double) as Dictionary {
         var m = wszystkie();

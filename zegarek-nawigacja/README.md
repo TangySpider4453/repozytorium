@@ -18,7 +18,10 @@ i duży Edge (lista z paskiem; na Edge 1040/1050 bez własnego tytułu, bo syste
 - **Glance** (fēnix, Edge 540/840/850/1040/1050, Venu X1): „NAWIGUJ DO” i ostatni cel.
 
 ## Ekrany
-- **Lista**: najpierw ulubione (gwiazdka), potem ostatnie (pinezka, z odległością), na końcu „Zapisz to miejsce”
+- **Zegarki (okrągły, kwadratowy): siatka 6 ikon (3 × 2)**: Zapisane (gwiazdka, z licznikiem), Ostatnie (zegar),
+  Ostatni cel (strzałka), Zapisz tu (+), Odbierz teraz (telefon), Kanał ntfy. Pod wybraną ikoną jest podpis.
+  Zapisane i Ostatnie otwierają osobne listy.
+- **Edge: jedna lista**: najpierw ulubione (gwiazdka), potem ostatnie (pinezka, z odległością), na końcu „Zapisz to miejsce”
   i „Kanał ntfy”. Działa **bez telefonu**. Ulubione nigdy nie wypadają z listy (limit to 40 miejsc).
 - **Cel**: kompas ze strzałką w stronę celu (kierunek z GPS i kompasu), odległość, nazwa i przycisk **NAWIGUJ**
   (START albo dotknięcie). W dół, MENU albo przytrzymanie otwiera opcje: ulubione, zmiana nazwy (klawiatura Garmina),
@@ -44,14 +47,18 @@ Zapisz. Zegarek dostaje to przy synchronizacji ustawień, a jeśli apka jest otw
 Dane wejściowe (Aplikacje i 18 innych) przyjmowane z  Arkusz udostępniania
 Pobierz adresy URL z  [Dane wejściowe skrótu]
 Rozwiń  [Adresy URL]
-Tekst   [Rozwinięty URL]  (opcjonalnie w nowej linii [Dane wejściowe skrótu])
+Tekst   [Rozwinięty URL]
+        #[Bieżąca data]        <- nowa linia: znak # i zmienna Bieżąca data
 Pobierz zawartość  https://ntfy.sh/TWOJ-KANAL   (Metoda POST, Treść żądania: Plik → Tekst)
 ```
+- `#[Bieżąca data]` sprawia, że ten sam link wysłany drugi raz (np. „Dom”) jest nową wiadomością. Apka ignoruje
+  wszystko od `#` do końca linii, a bez tej linii pomija powtórzenie ostatniego linku.
 - „Pobierz adresy URL” jest konieczne, bo Apple Maps przekazuje tekst, a „Rozwiń” bez tego się wywala.
 - Zmienną wybiera się z paska nad klawiaturą albo w „Wybierz zmienną”, klikając kafelek akcji.
 - Google Maps po rozwinięciu daje link do strony zgody Google (`consent.google.com/…?continue=`).
   Apka rozpakowuje go sama. Google podaje tam nazwę z adresem, ale bez współrzędnych, więc apka szuka adresu
-  w OpenStreetMap. Miejsca bez adresu, np. etykieta „Dom”, nie zadziałają: zapisz je na zegarku („Zapisz to miejsce”).
+  w OpenStreetMap. Etykiety bez adresu („Dom”, „Praca”) apka bierze z listy na zegarku, jeśli jest tam miejsce o tej nazwie.
+  Wystarczy raz zrobić „Zapisz tu” w domu i zmienić nazwę na „Dom”.
 - Apple Maps przy trasie wysyła `directions?destination=…&source=<twoja pozycja>`. Apka bierze cel, a start pomija.
 
 Użycie: w Google Maps, Apple Maps albo Waze wybierz miejsce → Udostępnij → **Na Garmina**. Na zegarku otwórz apkę: cel

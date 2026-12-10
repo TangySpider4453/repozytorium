@@ -12,10 +12,23 @@ class GlownyView extends WatchUi.View {
     private var _gora as Number = 0;      // pierwszy widoczny wiersz (lista prostokatna)
     private var _wiersz as Number = 40;   // wysokosc wiersza (px) ostatnio rysowana
     private var _naglowek as Number = 40;
+    // :wszystko (Edge: jedna lista), :ulubione / :ostatnie (zegarki: z siatki ikon)
+    var tryb as Symbol = :wszystko;
 
-    function initialize() {
+    function initialize(t as Symbol) {
         View.initialize();
+        tryb = t;
         odswiez();
+    }
+
+    function tytulEkranu() as String {
+        if (tryb == :ulubione) {
+            return "ZAPISANE";
+        }
+        if (tryb == :ostatnie) {
+            return "OSTATNIE";
+        }
+        return "NAWIGUJ DO";
     }
 
     function onShow() as Void {
@@ -25,18 +38,27 @@ class GlownyView extends WatchUi.View {
     function odswiez() as Void {
         var stary = pozycje.size() > 0 ? pozycje[wybrany] : null;
         var w = [];
-        var u = Miejsca.ulubione();
-        for (var i = 0; i < u.size(); i++) {
-            w.add({"r" => :gwiazda, "x" => u[i]});
-        }
-        var o = Miejsca.ostatnie();
-        for (var i = 0; i < o.size(); i++) {
-            if ((o[i] as Dictionary)["u"] != true) {
-                w.add({"r" => :pin, "x" => o[i]});
+        if (tryb != :ostatnie) {
+            var u = Miejsca.ulubione();
+            for (var i = 0; i < u.size(); i++) {
+                w.add({"r" => :gwiazda, "x" => u[i]});
             }
         }
-        w.add({"r" => :plus, "t" => "Zapisz to miejsce"});
-        w.add({"r" => :kanal, "t" => "Kanał ntfy"});
+        if (tryb != :ulubione) {
+            var o = Miejsca.ostatnie();
+            for (var i = 0; i < o.size(); i++) {
+                var ul = (o[i] as Dictionary)["u"] == true;
+                if (tryb == :ostatnie) {
+                    w.add({"r" => ul ? :gwiazda : :zegar, "x" => o[i]});
+                } else if (!ul) {
+                    w.add({"r" => :pin, "x" => o[i]});
+                }
+            }
+        }
+        if (tryb == :wszystko) {
+            w.add({"r" => :plus, "t" => "Zapisz to miejsce"});
+            w.add({"r" => :kanal, "t" => "Kanał ntfy"});
+        }
         pozycje = w;
         // nowy cel na gorze ostatnich -> zaznacz go; inaczej zostan na tym samym
         wybrany = 0;
@@ -93,6 +115,9 @@ class GlownyView extends WatchUi.View {
 
     function przesun(o as Number) as Void {
         var n = pozycje.size();
+        if (n == 0) {
+            return;
+        }
         wybrany = (wybrany + o + n) % n;
         WatchUi.requestUpdate();
     }
@@ -102,6 +127,13 @@ class GlownyView extends WatchUi.View {
         dc.clear();
         var w = dc.getWidth();
         var h = dc.getHeight();
+        if (pozycje.size() == 0) {
+            dc.setColor(Uklad.AKCENT, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w / 2, h * 0.3, Graphics.FONT_SMALL, tytulEkranu(), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.setColor(Uklad.SZARY, Graphics.COLOR_TRANSPARENT);
+            Komunikat.tekst(dc, tryb == :ulubione ? "Pusto. Otwórz cel i w opcjach wybierz Do ulubionych." : "Pusto. Wyślij cel z telefonu.", h * 0.42, h * 0.35);
+            return;
+        }
         if (Uklad.typ(w, h) == Uklad.OKRAGLY) {
             rysujOkragly(dc, w, h);
         } else {
@@ -114,7 +146,7 @@ class GlownyView extends WatchUi.View {
     function rysujOkragly(dc as Graphics.Dc, w as Number, h as Number) as Void {
         var st = status();
         dc.setColor(Uklad.AKCENT, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 0.115, Graphics.FONT_XTINY, "NAWIGUJ DO", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(w / 2, h * 0.115, Graphics.FONT_XTINY, tytulEkranu(), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         var ts = st[0] as String;
         var fx = Graphics.FONT_XTINY;
         var tw = dc.getTextWidthInPixels(ts, fx);
@@ -213,7 +245,7 @@ class GlownyView extends WatchUi.View {
         if (!pasekSys) {
             Uklad.strzalka(dc, mx + 12, yn + dc.getFontHeight(Graphics.FONT_SMALL) / 2, 10, 0.6, Graphics.COLOR_WHITE);
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(mx + 28, yn, Graphics.FONT_SMALL, "Nawiguj do", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(mx + 28, yn, Graphics.FONT_SMALL, tryb == :wszystko ? "Nawiguj do" : (tryb == :ulubione ? "Zapisane" : "Ostatnie"), Graphics.TEXT_JUSTIFY_LEFT);
         }
         var st = status();
         var ys = hh - 4 - dc.getFontHeight(Graphics.FONT_XTINY) / 2;
@@ -346,17 +378,19 @@ class GlownyDelegate extends WatchUi.BehaviorDelegate {
         }
     }
 
-    function zapiszTutaj() as Void {
-        var p = Miejsca.pozycja();
-        if (p == null) {
-            Komunikat.pokaz("Brak pozycji GPS. Wyjdź na zewnątrz i spróbuj za chwilę.");
-            return;
-        }
-        var a = app();
-        var o = new Odbior(a.method(:onOdbior));
-        a.odbior = o;
-        o.gotowe(p[0], p[1]);
+}
+
+// biezaca pozycja jako nowe miejsce (nazwa z OpenStreetMap, gdy jest telefon)
+function zapiszTutaj() as Void {
+    var p = Miejsca.pozycja();
+    if (p == null) {
+        Komunikat.pokaz("Brak pozycji GPS. Wyjdź na zewnątrz i spróbuj za chwilę.");
+        return;
     }
+    var a = app();
+    var o = new Odbior(a.method(:onOdbior));
+    a.odbior = o;
+    o.gotowe(p[0], p[1]);
 }
 
 function pokazCel(x as Dictionary, nowy as Boolean) as Void {
@@ -369,6 +403,11 @@ function odswiezGlowne() as Void {
     if (g != null) {
         (g as GlownyView).odswiez();
     }
+    var l = app().lista;
+    if (l != null) {
+        (l as GlownyView).odswiez();
+    }
+    WatchUi.requestUpdate();
 }
 
 // kanal wpisany na zegarku (wersja z kabla nie dostaje ustawien z telefonu)

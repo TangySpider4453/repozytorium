@@ -12,12 +12,14 @@ import Toybox.WatchUi;
 // Odbior: apka otwarta -> co 6 s (ntfy.sh pozwala ~1 zapytanie / 5 s); apka zamknieta -> proces w tle co 5 min i pytanie "otworzyc?".
 (:background)
 class NawApp extends Application.AppBase {
-    var glowny as GlownyView or Null = null;
+    var glowny as GlownyView or Null = null;   // Edge: lista wszystkiego
+    var lista as GlownyView or Null = null;    // zegarki: otwarta lista Zapisane / Ostatnie
     var odbior as Odbior or Null = null;
     var status as String or Null = null;
     var poUsunieciu as Boolean = false;
     private var _timer as Timer.Timer or Null = null;
     private var _zTla as String or Null = null;
+    private var _uiGotowe as Boolean = false;
 
     function initialize() {
         AppBase.initialize();
@@ -31,7 +33,7 @@ class NawApp extends Application.AppBase {
     function onBackgroundData(dane as Application.PersistableType) as Void {
         if (dane instanceof String) {
             _zTla = dane as String;
-            if (glowny != null) {
+            if (_uiGotowe) {
                 przetworzZTla();
             }
         }
@@ -90,8 +92,19 @@ class NawApp extends Application.AppBase {
             Position.enableLocationEvents(Position.LOCATION_CONTINUOUS, method(:onPozycja));
         } catch (e) {
         }
-        var v = new GlownyView();
-        glowny = v;
+        // zegarki (okragly, kwadratowy): siatka ikon; Edge: lista
+        var ds = System.getDeviceSettings();
+        var typ = Uklad.typ(ds.screenWidth, ds.screenHeight);
+        var wynik;
+        if (typ == Uklad.OKRAGLY || typ == Uklad.KWADRAT) {
+            var s = new SiatkaView();
+            wynik = [s, new SiatkaDelegate(s)];
+        } else {
+            var v = new GlownyView(:wszystko);
+            glowny = v;
+            wynik = [v, new GlownyDelegate(v)];
+        }
+        _uiGotowe = true;
         if (_zTla != null) {
             przetworzZTla();
         } else {
@@ -99,7 +112,7 @@ class NawApp extends Application.AppBase {
         }
         _timer = new Timer.Timer();
         (_timer as Timer.Timer).start(method(:tik), 6000, true);
-        return [v, new GlownyDelegate(v)];
+        return wynik as [Views, InputDelegates];
     }
 
     (:glance)

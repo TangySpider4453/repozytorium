@@ -52,6 +52,22 @@ module Uklad {
             var g = (r * 0.16).toNumber() + 1;
             dc.fillRectangle(x - s, y - g / 2, s * 2, g);
             dc.fillRectangle(x - g / 2, y - s, g, s * 2);
+        } else if (rodzaj == :zegar) {
+            var g = (r * 0.13).toNumber() + 1;
+            dc.setPenWidth(g);
+            dc.drawCircle(x, y, s);
+            dc.drawLine(x, y, x, y - s * 0.65);
+            dc.drawLine(x, y, x + s * 0.5, y + s * 0.15);
+            dc.setPenWidth(1);
+        } else if (rodzaj == :telefon) {
+            var g = (r * 0.12).toNumber() + 1;
+            dc.fillRoundedRectangle(x - s * 0.55, y - s, s * 1.1, s * 2, s * 0.25);
+            dc.setColor(kolor, Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(x - s * 0.4, y - s * 0.75, s * 0.8, s * 1.35);
+            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(x, y + s * 0.8, g);
+        } else if (rodzaj == :nawiguj) {
+            strzalka(dc, x, y, s * 1.05, 0.6, Graphics.COLOR_WHITE);
         } else if (rodzaj == :kanal) {
             // fale radiowe
             dc.setPenWidth((r * 0.14).toNumber() + 1);

@@ -143,6 +143,17 @@ class Odbior {
         }
         _nazwa = c["n"] as String or Null;
         if (c["q"] != null) {
+            // Google przy zapisanych etykietach ("Dom", "Praca") nie daje adresu - bierzemy miejsce o tej nazwie z zegarka
+            var z = Miejsca.poNazwie(c["q"] as String);
+            if (z == null && _nazwa != null) {
+                z = Miejsca.poNazwie(_nazwa as String);
+            }
+            if (z != null) {
+                var x = z as Dictionary;
+                _nazwa = x["n"] as String;
+                gotowe(x["la"] as Double, x["lo"] as Double);
+                return;
+            }
             szukaj(c["q"] as String);
             return;
         }

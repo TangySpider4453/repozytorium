@@ -18,6 +18,7 @@ module Cel {
         if (t.length() == 0) {
             return null;
         }
+        t = bezZnacznika(t);
         t = rozpakuj(t);
         // trasa: start (source/saddr/origin) to nie cel - wycinamy, zostaje destination
         t = usunParametr(usunParametr(usunParametr(t, "source="), "saddr="), "origin=");
@@ -62,6 +63,25 @@ module Cel {
             t = t.substring(0, start) + odkoduj(t.substring(j, e)) + t.substring(koniec, t.length());
         }
         return t;
+    }
+
+    // Skrot dopisuje na koncu "#<data i godzina>", zeby ten sam link wyslany drugi raz byl nowa wiadomoscia.
+    // Wszystko od " #" / nowej linii z "#" do konca linii jest pomijane.
+    function bezZnacznika(t as String) as String {
+        var w = "";
+        var linie = podziel(t);
+        for (var i = 0; i < linie.size(); i++) {
+            var l = linie[i] as String;
+            var h = l.find("#");
+            // "#" w linku (np. ...#map) zostaje; znacznik to "#" na poczatku linii albo po spacji
+            if (h != null && (h == 0 || l.substring(h - 1, h).equals(" "))) {
+                l = l.substring(0, h);
+            }
+            if (Cel.oczysc(l).length() > 0) {
+                w = w.length() > 0 ? w + "\n" + l : l;
+            }
+        }
+        return w;
     }
 
     // usuwa parametr klucz=wartosc (po ? albo &) z tekstu
