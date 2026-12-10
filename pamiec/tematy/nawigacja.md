@@ -15,15 +15,23 @@ Pełny opis i instrukcja Skrótu: `zegarek-nawigacja/README.md`.
 - Garmin przycina nazwy waypointów (fēnix 15 znaków) → porównanie po początku nazwy (`Miejsca.taSama`).
 - API 3.3 (Edge 530/830/1030): bez `substring(x, null)` i `slice(x, null)`, bo wywala w runtime.
 - Wersja z kabla nie dostaje ustawień z telefonu → kanał można wpisać na zegarku (menu „Kanał ntfy”).
+- Google na iPhonie po „Rozwiń URL” daje stronę zgody (consent) bez współrzędnych; strona Google z ciasteczkiem też
+  ich nie ma (sama aplikacja JS). Zostaje adres z linku → Nominatim. Etykiety bez adresu („Dom”) nie zadziałają.
+- ntfy.sh: limit ~1 zapytanie / 5 s → odpytywanie co 6 s; 429 ignorowany.
+- W tle: temporal event co 5 min + `requestApplicationWake`; GPS tylko gdy jest interfejs (onStop wołane też w tle).
 
 ## Otwarte
-- [ ] Wgrać `bin/nawiguj.prg` na fēniksa (MTP) albo betę `bin/nawiguj.iq` do Connect IQ Store, a Edge'a z tej samej bety.
-- [ ] Antek: zbudować Skrót „Na Garmina” (README) i sprawdzić na żywo z Google, Apple i Waze, bo ntfy był testowany
-  tylko na pustym kanale (200, text/plain), a odbiór na zegarku nie był sprawdzony na prawdziwym telefonie.
+- [ ] Wgrać nową wersję (nowy wygląd, tło, glance) na fēniksa: `bin/nawiguj.prg` przez MTP. Connect IQ Store odpada
+  (bez konta dewelopera w sklepie), więc instalacja tylko kablem, a ustawienia na zegarku.
+- [ ] Sprawdzić na zegarku: pytanie z tła „Otworzyć?” (w symulatorze nie testowane), glance, Google z adresem
+  (np. sklep), trasę z Apple Maps.
 - [ ] Sprawdzić na urządzeniu „Zmień nazwę” i „Usuń” (popView po TextPicker / Confirmation: czy wraca do listy,
   a nie wychodzi z apki). W symulatorze nie dało się kliknąć.
 
 ## Dziennik
+- 2026-12-10: Skrót na iPhonie zrobiony; Apple Maps (miejsce) działa na zegarku. Poprawki: rozpakowanie linku consent
+  Google, adres zamiast nazwy firmy, trasa Apple (cel zamiast startu). Nowy wygląd (4 układy, kompas, NOWY CEL),
+  odbiór co 6 s, tło co 5 min z pytaniem „Otworzyć?”, glance, Venu X1. Testy 6/6.
 - 2026-12-09: Start projektu. Parser (Google/Apple/Waze/geohash/tekst, testy 4/4 na fenix i edge530), lista miejsc,
   ulubione, „Zapisz to miejsce”, odbiór ntfy, geokodowanie OSM, start nawigacji Garmina (w symulatorze „Launch Waypoint?”
   na fēniksie, Edge 1040 i Edge 530). Build `.iq` na 10 modeli.

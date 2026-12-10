@@ -5,16 +5,24 @@ Tam apka zapisuje go w „Zapisanych lokalizacjach” Garmina i uruchamia **naty
 („Launch Waypoint?”), a potem o aktywność: bieg, rower, marsz itd. Trasę liczy Garmin na swoich mapach (OSM), a prowadzi
 strzałkami, alertami skrętów i czasem do celu. Nie ma własnego serwera ani Pi.
 
-Urządzenia: fēnix 7 Pro i Edge 530/830/1030/1030 Plus/540/840/850/1040/1050. Build `.iq` obejmuje wszystkie.
+Urządzenia: fēnix 7 Pro, Venu X1 (kwadratowy) i Edge 530/830/1030/1030 Plus/540/840/850/1040/1050. Build `.iq`
+obejmuje wszystkie. Wygląd ma cztery układy (`Uklad.mc`): okrągły zegarek (karuzela), kwadratowy zegarek, mały Edge
+i duży Edge (lista z paskiem; na Edge 1040/1050 bez własnego tytułu, bo system ma swój pasek).
 
-## Ekran apki
-- **Odbierz z telefonu**: czeka na cel z kanału ntfy i sprawdza go co 3 s przez maksymalnie 3 min. Gdy cel przyjdzie,
-  otwiera się menu „NOWY: …”.
-- **Ulubione**: miejsca oznaczone jako ulubione, alfabetycznie.
-- **Zapisz to miejsce**: bieżąca pozycja GPS. Nazwa przychodzi z OpenStreetMap, a bez telefonu jest „Cel dd.mm gg:mm”.
-- Niżej **ostatnie cele**, maksymalnie 15, z odległością od ciebie. Działają **bez telefonu**, bo są w pamięci apki.
-  Ulubione nigdy nie wypadają z listy (limit to 40 miejsc).
-- Menu miejsca: **Nawiguj**, Do ulubionych / Usuń z ulubionych, Zmień nazwę (klawiatura Garmina), Współrzędne, Usuń.
+## Odbiór celu
+- **Apka otwarta**: sprawdza kanał co 6 s. Nowy cel od razu otwiera ekran „NOWY CEL”, z wibracją i dźwiękiem.
+  ntfy.sh pozwala na około 1 zapytanie na 5 s, a przy błędzie 429 apka po cichu próbuje ponownie.
+- **Apka zamknięta**: proces w tle (`Tlo.mc`) co 5 min (częściej Garmin nie pozwala). Gdy jest nowa wiadomość,
+  zegarek pyta „Nowy cel z telefonu. Otworzyć?”, a po potwierdzeniu apka startuje od razu z tym celem.
+  Proces w tle tylko pobiera tekst, a parsuje go dopiero apka (Edge ma w tle 32 KB).
+- **Glance** (fēnix, Edge 540/840/850/1040/1050, Venu X1): „NAWIGUJ DO” i ostatni cel.
+
+## Ekrany
+- **Lista**: najpierw ulubione (gwiazdka), potem ostatnie (pinezka, z odległością), na końcu „Zapisz to miejsce”
+  i „Kanał ntfy”. Działa **bez telefonu**. Ulubione nigdy nie wypadają z listy (limit to 40 miejsc).
+- **Cel**: kompas ze strzałką w stronę celu (kierunek z GPS i kompasu), odległość, nazwa i przycisk **NAWIGUJ**
+  (START albo dotknięcie). W dół, MENU albo przytrzymanie otwiera opcje: ulubione, zmiana nazwy (klawiatura Garmina),
+  współrzędne, usuń.
 
 Każdy cel, do którego nawigujesz, jest też w natywnym menu Garmina: Nawigacja → Zapisane lokalizacje.
 
@@ -26,19 +34,25 @@ Zapisz. Zegarek dostaje to przy synchronizacji ustawień, a jeśli apka jest otw
 
 ### B. Szybko, jednym „Udostępnij” (kanał ntfy)
 [ntfy.sh](https://ntfy.sh) to darmowy przekaźnik bez konta: telefon wrzuca link na kanał, a zegarek go odbiera.
-1. Wymyśl **długą losową nazwę kanału**, np. `nawi-k7x2q9m4w8`. Nazwa działa jak hasło: kto ją zna, widzi twoje cele.
+1. Wymyśl **długą losową nazwę kanału**, np. `nawi-r3t8w5zq1m`. Nazwa działa jak hasło: kto ją zna, widzi twoje cele.
    Wiadomości leżą na ntfy.sh do 12 h. Nazwy kanału nie wpisuj do repo.
 2. Wpisz ją w Connect IQ → Nawiguj do → Ustawienia → **Kanał ntfy**.
 3. Ustaw telefon:
 
-**iPhone: Skrót „Na Garmina”** (apka Skróty → +):
-1. W ustawieniach skrótu (ikona ⓘ) włącz „Pokaż w arkuszu udostępniania”. Typy wejścia: Adresy URL, Tekst, Lokalizacje, Mapy.
-2. Akcja **Pobierz adresy URL z danych wejściowych** (wejście: Dane wejściowe skrótu).
-3. Akcja **Rozwiń adres URL** (wejście: adresy URL z kroku 2). Rozwija skrócony link Google do wersji ze współrzędnymi.
-4. Akcja **Tekst**: `Dane wejściowe skrótu`, nowa linia, `Rozwinięty URL`.
-5. Akcja **Pobierz zawartość adresu URL**: adres `https://ntfy.sh/TWOJ-KANAL`, Metoda **POST**, Treść żądania **Plik**
-   → zmienna `Tekst`.
-6. Opcjonalnie: **Pokaż powiadomienie** „Wysłano na Garmina”.
+**iPhone: Skrót „Na Garmina”** (apka Skróty → +). Ta wersja jest sprawdzona na iPhonie 10.12.2026:
+```
+Dane wejściowe (Aplikacje i 18 innych) przyjmowane z  Arkusz udostępniania
+Pobierz adresy URL z  [Dane wejściowe skrótu]
+Rozwiń  [Adresy URL]
+Tekst   [Rozwinięty URL]  (opcjonalnie w nowej linii [Dane wejściowe skrótu])
+Pobierz zawartość  https://ntfy.sh/TWOJ-KANAL   (Metoda POST, Treść żądania: Plik → Tekst)
+```
+- „Pobierz adresy URL” jest konieczne, bo Apple Maps przekazuje tekst, a „Rozwiń” bez tego się wywala.
+- Zmienną wybiera się z paska nad klawiaturą albo w „Wybierz zmienną”, klikając kafelek akcji.
+- Google Maps po rozwinięciu daje link do strony zgody Google (`consent.google.com/…?continue=`).
+  Apka rozpakowuje go sama. Google podaje tam nazwę z adresem, ale bez współrzędnych, więc apka szuka adresu
+  w OpenStreetMap. Miejsca bez adresu, np. etykieta „Dom”, nie zadziałają: zapisz je na zegarku („Zapisz to miejsce”).
+- Apple Maps przy trasie wysyła `directions?destination=…&source=<twoja pozycja>`. Apka bierze cel, a start pomija.
 
 Użycie: w Google Maps, Apple Maps albo Waze wybierz miejsce → Udostępnij → **Na Garmina**. Na zegarku otwórz apkę: cel
 przychodzi od razu przy starcie albo po wejściu w „Odbierz z telefonu”.

@@ -4,5 +4,7 @@
         <property id="cel" type="string"></property>
         <property id="kanal" type="string"></property>
         <property id="serwer" type="string"></property>
+        <!-- ukryte (bez pola w ustawieniach): ostatnia wiadomosc z kanalu, dla procesu w tle -->
+        <property id="ost" type="string"></property>
     </properties>
 </resources>

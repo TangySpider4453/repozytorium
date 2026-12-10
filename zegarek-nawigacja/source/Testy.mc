@@ -1,4 +1,5 @@
 import Toybox.Lang;
+import Toybox.Math;
 import Toybox.Test;
 
 // Testy parsera celu (.\zbuduj.ps1 -Testy)
@@ -125,5 +126,31 @@ function testGoogleZgoda(log as Test.Logger) as Boolean {
     var a = Cel.parsuj("Stary Rynek
 https://maps.apple.com/place?coordinate=52.4064,16.9252&name=Stary%20Rynek");
     ok = TPom.blisko(a, 52.4064d, 16.9252d, log, "apple z tekstem") && ok;
+    return ok;
+}
+
+// Apple Maps "trasa": cel to destination (adres), nie source (moja pozycja)
+(:test)
+function testAppleTrasa(log as Test.Logger) as Boolean {
+    var c = Cel.parsuj("https://maps.apple.com/directions?destination=Jawornicka,%2060-161%20Pozna%C5%84,%20Polska&mode=driving&source=52.396959,16.753381");
+    var ok = true;
+    if (c == null || c["la"] != null || c["q"] == null || (c["q"] as String).find("Jawornicka") == null) {
+        log.error("apple trasa: " + c);
+        ok = false;
+    }
+    ok = TPom.nazwa(c, "Jawornicka", log, "apple trasa nazwa") && ok;
+    var d = Cel.parsuj("https://maps.apple.com/directions?destination=52.40,16.92&source=52.39,16.75");
+    ok = TPom.blisko(d, 52.40d, 16.92d, log, "apple trasa wsp") && ok;
+    var g = Cel.parsuj("https://www.google.com/maps/dir/?api=1&origin=52.39,16.75&destination=Rynek%2C+Pozna%C5%84");
+    if (g == null || g["la"] != null || g["q"] == null) {
+        log.error("google trasa: " + g);
+        ok = false;
+    }
+    // kierunek: na wschod = 90 st
+    var a = Cel.azymut(52.0d, 16.0d, 52.0d, 17.0d) * 180 / Math.PI;
+    if ((a - 90).abs() > 1) {
+        log.error("azymut " + a);
+        ok = false;
+    }
     return ok;
 }

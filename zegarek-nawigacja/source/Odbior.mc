@@ -37,10 +37,31 @@ class Odbior {
         if (k.length() == 0) {
             var z = Application.Storage.getValue("kanal");
             k = z instanceof String ? z as String : "";
+            if (k.length() > 0) {
+                ustawKanal(k);
+            }
         }
         // kanal moze byc wklejony jako pelny adres https://ntfy.sh/abc
         var i = Cel.ostatnie(k, "/");
         return i != null ? k.substring(i + 1, k.length()) : k;
+    }
+
+    // kanal wpisany na zegarku -> Properties (proces w tle czyta tylko Properties)
+    static function ustawKanal(k as String) as Void {
+        try {
+            Application.Properties.setValue("kanal", k);
+        } catch (e) {
+        }
+        Application.Storage.setValue("kanal", k);
+    }
+
+    // ostatnio przetworzona wiadomosc z kanalu: zeby proces w tle nie budzil apki drugi raz tym samym
+    static function zapamietaj(t as String) as Void {
+        Application.Storage.setValue("ntfyOst", t);
+        try {
+            Application.Properties.setValue("ost", Cel.skroc(t, 200));
+        } catch (e) {
+        }
     }
 
     static function serwer() as String {
@@ -89,8 +110,9 @@ class Odbior {
 
     function onKanal(kod as Number, dane as Dictionary or String or Null) as Void {
         trwa = false;
+        // 429 = chwilowy limit ntfy.sh: po cichu, nastepna proba za chwile
         if (kod != 200 || !(dane instanceof String)) {
-            _wynik.invoke(null, kod == 200 ? null : bladSieci(kod));
+            _wynik.invoke(null, (kod == 200 || kod == 429) ? null : bladSieci(kod));
             return;
         }
         var t = Cel.oczysc(dane as String);
@@ -98,7 +120,7 @@ class Odbior {
             _wynik.invoke(null, null);
             return;
         }
-        Application.Storage.setValue("ntfyOst", t);
+        zapamietaj(t);
         przetworz(t);
     }
 

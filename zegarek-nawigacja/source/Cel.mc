@@ -19,6 +19,8 @@ module Cel {
             return null;
         }
         t = rozpakuj(t);
+        // trasa: start (source/saddr/origin) to nie cel - wycinamy, zostaje destination
+        t = usunParametr(usunParametr(usunParametr(t, "source="), "saddr="), "origin=");
         var dek = odkoduj(t);
         var nazwa = nazwaZ(t, dek);
         var p = wspolrzedne(dek);
@@ -30,7 +32,7 @@ module Cel {
         }
         var q = zapytanie(t, dek);
         if (q != null) {
-            return {"q" => q, "n" => (nazwa != null ? nazwa : q)};
+            return {"q" => q, "n" => (nazwa != null ? nazwa : krotka(q as String))};
         }
         return null;
     }
@@ -60,6 +62,43 @@ module Cel {
             t = t.substring(0, start) + odkoduj(t.substring(j, e)) + t.substring(koniec, t.length());
         }
         return t;
+    }
+
+    // usuwa parametr klucz=wartosc (po ? albo &) z tekstu
+    function usunParametr(t as String, klucz as String) as String {
+        var od = 0;
+        while (od < t.length()) {
+            var f = t.substring(od, t.length()).find(klucz);
+            if (f == null) {
+                return t;
+            }
+            var i = od + f;
+            if (i > 0 && "?&".find(t.substring(i - 1, i)) != null) {
+                var e = i + klucz.length();
+                while (e < t.length() && "&#\n ".find(t.substring(e, e + 1)) == null) {
+                    e++;
+                }
+                t = t.substring(0, i) + t.substring(e, t.length());
+                od = i;
+            } else {
+                od = i + klucz.length();
+            }
+        }
+        return t;
+    }
+
+    // "Firma - opis, Ulica 1, Miasto" -> "Firma"
+    function krotka(n as String) as String {
+        var z = oczysc(n);
+        var c = z.find(",");
+        if (c != null && c >= 3) {
+            z = z.substring(0, c);
+        }
+        c = z.find(" - ");
+        if (c != null && c >= 3) {
+            z = z.substring(0, c);
+        }
+        return skroc(oczysc(z), 40);
     }
 
     // Kolejne zapytania do OSM: pelne, potem bez poczatkowych czlonow ("Firma, Ulica 1, Miasto" -> "Ulica 1, Miasto"),
@@ -300,16 +339,7 @@ module Cel {
         if (n == null) {
             return null;
         }
-        var z = oczysc(n as String);
-        var c = z.find(",");
-        if (c != null && c >= 3) {
-            z = z.substring(0, c);
-        }
-        c = z.find(" - ");
-        if (c != null && c >= 3) {
-            z = z.substring(0, c);
-        }
-        return skroc(oczysc(z), 40);
+        return krotka(n as String);
     }
 
     // do geokodera, gdy w tekscie nie ma wspolrzednych (np. skrocony link Google z nazwa i adresem w tresci)
@@ -492,7 +522,15 @@ module Cel {
         return -100;
     }
 
-    // ---------- odleglosc ----------
+    // ---------- odleglosc i kierunek ----------
+
+    // azymut z punktu 1 do 2 w radianach (0 = polnoc, zgodnie z zegarem)
+    function azymut(la1 as Double, lo1 as Double, la2 as Double, lo2 as Double) as Double {
+        var r = Math.PI / 180;
+        var y = Math.sin((lo2 - lo1) * r) * Math.cos(la2 * r);
+        var x = Math.cos(la1 * r) * Math.sin(la2 * r) - Math.sin(la1 * r) * Math.cos(la2 * r) * Math.cos((lo2 - lo1) * r);
+        return Math.atan2(y, x).toDouble();
+    }
 
     // metry po kole wielkim
     function dystans(la1 as Double, lo1 as Double, la2 as Double, lo2 as Double) as Double {
