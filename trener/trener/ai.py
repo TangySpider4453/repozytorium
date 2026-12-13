@@ -74,7 +74,8 @@ def zapytaj(prompt, schemat=None, model=None, effort="medium", limit_s=300, narz
                 f.write(dane)
         try:
             p = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=limit_s, cwd=kat,
-                               env={**os.environ, "HOME": os.environ.get("HOME", "/home/tonyg")})
+                               env={**{k: v for k, v in os.environ.items() if not k.startswith("INTERVALS_")},   # klucz intervals.icu nie trafia do Claude
+                                    "HOME": os.environ.get("HOME", "/home/tonyg")})
         except subprocess.TimeoutExpired as ex:
             raise BladAI(f"Claude nie odpowiedział w {limit_s} s") from ex
     try:

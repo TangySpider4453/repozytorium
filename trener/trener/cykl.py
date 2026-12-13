@@ -82,6 +82,12 @@ def cykl():
         dokoncz_czekajace()
     except Exception:
         log.exception("odłożony czat")
+    try:                                      # 0b) jazdy z MyWhoosh (przez intervals.icu) → Garmin, zanim sync je pobierze
+        from .mywhoosh import przenies
+        for x in przenies():
+            log.info("mywhoosh: %s", x)
+    except Exception:
+        log.exception("mywhoosh")
     try:
         w = sync()
     except BrakLogowania as ex:

@@ -1,4 +1,4 @@
-"""python -m trener <polecenie>: sync | historia | dzien RRRR-MM-DD | serwer | analiza [rano|tydzien] | plan | cykl | szybki | kod | token-zegarka | login"""
+"""python -m trener <polecenie>: sync | historia | dzien RRRR-MM-DD | serwer | analiza [rano|tydzien] | plan | cykl | szybki | kod | token-zegarka | login | mywhoosh"""
 import json
 import logging
 import sys
@@ -38,6 +38,9 @@ def main():
     elif a[0] == "login":
         from .garmin import zaloguj_interaktywnie
         zaloguj_interaktywnie()
+    elif a[0] == "mywhoosh":
+        from .mywhoosh import przenies
+        print("\n".join(przenies()) or "nic nowego z MyWhoosh")
     elif a[0] == "serwer":
         from .web import app
         app.run(host="127.0.0.1", port=8095, threaded=True)
