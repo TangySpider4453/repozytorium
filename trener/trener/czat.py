@@ -5,7 +5,7 @@ import logging
 import threading
 from datetime import datetime, timedelta
 
-from . import ai, baza, cel, config, kontekst, przebieg
+from . import ai, baza, cel, config, kontekst, przebieg, zestawienia
 
 log = logging.getLogger(__name__)
 
@@ -14,15 +14,30 @@ METRYKI = {"hrv": "HRV", "sen_h": "sen", "sen_wynik": "wynik snu", "tetno_spocz"
            "kroki": "kroki", "vo2_rower": "VO2max rower", "sen_gleboki_h": "sen głęboki", "sen_tetno": "tętno w nocy",
            "kcal_akt": "kcal aktywne"}
 
+ZAPYTANIE = {"type": "object", "properties": {
+        "parametr": {"type": "string", "description": "z listy PARAMETRY DO ZESTAWIEŃ albo surowy klucz Garmina"},
+        "sport": {"type": "string", "enum": list(zestawienia.SPORTY)},
+        "od": {"type": "string"}, "do": {"type": "string"},
+        "grupuj": {"type": "string", "enum": list(zestawienia.GRUPY)},
+        "funkcja": {"type": "string", "enum": list(zestawienia.FUNKCJE)},
+        "cwiczenie": {"type": "string", "description": "siłka: fragment nazwy ćwiczenia"},
+        "nazwa_zawiera": {"type": "string", "description": "tylko treningi z tym w nazwie (np. Push)"}},
+        "required": ["parametr"]}
+
 SCHEMAT = {"type": "object", "properties": {
     "odpowiedz": {"type": "string"},
     "potrzebne_dane": {"type": "object", "description": "gdy do odpowiedzi potrzebujesz szczegółów z historii",
                        "properties": {"od": {"type": "string"}, "do": {"type": "string"}}},
     "przebieg_id": {"type": "integer", "description": "id aktywności, której przebiegu (sekunda po sekundzie) potrzebujesz,"
                     " a nie ma go w kontekście — dostaniesz go w drugiej rundzie"},
+    "zestawienia": {"type": "array", "description": "zestawienia parametrów do policzenia z bazy (dostaniesz liczby w drugiej rundzie)",
+                    "items": ZAPYTANIE},
     "wykresy": {"type": "array", "description": "0–3 wykresy pod odpowiedzią", "items": {"type": "object", "properties": {
         "tytul": {"type": "string"},
-        "rodzaj": {"type": "string", "enum": ["trening", "dni"]},
+        "rodzaj": {"type": "string", "enum": ["trening", "dni", "zestawienie"]},
+        "zestawienie": ZAPYTANIE,
+        "postac": {"type": "string", "enum": ["linia", "slupki"], "description": "zestawienie: linia (zmiana w czasie) albo słupki (sumy, liczby)"},
+        "tabela": {"type": "boolean", "description": "zestawienie: tabela z wartościami pod wykresem"},
         "aktywnosc_id": {"type": "integer"},
         "kanaly": {"type": "array", "items": {"type": "string", "enum": ["tetno", "moc", "predkosc", "kadencja", "wysokosc"]}},
         "od_s": {"type": "number"}, "do_s": {"type": "number"},
@@ -75,6 +90,17 @@ INSTRUKCJA = """Rozmawiasz z Antkiem w apce Trener. Odpowiadaj konkretnie (zwykl
     w apce przełączyć na cały przebieg.
   • rodzaj "dni": metryki (np. hrv, sen_h, tetno_spocz), od/do RRRR-MM-DD, znaczniki [{dzien, tekst}].
   W tekście odwołuj się do wykresu („na wykresie widać…”). Nie wymyślaj aktywnosc_id — tylko id z kontekstu.
+- ZESTAWIENIA (masz pełne dane każdego treningu z całej historii): gdy Antek pyta, jak coś się zmieniało na
+  treningach (np. średnie tętno na rowerze, moc NP, ciężar w wyciskaniu, czas w strefie 2), o średnie/sumy z miesięcy,
+  tygodni albo lat, porównanie okresów, rekordy — NIE zgaduj z kontekstu. Pierwsza runda: podaj `zestawienia`
+  (parametr z listy PARAMETRY DO ZESTAWIEŃ, sport, od/do, grupuj: trening = każdy trening osobno, tydzien/miesiac/rok
+  = zgrupowane, funkcja: srednia/suma/max/min/liczba/mediana) i odpowiedz krótko „sprawdzam”. W drugiej rundzie
+  dostaniesz policzone liczby: skomentuj je jak trener (trend, najlepszy/najsłabszy okres, z czego to może wynikać,
+  co z tym zrobić) i dodaj wykres rodzaj "zestawienie" z TYM SAMYM zapytaniem (pole zestawienie), postac "linia"
+  dla zmian w czasie (średnie, moc, tętno), "slupki" dla sum i liczb (km, godziny, liczba treningów), tabela=true
+  gdy Antek prosi o liczby/średnie z okresów (np. 12 średnich miesięcznych) albo punktów jest ≤ 24. „Średnia z każdego
+  miesiąca” = grupuj miesiac, funkcja srednia, od = 12 miesięcy wstecz (pierwszy dzień miesiąca). Liczba treningów:
+  parametr czas_min, funkcja liczba. Wartości w tekście podawaj z jednostką; w tekście nie przepisuj całej tabeli.
 - Gdy pytanie dotyczy przebiegu treningu (tętno/moc w danym momencie, interwały, strzały mocy), a nie masz jego
   PRZEBIEGU w kontekście — podaj przebieg_id (id aktywności), odpowiedz krótko „sprawdzam”; dostaniesz przebieg.
 - Gdy pyta o konkretny okres z historii, a nie masz szczegółów — podaj potrzebne_dane {od, do} (RRRR-MM-DD), a
@@ -212,6 +238,17 @@ def _wykresy(db, w):
                 sr = (od + do) / 2
                 od, do = max(0, sr - 15), sr + 15
             x["od_s"], x["do_s"] = od, do
+        elif x.get("rodzaj") == "zestawienie":
+            z = x.get("zestawienie") or {}
+            if not z.get("parametr"):
+                continue
+            zw = zestawienia.policz(db, z)
+            if zw.get("blad"):
+                continue
+            x["dane"] = zestawienia.do_apki(zw)
+            x["postac"] = x.get("postac") if x.get("postac") in ("linia", "slupki") else (
+                "slupki" if zw["funkcja"] in ("suma", "liczba") and zw["grupuj"] != "trening" else "linia")
+            x["tabela"] = bool(x.get("tabela")) or len(zw["wiersze"]) <= 13 and zw["grupuj"] != "trening"
         elif x.get("rodzaj") == "dni":
             x["metryki"] = [k for k in x.get("metryki") or [] if k in METRYKI]
             if not x["metryki"]:
@@ -236,6 +273,10 @@ def _odpowiedz(db, tresc, analiza_id, aktywnosc_id=None, omow=False):
     ostatnie = db.execute("SELECT rodzaj, dzien, tytul FROM analizy ORDER BY id DESC LIMIT 5").fetchall()
     if ostatnie:
         cz.append("OSTATNIE ANALIZY: " + "; ".join(f"{r[1]} {r[0]}: {r[2]}" for r in ostatnie))
+    try:
+        cz.append(zestawienia.katalog(db))
+    except Exception:
+        log.exception("katalog zestawień")
     cz += [INSTRUKCJA] + ([OMOW] if omow else []) + ["ROZMOWA:\n" + historia_czatu(db)]
     prompt = "\n\n".join(cz)
     w = ai.zapytaj(prompt, SCHEMAT, effort="medium", czat=True)
@@ -247,8 +288,14 @@ def _odpowiedz(db, tresc, analiza_id, aktywnosc_id=None, omow=False):
         t = _trening_tekst(db, w["przebieg_id"])
         dod += f"\n\nTRENING {t}" if t else f"\n\n(brak aktywności o id {w['przebieg_id']})"
         aid = w["przebieg_id"] if t else aid
+    for z in (w.get("zestawienia") or [])[:6]:
+        try:
+            dod += "\n\nZESTAWIENIE " + json.dumps(z, ensure_ascii=False) + ":\n" + zestawienia.dla_ai(zestawienia.policz(db, z))
+        except Exception as ex:
+            log.exception("zestawienie %s", z)
+            dod += f"\n\nZESTAWIENIE {z}: błąd ({type(ex).__name__})"
     if dod:
-        w = ai.zapytaj(prompt + dod + "\n\nTeraz odpowiedz pełnie (bez potrzebne_dane i przebieg_id).", SCHEMAT, effort="medium", czat=True)
+        w = ai.zapytaj(prompt + dod + "\n\nTeraz odpowiedz pełnie (bez potrzebne_dane, przebieg_id i zestawienia).", SCHEMAT, effort="medium", czat=True)
     wykresy = _wykresy(db, w)
     akcje = []
     if w.get("ustawienia"):

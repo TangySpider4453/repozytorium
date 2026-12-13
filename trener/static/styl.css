@@ -467,3 +467,32 @@ body.ultra main, body.ultra nav, body.ultra .pisz, body.ultra header { text-shad
 .p-zd .p-min { width: 64px; height: 64px; display: block; }
 .p-x { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; padding: 0; border-radius: 50%; font-size: 11px; line-height: 22px;
   background: rgba(0,0,0,.7); color: #fff; border: 1px solid rgba(255,255,255,.3); min-height: 0; }
+
+/* czat: strzałka „na sam dół” (nad polem pisania) */
+.na-dol { position: fixed; right: 18px; bottom: calc(var(--nav-dol) + 72px + 66px); z-index: 30; width: 44px; height: 44px; padding: 0; border-radius: 50%;
+  display: grid; place-items: center; color: var(--tekst); background: var(--szklo); backdrop-filter: var(--rozmyj); -webkit-backdrop-filter: var(--rozmyj);
+  border: .5px solid var(--szklo-kr); box-shadow: var(--blask), 0 6px 20px rgba(0,0,0,.45);
+  opacity: 0; transform: translateY(10px) scale(.8); pointer-events: none; transition: opacity .2s, transform .3s var(--sprezyna), bottom .35s var(--sprezyna); }
+.na-dol.widac { opacity: 1; transform: none; pointer-events: auto; }
+body.pisze .na-dol { bottom: 74px; }
+
+/* czat: zestawienie parametru (kafle, wykres, tabela z paskami) */
+.zest-opis { margin: -2px 0 8px; }
+.zest-kafle { display: flex; gap: 6px; margin-bottom: 8px; }
+.zest-kafle > div { flex: 1; min-width: 0; padding: 7px 8px; border-radius: 12px; background: var(--karta2); }
+.zest-kafle span { display: block; font-size: 11px; color: var(--szary); }
+.zest-kafle b { font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.zest-kafle .gora, .zest-kafle .dol, .zest-tab .gora, .zest-tab .dol { color: var(--tekst2); }
+.zest-tab { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.zest-tab th { text-align: left; font-weight: 600; font-size: 11px; color: var(--szary); padding: 0 6px 6px; border-bottom: 1px solid var(--linia); }
+.zest-tab td { padding: 6px; border-bottom: 1px solid var(--linia); vertical-align: middle; white-space: nowrap; }
+.zest-tab td:first-child { white-space: normal; }
+.zest-tab td.zpas { position: relative; width: 48%; }
+.zest-tab td.zpas i { position: absolute; left: 6px; top: 6px; bottom: 6px; max-width: calc(100% - 12px); border-radius: 5px; opacity: .28; }
+.zest-tab td.zpas b { position: relative; padding-left: 6px; font-weight: 600; }
+.zest-tab tr.max td.zpas i { opacity: .55; }
+.zest-tab tr.max td:first-child::after { content: " 🏆"; }
+.zest-tab tr.min td:first-child { color: var(--tekst2); }
+.zest-tab tbody tr:last-child td { border-bottom: 0; }
+.zest-wiecej { margin-top: 6px; font-size: 13px; }
+.zest-wiecej summary { color: var(--akcent-t); cursor: pointer; }

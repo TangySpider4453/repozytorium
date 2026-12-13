@@ -166,3 +166,11 @@ def cykl():
         rekordy.odswiez_garmin(g, db)
     except Exception:
         log.exception("rekordy Garmina")
+    # 9) pełne archiwum treningów (szczegóły, przebieg, plik .fit) u siebie i na NAS-ie: porcja na cykl, od najnowszych
+    try:
+        from . import archiwum
+        n = archiwum.uzupelnij(g, ile=25)
+        if n:
+            log.info("archiwum: +%d", n)
+    except Exception:
+        log.exception("archiwum")

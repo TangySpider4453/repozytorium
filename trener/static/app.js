@@ -360,9 +360,54 @@ async function wykresCzatu(el, w, caly = false) {
         + `<a class="szary maly" href="#trening/${w.aktywnosc_id}">otwórz trening ›</a></div>`;
       const b = el.querySelector(".przel");
       if (b) b.onclick = () => { el.innerHTML = `<div class="szary">wykres…</div>`; wykresCzatu(el, w, !caly); };
-    } else el.innerHTML = await wykresDni(w);
+    } else if (w.rodzaj === "zestawienie") el.innerHTML = wykresZestawienia(w);
+    else el.innerHTML = await wykresDni(w);
     rysuj(el);
+    if (dolTrzyma()) SKR.scrollTo(0, SKR.scrollHeight);
   } catch (e) { if (!(e instanceof Anulowano)) el.innerHTML = `<div class="szary">Nie udało się pobrać wykresu (${esc(e.message)})</div>`; }
+}
+
+// zestawienie parametru w czasie (z czatu): wykres (linia + trend albo słupki) i tabela z paskami
+const NAZWY_GRUP = { trening: "każdy trening", dzien: "dni", tydzien: "tygodnie", miesiac: "miesiące", rok: "lata" };
+const NAZWY_FUNKCJI = { srednia: "średnia", suma: "suma", max: "max", min: "min", liczba: "liczba", mediana: "mediana" };
+const NAZWY_SPORTU = { rower: "🚴 rower", bieg: "🏃 bieg", silka: "🏋️ siłka", inne: "inne", wszystkie: "wszystkie sporty" };
+function wykresZestawienia(w) {
+  const d = w.dane;
+  if (!d || !(d.wiersze || []).length) return `<div class="szary">brak danych</div>`;
+  const dz = d.dz ?? 0, jedn = d.jednostka || "", wr = d.wiersze, n = wr.length;
+  const fmt = jedn === "min/km" ? (v => v == null ? "–" : `${Math.floor(v)}:${String(Math.round((v % 1) * 60) % 60).padStart(2, "0")}`) : (v => lb(v, dz));
+  const kolor = SPORT_KOLOR[d.sport] || KOLOR.niebieski, slupki = w.postac === "slupki";
+  const x = wr.map((_, i) => i), y = wr.map(r => r.y);
+  const etX = i => wr[i] ? wr[i].x : "", etDymek = i => wr[i] ? `${wr[i].x}${wr[i].nazwa ? " · " + wr[i].nazwa : ""}${wr[i].n > 1 ? " · " + wr[i].n + " tren." : ""}` : "";
+  const serie = [{ nazwa: d.etykieta, y, kolor, lacz: true }];
+  if (!slupki && d.trend && n >= 3) serie.push({ nazwa: "trend", kolor: kolor + "aa", przerywana: true, lacz: true,
+    y: x.map(i => +(d.trend.od + (d.trend.do - d.trend.od) * i / (n - 1)).toFixed(dz + 2)) });
+  const p = d.podsum, zm = d.trend ? d.trend.do - d.trend.od : null;
+  const strz = zm == null || Math.abs(zm) < Math.pow(10, -dz) ? "" : zm > 0 ? "▲" : "▼";
+  const opis = `${NAZWY_SPORTU[d.sport] || d.sport} · ${d.grupuj === "trening" ? "każdy trening" : `${NAZWY_FUNKCJI[d.funkcja]} · ${NAZWY_GRUP[d.grupuj]}`} · ${dataKr(d.od)} ${d.od.slice(0, 4)} – ${dataKr(d.do)} ${d.do.slice(0, 4)}`;
+  const kafle = `<div class="zest-kafle"><div><span>średnio</span><b>${fmt(p.srednia)}</b></div><div><span>min</span><b>${fmt(p.min)}</b></div>
+    <div><span>max</span><b>${fmt(p.max)}</b></div>${strz ? `<div><span>trend</span><b class="${zm > 0 ? "gora" : "dol"}">${strz} ${fmt(Math.abs(zm))}</b></div>` : ""}</div>`;
+  const dzOs = Math.max(...y.filter(v => v != null).map(Math.abs)) >= 100 ? 0 : dz;   // podziałki bez zbędnych miejsc po przecinku
+  const spec = slupki ? { typ: "slupki", x, serie: serie.slice(0, 1), jedn, dz: dzOs, h: 170, etX, etDymek }
+    : { typ: "linia", x, serie, jedn, dz, fmt, h: 170, etX, etDymek, etykietaKonca: false };
+  let tab = "";
+  if (w.tabela) {
+    const ys = y.filter(v => v != null), hi = Math.max(...ys.map(Math.abs), 1e-9);
+    const iMax = y.indexOf(p.max), iMin = y.indexOf(p.min);
+    const wiersz = (r, i) => {
+      const pop = i ? y[i - 1] : null, roz = r.y != null && pop != null ? r.y - pop : null;
+      return `<tr class="${i === iMax ? "max" : i === iMin ? "min" : ""}"><td>${esc(r.x)}${r.nazwa ? `<div class="szary maly">${esc(r.nazwa)}</div>` : ""}</td>
+        <td class="zpas"><i style="width:${r.y == null ? 0 : Math.max(2, Math.abs(r.y) / hi * 100).toFixed(1)}%;background:${kolor}"></i><b>${fmt(r.y)}</b></td>
+        ${d.grupuj !== "trening" ? `<td class="szary">${r.n}</td>` : ""}
+        <td class="${roz > 0 ? "gora" : roz < 0 ? "dol" : "szary"}">${roz == null ? "" : (roz > 0 ? "▲ " : roz < 0 ? "▼ " : "") + fmt(Math.abs(roz))}</td></tr>`;
+    };
+    const wiersze = wr.map(wiersz), dlugo = wiersze.length > 14;
+    tab = `<table class="zest-tab"><thead><tr><th>${d.grupuj === "trening" ? "trening" : { tydzien: "tydzień", miesiac: "miesiąc", rok: "rok", dzien: "dzień" }[d.grupuj]}</th>
+      <th>${esc(d.etykieta)}${jedn ? ` <span class="szary">${esc(jedn)}</span>` : ""}</th>${d.grupuj !== "trening" ? `<th class="szary">tren.</th>` : ""}<th>zmiana</th></tr></thead>
+      <tbody>${dlugo ? wiersze.slice(-12).join("") : wiersze.join("")}</tbody></table>`
+      + (dlugo ? `<details class="zest-wiecej"><summary>wszystkie (${wiersze.length})</summary><table class="zest-tab"><tbody>${wiersze.join("")}</tbody></table></details>` : "");
+  }
+  return `<div class="zest-opis szary maly">${esc(opis)}</div>${kafle}<div class="kanal">${wyk(spec)}</div>${legenda(serie)}${tab}`;
 }
 
 // znak serii w dymku i legendzie: gdy wykres ma linię przerywaną (średnia), znak to kreska w stylu linii, inaczej kwadracik koloru
@@ -973,19 +1018,37 @@ async function pokazCzat(analizaId) {
 let WYK_CZAT = [];
 // czat zawsze od samego dołu: przez 2 s po wejściu/wysłaniu każde urośnięcie czatu (wykresy, dymek) dociąga na dół,
 // chyba że sam przewiniesz palcem
+// (6 s: wykresy z Garmina potrafią dojść później; animacja przejścia zakładek też przewija na górę, więc po niej jeszcze raz)
 let dolStop = null;
+const dolTrzyma = () => !!dolStop;
 function trzymajDol() {
   dolStop?.();
   const el = $("#czat"); if (!el) return;
-  const dol = () => SKR.scrollTo(0, SKR.scrollHeight);
+  const dol = () => { if ($("#czat") === el) SKR.scrollTo(0, SKR.scrollHeight); };
   dol(); requestAnimationFrame(dol);
   const ro = "ResizeObserver" in window ? new ResizeObserver(dol) : null; ro?.observe(el);
   const t = setInterval(dol, 150);
+  anim.forEach(a => a.finished?.then(() => { if (dolStop === stop) dol(); }, () => {}));
   const stop = () => { ro?.disconnect(); clearInterval(t); clearTimeout(k); ["touchstart", "wheel"].forEach(z => SKR.removeEventListener(z, stop)); if (dolStop === stop) dolStop = null; };
-  const k = setTimeout(stop, 2000);
+  const k = setTimeout(stop, 6000);
   ["touchstart", "wheel"].forEach(z => SKR.addEventListener(z, stop, { passive: true, once: true }));
   dolStop = stop;
 }
+// strzałka „na sam dół”: widać ją w czacie, gdy jesteś wyżej niż ~1 ekran od końca
+function strzalkaDol() {
+  let b = $("#na-dol");
+  const czat = location.hash.startsWith("#czat") && $("#czat");
+  const daleko = SKR.scrollHeight - SKR.scrollTop - SKR.clientHeight > 220;
+  if (!b) {
+    if (!czat) return;
+    document.body.insertAdjacentHTML("beforeend", `<button id="na-dol" class="na-dol" type="button" aria-label="Przewiń na sam dół"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 5v13M6 12l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`);
+    b = $("#na-dol");
+    b.onclick = () => { SKR.scrollTo({ top: SKR.scrollHeight, behavior: "smooth" }); b.classList.remove("widac"); };
+  }
+  b.classList.toggle("widac", !!czat && daleko);
+}
+SKR.addEventListener("scroll", () => requestAnimationFrame(strzalkaDol), { passive: true });
+window.addEventListener("hashchange", () => setTimeout(strzalkaDol, 50));
 const msg = m => `<div class="msg ${m.kto}"${m.id ? ` data-id="${m.id}"` : ""}>${esc(m.tresc)}${m.akcje && m.akcje.length ? `<div class="akcje">${m.akcje.map(esc).join(" · ")}</div>` : ""}</div>` +
   (m.wykresy || []).map(w => { WYK_CZAT.push(w); return `<div class="msg-wyk">${w.tytul ? `<div class="msg-wyk-t">${esc(w.tytul)}</div>` : ""}<div class="wyk-czat" data-n="${WYK_CZAT.length - 1}"><div class="szary">wykres…</div></div></div>`; }).join("");
 async function wyslij(analizaId, dod = {}) {
