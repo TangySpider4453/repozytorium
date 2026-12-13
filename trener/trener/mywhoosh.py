@@ -5,9 +5,15 @@ trener-cykl dostaje go przez EnvironmentFile, nigdy w repo ani w logach).
 Co cykl (15 min): nowe aktywności MyWhoosh z intervals.icu (ostatnie 10 dni) → oryginalny plik FIT → urządzenie
 podmienione na Edge 1050 (liczy się do statusu treningowego) → upload do Garmina → nazwa „MyWhoosh: …” →
 kopia MyWhoosh w intervals.icu usuwana (Garmin i tak ją tam przyśle, więc zostaje jedna). Gdy Garmin już ma jazdę
-w tym samym czasie (np. nagraną też na Edge), nic nie wrzuca, tylko usuwa kopię MyWhoosh. Stan w kv `mywhoosh`."""
+w tym samym czasie (np. nagraną też na Edge), nic nie wrzuca, tylko usuwa kopię MyWhoosh. Stan w kv `mywhoosh`.
+
+W drugą stronę (`wyslij_plan`): treningi rowerowe z planu Trenera (dziś + 14 dni) → kalendarz intervals.icu jako
+WORKOUT z plikiem .zwo (external_id `trener-<id planu>`); intervals.icu sam wysyła je do MyWhoosh. Zmienione
+nadpisuje, usunięte z planu kasuje. W intervals.icu „Upload planned workouts” do Garmina ma być WYŁĄCZONE (Trener
+sam wysyła treningi na zegarek, inaczej byłyby dwa). Stan w kv `mywhoosh_plan`."""
 import base64
 import gzip
+import hashlib
 import json
 import logging
 import os
@@ -16,7 +22,7 @@ import urllib.error
 import urllib.request
 from datetime import date, datetime, timedelta
 
-from . import baza, fit_urzadzenie
+from . import baza, cel, fit_urzadzenie, zwo
 from .garmin import polacz, wywolaj
 
 log = logging.getLogger(__name__)
@@ -29,10 +35,12 @@ def skonfigurowany():
     return bool(os.environ.get("INTERVALS_API_KEY"))
 
 
-def _zapytanie(metoda, sciezka, surowe=False):
+def _zapytanie(metoda, sciezka, surowe=False, cialo=None):
     klucz = base64.b64encode(f"API_KEY:{os.environ['INTERVALS_API_KEY']}".encode()).decode()
-    req = urllib.request.Request(API + sciezka, method=metoda,
-                                 headers={"Authorization": f"Basic {klucz}", "User-Agent": "trener-raspberry"})
+    nagl = {"Authorization": f"Basic {klucz}", "User-Agent": "trener-raspberry"}
+    if cialo is not None:
+        cialo, nagl["Content-Type"] = json.dumps(cialo, ensure_ascii=False).encode(), "application/json"
+    req = urllib.request.Request(API + sciezka, method=metoda, data=cialo, headers=nagl)
     with urllib.request.urlopen(req, timeout=60) as r:
         d = r.read()
     return d if surowe else (json.loads(d) if d else None)
@@ -131,4 +139,44 @@ def przenies(dni=10):
             log.exception("mywhoosh %s", aid)
         finally:
             baza.ustaw_kv(db, "mywhoosh", stan)
+    return wyn
+
+
+def wyslij_plan(dni=14):
+    """plan rowerowy Trenera → kalendarz intervals.icu (→ MyWhoosh). -> lista zmian"""
+    if not skonfigurowany():
+        return []
+    db = baza.polacz()
+    stan = baza.kv(db, "mywhoosh_plan", {})            # external_id -> skrót wysłanej treści
+    dzis = date.today()
+    rows = db.execute("SELECT * FROM plan WHERE sport='rower' AND dzien BETWEEN ? AND ? "
+                      "AND stan NOT IN ('usuniety','do_usuniecia','zdjety') ORDER BY dzien, id",
+                      (dzis.isoformat(), (dzis + timedelta(days=dni)).isoformat())).fetchall()
+    ftp = cel.ftp(db)
+    teraz, nowe = {}, []
+    for r in rows:
+        t = dict(r)
+        t["kroki"] = json.loads(t["kroki"] or "[]")
+        ev = {"category": "WORKOUT", "type": "Ride", "start_date_local": f"{t['dzien']}T00:00:00",
+              "name": t["tytul"], "description": t.get("opis") or "", "external_id": f"trener-{t['id']}",
+              "filename": f"trener-{t['id']}.zwo", "file_contents": zwo.buduj(t, ftp)}
+        skrot = hashlib.sha1(json.dumps(ev, sort_keys=True).encode()).hexdigest()[:16]
+        teraz[ev["external_id"]] = skrot
+        if stan.get(ev["external_id"]) != skrot:
+            nowe.append(ev)
+    wyn = []
+    if nowe:
+        _zapytanie("POST", "/athlete/0/events/bulk?upsert=true", cialo=nowe)
+        wyn += [f"+ {e['start_date_local'][:10]} {e['name']}" for e in nowe]
+    # usunięte z planu (tylko przyszłe; przeszłe zostają w kalendarzu jako historia)
+    stare = [k for k in stan if k not in teraz and k.startswith("trener-")]
+    do_usun = []
+    for k in stare:
+        r = db.execute("SELECT dzien, stan FROM plan WHERE id=?", (int(k.split("-")[1]),)).fetchone()
+        if r and r["dzien"] >= dzis.isoformat():
+            do_usun.append(k)
+    if do_usun:
+        _zapytanie("PUT", "/athlete/0/events/bulk-delete", cialo=[{"external_id": k} for k in do_usun])
+        wyn += [f"− {k}" for k in do_usun]
+    baza.ustaw_kv(db, "mywhoosh_plan", teraz)
     return wyn

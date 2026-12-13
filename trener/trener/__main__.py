@@ -39,8 +39,9 @@ def main():
         from .garmin import zaloguj_interaktywnie
         zaloguj_interaktywnie()
     elif a[0] == "mywhoosh":
-        from .mywhoosh import przenies
+        from .mywhoosh import przenies, wyslij_plan
         print("\n".join(przenies()) or "nic nowego z MyWhoosh")
+        print("\n".join(wyslij_plan()) or "plan w intervals.icu aktualny")
     elif a[0] == "serwer":
         from .web import app
         app.run(host="127.0.0.1", port=8095, threaded=True)

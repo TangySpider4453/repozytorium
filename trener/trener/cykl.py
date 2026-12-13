@@ -172,6 +172,13 @@ def cykl():
         rekordy.odswiez_garmin(g, db)
     except Exception:
         log.exception("rekordy Garmina")
+    # 8b) plan rowerowy → kalendarz intervals.icu → MyWhoosh
+    try:
+        from .mywhoosh import wyslij_plan
+        for x in wyslij_plan():
+            log.info("mywhoosh plan: %s", x)
+    except Exception:
+        log.exception("mywhoosh plan")
     # 9) pełne archiwum treningów (szczegóły, przebieg, plik .fit) u siebie i na NAS-ie: porcja na cykl, od najnowszych
     try:
         from . import archiwum
