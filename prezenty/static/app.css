@@ -781,3 +781,141 @@ body:has(.otwieranie) .zegar, body:has(#okno:not(.ukryte)) .zegar { display: non
 .tacka .t-gw.gotowa { opacity: 1; filter: none; animation: gwBije 1s ease-in-out infinite; }
 .tacka .uzyta { visibility: hidden; }
 .zab-kakao.skonczona .zab-scena { height: 292px; transition: height .4s; }
+
+/* 🎨 sweterek */
+.zab-sweterek .zab-scena { text-align: center; }
+.swe { width: min(100%, 290px); display: block; margin: 0 auto; overflow: visible; }
+.swe-cz { fill: #fff; fill-opacity: .1; stroke: rgba(255, 255, 255, .75); stroke-width: 1.6; stroke-linejoin: round; cursor: pointer; transition: fill .25s; }
+.swe-cz.ma { fill-opacity: 1; }
+.swe-wzor text { font-size: 10px; fill: #fff; opacity: 0; text-anchor: middle; pointer-events: none; transition: opacity .5s; }
+.gotowy .swe-wzor text { opacity: .9; }
+.gotowy .swe { animation: sweTul 1.6s ease-in-out infinite alternate; transform-origin: 50% 10%; }
+@keyframes sweTul { from { rotate: -3deg; } to { rotate: 3deg; } }
+.swe-paleta { display: flex; justify-content: center; gap: 9px; margin-top: 12px; flex-wrap: wrap; }
+.swe-paleta button { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .25); background: var(--k); cursor: pointer; transition: transform .15s; }
+.swe-paleta button.wyb { border-color: #fff; transform: scale(1.18); box-shadow: 0 0 0 3px rgba(255, 255, 255, .2); }
+.zab-sweterek.skonczona .swe-paleta { display: none; }
+
+/* 🧩 puzzle */
+.puz { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; width: min(100%, 320px); aspect-ratio: 1; margin: 0 auto; border-radius: 16px; overflow: hidden;
+  background: rgba(255, 255, 255, .1); transition: gap .5s; }
+.puz-k { border: 0; padding: 0; background: rgba(255, 255, 255, .08) no-repeat; cursor: pointer; position: relative; }
+.puz-k.wyb { outline: 3px solid #e9c47d; outline-offset: -3px; z-index: 1; }
+.puz-k.dobrze::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 2px rgba(140, 230, 160, .55); }
+.puz.ulozone { gap: 0; box-shadow: 0 0 30px rgba(255, 143, 177, .45); }
+.puz.ulozone .puz-k::after { display: none; }
+
+/* 🍪 pierniczki */
+.zab-pierniczki .zab-scena { min-height: 300px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.pier-skl { display: flex; gap: 8px; justify-content: center; }
+.pier-skl button { font-size: 30px; width: 52px; height: 52px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, .2); background: rgba(255, 255, 255, .1); cursor: pointer; }
+.pier-skl button.uzyty { pointer-events: none; }
+.pier-miska { position: relative; font-size: 110px; line-height: 1; cursor: pointer; user-select: none; }
+.pier-ciasto { position: absolute; z-index: 1; left: 50%; top: 40%; width: 0; height: 0; border-radius: 50%; background: #b77a45; transform: translateX(-50%); transition: .4s; }
+.pier-miska.p1 .pier-ciasto { width: 30px; height: 12px; } .pier-miska.p2 .pier-ciasto { width: 54px; height: 18px; } .pier-miska.p3 .pier-ciasto { width: 76px; height: 24px; }
+.pier-piec, .pier-blacha { display: none; }
+.faza2 .pier-skl, .faza2 .pier-miska, .faza3 .pier-skl, .faza3 .pier-miska, .faza3 .pier-piec { display: none; }
+.faza2 .pier-piec { display: block; position: relative; width: 210px; height: 170px; margin-top: 30px; border-radius: 18px; background: linear-gradient(#e4e4e8, #b9b9c2);
+  box-shadow: inset 0 -8px 0 rgba(0, 0, 0, .15); animation: sweTul .15s infinite alternate; }
+.pier-okno { position: absolute; left: 22px; right: 22px; top: 28px; bottom: 30px; border-radius: 10px; background: #1b1b22; overflow: hidden; }
+.pier-okno i { position: absolute; inset: 0; background: radial-gradient(circle at 50% 120%, #ff9a3c, #c2410c 45%, transparent 75%); animation: pierZar .6s infinite alternate; }
+@keyframes pierZar { from { opacity: .6; } to { opacity: 1; } }
+.pier-czas { position: absolute; left: 0; right: 0; top: 6px; text-align: center; font-weight: 700; color: #333; font-size: 14px; }
+.faza3 .pier-blacha { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 18px 12px; margin-top: 20px; border-radius: 14px;
+  background: linear-gradient(#a7a7b2, #7d7d88); max-width: 320px; }
+.pier { width: 60px; height: 54px; position: relative; cursor: pointer; display: grid; place-items: center; animation: pierWjazd .5s both calc(var(--i) * .08s) cubic-bezier(.3, 1.3, .5, 1); }
+.pier svg { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .3)); }
+.pier svg path { fill: #b8773f; }
+.pier svg .luk { fill: none; stroke: #fff; stroke-width: 2.6; stroke-dasharray: 4 3; stroke-linecap: round; opacity: 0; transition: opacity .3s; }
+.pier.lukier svg .luk { opacity: 1; }
+.pier b { position: relative; top: -2px; color: #fff; opacity: 0; font-family: "Caveat", cursive; font-size: 26px; text-shadow: 0 0 2px #fff; }
+.pier.lukier b { opacity: 1; }
+@keyframes pierWjazd { from { transform: translateY(-30px) scale(.4); opacity: 0; } }
+
+/* 🫙 słoik */
+.zab-sloik .zab-scena { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.sl-sloik { position: relative; width: 170px; height: 210px; cursor: pointer; user-select: none; }
+.sl-wieko { position: absolute; left: 22px; right: 22px; top: 0; height: 22px; border-radius: 6px; background: repeating-linear-gradient(90deg, #d62839 0 12px, #fff 12px 22px); z-index: 2; }
+.sl-szklo { position: absolute; left: 6px; right: 6px; top: 18px; bottom: 0; border-radius: 26px 26px 34px 34px; overflow: hidden;
+  background: linear-gradient(100deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, .06) 30%, rgba(255, 255, 255, .12) 70%, rgba(255, 255, 255, .3));
+  border: 2px solid rgba(255, 255, 255, .45); }
+.sl-k { position: absolute; width: 38px; height: 22px; border-radius: 3px; background: var(--k); box-shadow: 0 2px 3px rgba(0, 0, 0, .2); }
+.sl-etyk { position: absolute; left: 50%; top: 55%; transform: translate(-50%, -50%) rotate(-4deg); padding: 6px 12px; border-radius: 6px; background: #fff8e7; color: #6b4423;
+  font-family: "Caveat", cursive; font-size: 22px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); }
+.sl-karta { position: relative; width: min(100%, 320px); padding: 18px 18px 12px; border-radius: 6px; background: var(--k, #ffd1dc); color: #3b2a2a; text-align: center;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .3); rotate: -1.5deg; }
+.sl-karta p { margin: 0; font-family: "Caveat", cursive; font-size: 25px; line-height: 1.2; }
+.sl-karta small { display: block; margin-top: 8px; opacity: .55; }
+
+/* 🔮 kula śnieżna */
+.kula { position: relative; width: 250px; height: 290px; margin: 0 auto; cursor: grab; touch-action: none; user-select: none; }
+.kula-szklo { position: absolute; left: 5px; top: 0; width: 240px; height: 240px; border-radius: 50%; overflow: hidden;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, .35), transparent 30%), linear-gradient(#173a6b, #2c5d9b 70%, #e6f0fa 70.5%);
+  box-shadow: inset 0 0 30px rgba(255, 255, 255, .35), 0 0 0 3px rgba(255, 255, 255, .3); }
+.kula-swiat { position: absolute; left: 0; right: 0; bottom: 26%; text-align: center; }
+.kula-dom { font-size: 58px; } .kula-ch { position: absolute; left: 30px; bottom: 0; font-size: 46px; } .kula-ch.c2 { left: auto; right: 34px; font-size: 38px; }
+.kula-para { position: absolute; left: 50%; bottom: -26px; transform: translateX(-50%); font-size: 26px; white-space: nowrap; }
+.kula-para span { font-size: 16px; vertical-align: 12px; }
+.kula-p { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #fff; box-shadow: 0 0 3px #fff; }
+.kula-napis { position: absolute; left: 0; right: 0; top: 18%; text-align: center; font-family: "Caveat", cursive; font-size: 34px; color: #fff;
+  text-shadow: 0 0 10px rgba(255, 255, 255, .9), 0 0 20px #ff9ec4; opacity: 0; transform: scale(.7); transition: 1.4s cubic-bezier(.2, .8, .3, 1); }
+.kula.napis .kula-napis { opacity: 1; transform: none; }
+.kula-pod { position: absolute; left: 30px; right: 30px; bottom: 0; height: 66px; border-radius: 12px 12px 22px 22px; background: linear-gradient(#8a5a33, #5c3a1e);
+  box-shadow: inset 0 6px 0 rgba(255, 255, 255, .15); }
+
+/* 🎡 koło randek */
+.zab-kolo .zab-scena { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.kolo { position: relative; width: min(100%, 280px); aspect-ratio: 1; }
+.kolo-tar { width: 100%; height: 100%; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .35)); }
+.kolo-tar path { stroke: rgba(0, 0, 0, .25); stroke-width: 1; }
+.kolo-tar text { font-size: 22px; }
+.kolo-os { fill: #fff; stroke: #e9c47d; stroke-width: 4; }
+.kolo-wsk { position: absolute; left: 50%; top: -8px; margin-left: -13px; z-index: 1; border: 13px solid transparent; border-bottom: 0; border-top: 26px solid #fff;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .4)); }
+.kolo-bon { padding: 14px 20px; border-radius: 14px; background: #fff8e7; color: #6b2a2a; text-align: center; border: 2px dashed #d62839; }
+.kolo-bon small { display: block; opacity: .7; } .kolo-bon b { font-size: 21px; }
+
+/* 🧦 skarpety */
+.kom { position: relative; width: min(100%, 320px); height: 230px; margin: 0 auto; border-radius: 10px 10px 0 0;
+  background: repeating-linear-gradient(0deg, #9b4a35 0 18px, #7e3a28 18px 20px), #9b4a35; box-shadow: inset 0 0 0 3px rgba(0, 0, 0, .15); }
+.kom-polka { position: absolute; left: -10px; right: -10px; top: 0; height: 22px; border-radius: 6px; background: #5c3a1e; display: flex; justify-content: space-around; z-index: 2; }
+.kom-otwor { position: absolute; left: 22%; right: 22%; bottom: 0; height: 110px; border-radius: 60px 60px 0 0; background: #1b0f0a; display: grid; place-items: end center; overflow: hidden; }
+.kom-ogien { font-size: 54px; margin-bottom: -6px; animation: pierZar .4s infinite alternate; font-style: normal; }
+.skar { position: relative; width: 58px; height: 100px; margin-top: 14px; border: 0; padding: 0; background: none; cursor: pointer; transform-origin: 50% 0;
+  animation: skarBuj 2.4s ease-in-out infinite alternate var(--d); }
+@keyframes skarBuj { from { rotate: -3deg; } to { rotate: 3deg; } }
+.skar-gora { position: absolute; left: 8px; top: 0; width: 38px; height: 18px; border-radius: 5px; background: #f4f1ea; z-index: 1; }
+.skar-but { position: absolute; left: 10px; top: 14px; width: 34px; height: 62px; background: var(--k); border-radius: 0 0 6px 6px; }
+.skar-but::after { content: ""; position: absolute; left: 0; bottom: -14px; width: 52px; height: 28px; border-radius: 0 20px 20px 14px; background: var(--k); }
+.skar.pusta { opacity: .55; }
+.skar-co { display: grid; gap: 10px; margin-top: 14px; }
+.skar-rzecz { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; background: rgba(255, 255, 255, .1); }
+.skar-rzecz span { font-size: 34px; } .skar-rzecz p { text-align: left; margin: 0; font-size: 16px; line-height: 1.35; }
+
+/* ❓ quiz */
+.quiz { text-align: center; }
+.quiz-nr { opacity: .6; }
+.quiz-p { font-size: 20px; font-weight: 700; margin: 6px 0 14px; }
+.quiz-o { display: grid; gap: 9px; }
+.quiz-b.zle { opacity: .45; } .quiz-b.dobrze { background: #2aa15e; color: #fff; }
+.quiz-kom { min-height: 24px; margin: 12px 0 0; font-size: 16px; }
+
+/* 🔔 dzwonki */
+.dzw { display: flex; justify-content: center; gap: 6px; align-items: flex-start; padding-top: 6px; }
+.dzw-b { width: 58px; height: 92px; padding: 0; border: 0; border-radius: 16px; cursor: pointer; margin-top: var(--h); position: relative;
+  background: linear-gradient(var(--k), color-mix(in srgb, var(--k) 60%, #000)); box-shadow: 0 4px 0 rgba(0, 0, 0, .25); }
+.dzw-b span { display: block; font-size: 34px; transform-origin: 50% 10%; }
+.dzw-b:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .25); }
+.dzw-b.nast { box-shadow: 0 4px 0 rgba(0, 0, 0, .25), 0 0 0 3px #fff, 0 0 22px 4px var(--k); animation: dzwNast .8s ease-in-out infinite alternate; }
+@keyframes dzwNast { to { filter: brightness(1.3); } }
+.dzw-pasek { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .12); margin: 0 6px 14px; overflow: hidden; }
+.dzw-pasek i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #e9c47d, #ff8fb1); transition: width .3s; }
+
+/* 🤍 opłatek */
+.opl { position: relative; width: min(100%, 300px); height: 150px; margin: 10px auto 4px; cursor: pointer; }
+.opl.zjedzony { display: none; }
+.opl-k { position: absolute; inset: 0; background:
+    radial-gradient(circle at 50% 50%, transparent 30px, rgba(0, 0, 0, .05) 31px 33px, transparent 34px),
+    repeating-linear-gradient(45deg, rgba(0, 0, 0, .04) 0 2px, transparent 2px 9px), #fbf8ef;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .25)); }
+.opl-zyc { text-align: left; margin: 10px 0 0; padding-left: 26px; display: grid; gap: 8px; font-size: 17px; line-height: 1.4; }

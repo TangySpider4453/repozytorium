@@ -528,7 +528,7 @@ function ustawList(d, nr) {
   };
 }
 
-// ---------------------------------------------------------------- zabawy dnia: pole `zabawa` (balwan | memory | kakao | gwiazdy | choinka) + `zabawa_napis` na koniec
+// ---------------------------------------------------------------- zabawy dnia: pole `zabawa` (balwan | memory | kakao | gwiazdy | choinka | sweterek | puzzle | pierniczki | sloik | kula | kolo | skarpety | quiz | dzwonki | oplatek) + `zabawa_napis` na koniec
 const ZABAWY = {};
 const doKarty = el => {                                  // przewija tylko kartę okienka, żeby było widać el
   const karta = $(".okno-karta"), r = el.getBoundingClientRect(), kr = karta.getBoundingClientRect();
@@ -543,7 +543,7 @@ function ustawZabawe(d, nr) {
   if (!gra) return;
   const tok = w._tok, klucz = `zabawa_${S.adwent.rok}_${nr}`, napis = w.querySelector(".zab-napis"), hint = w.querySelector(".zab-hint");
   gra({
-    d, scena: w.querySelector(".zab-scena"),
+    d, nr, scena: w.querySelector(".zab-scena"),
     zywa: () => w._tok === tok,
     hint: t => { hint.textContent = t; },
     gotowe: !S.test && !S.podglad && !!localStorage.getItem(klucz),   // już raz skończona: od razu stan końcowy
@@ -808,6 +808,388 @@ ZABAWY.choinka = z => {
     await czekaj(1600); if (!z.zywa()) return;
     z.hint("");
     z.koniec(["#d62839", "#e9c47d", "#2aa15e", "#ffffff", "#ff8fb1"]);
+  };
+};
+
+// lista z `zabawa_lista` (linia = pozycja), „emoji reszta” rozbite na {e, t}
+const zabLista = (d, dom) => String(d.zabawa_lista || dom || "").split("\n").map(l => l.trim()).filter(Boolean);
+const zabEmoji = l => { const [e, ...r] = l.split(" "); return { e, t: r.join(" ") }; };
+const zabPop = (el, ms = 450) => el.animate([{ transform: "scale(0)", opacity: 0 }, { transform: "scale(1.15)", opacity: 1, offset: .6 }, { transform: "none", opacity: 1 }],
+  { duration: ms, easing: "cubic-bezier(.3,1.2,.5,1)" });
+
+// 🎨 sweterek: wybierz kolor i stukaj w części swetra
+ZABAWY.sweterek = z => {
+  const KOL = ["#d62839", "#2aa15e", "#f4f1ea", "#e9c47d", "#ff8fb1", "#4f8ff7", "#6b4423"];
+  const CZ = [                                               // [ścieżka, kolor na „gotowe”]
+    ["M62 60 Q100 74 138 60 L150 70 L150 196 L50 196 L50 70Z", 0],                // korpus
+    ["M50 70 L18 150 L36 158 L52 120Z", 0], ["M150 70 L182 150 L164 158 L148 120Z", 0],   // rękawy
+    ["M18 150 L36 158 L31 171 L12 163Z", 2], ["M182 150 L164 158 L169 171 L188 163Z", 2], // mankiety
+    ["M62 60 Q100 74 138 60 L128 52 Q100 63 72 52Z", 2],                           // kołnierz
+    ["M50 184 L150 184 L150 200 L50 200Z", 2],                                     // ściągacz
+    ["M50 100 L150 100 L150 112 L50 112Z", 3],                                     // pasek
+    ["M100 168 C70 148 66 128 82 122 C91 119 98 124 100 132 C102 124 109 119 118 122 C134 128 130 148 100 168Z", 4],   // serce
+  ];
+  z.scena.innerHTML = `<svg class="swe" viewBox="0 0 200 210" aria-hidden="true">${CZ.map(([d], i) => `<path class="swe-cz" data-i="${i}" d="${d}"/>`).join("")}
+      <g class="swe-wzor">${[60, 80, 100, 120, 140].map(x => `<text x="${x}" y="95">❄</text>`).join("")}</g></svg>
+    <div class="swe-paleta">${KOL.map((k, i) => `<button type="button" data-k="${i}" style="--k:${k}" aria-label="Kolor"></button>`).join("")}</div>`;
+  const cz = [...z.scena.querySelectorAll(".swe-cz")], pal = [...z.scena.querySelectorAll(".swe-paleta button")];
+  let kol = 0;
+  const wybierz = i => { kol = i; pal.forEach((b, j) => b.classList.toggle("wyb", j === i)); };
+  wybierz(0);
+  if (z.gotowe) { cz.forEach((c, i) => { c.style.fill = KOL[CZ[i][1]]; c.classList.add("ma"); }); z.scena.classList.add("gotowy"); return z.koniec(null, true); }
+  z.hint("Wybierz kolor i stukaj w sweterek 🎨");
+  pal.forEach((b, i) => b.onclick = () => { wybierz(i); navigator.vibrate?.(5); });
+  let po = false;
+  cz.forEach(c => c.onclick = async () => {
+    if (po) return;
+    c.style.fill = KOL[kol]; c.classList.add("ma"); navigator.vibrate?.(8);
+    c.animate([{ opacity: .4 }, { opacity: 1 }], { duration: 300 });
+    const ile = cz.filter(x => x.classList.contains("ma")).length;
+    if (ile < cz.length) { z.hint(`Pokolorowane: ${ile}/${cz.length} 🖌️ (możesz poprawiać)`); return; }
+    po = true; z.hint("Gotowe? Jeszcze chwilka… 🧶");
+    await czekaj(900); if (!z.zywa()) return;
+    z.scena.classList.add("gotowy"); z.hint("Najładniejszy sweterek świata 🧶");
+    await czekaj(1300); if (!z.zywa()) return;
+    z.koniec(KOL.slice(0, 5));
+  });
+};
+
+// 🧩 puzzle 3×3 ze zdjęcia `zabawa_obraz`: stuknij dwa kafelki, zamienią się miejscami
+ZABAWY.puzzle = z => {
+  const N = 3, src = "/pliki/" + encodeURIComponent(z.d.zabawa_obraz || "");
+  z.scena.innerHTML = `<div class="puz">${Array.from({ length: N * N }, (_, i) => `<button type="button" class="puz-k" data-i="${i}"></button>`).join("")}</div>`;
+  const puz = z.scena.querySelector(".puz"), kaf = [...puz.children];
+  let uklad = [...kaf.keys()];                               // uklad[miejsce] = numer kawałka
+  if (!z.gotowe) do { for (let i = uklad.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [uklad[i], uklad[j]] = [uklad[j], uklad[i]]; } }
+    while (uklad.filter((k, i) => k === i).length > 2);
+  const img = new Image();
+  const rysuj = () => {
+    const T = puz.clientWidth / N, sk = Math.max(N * T / img.naturalWidth, N * T / img.naturalHeight);
+    const W = img.naturalWidth * sk, H = img.naturalHeight * sk, ox = (W - N * T) / 2, oy = (H - N * T) / 2;
+    kaf.forEach((b, m) => {
+      const k = uklad[m];
+      b.style.backgroundImage = `url("${src}")`; b.style.backgroundSize = `${W}px ${H}px`;
+      b.style.backgroundPosition = `${-(k % N) * T - ox}px ${-(k / N | 0) * T - oy}px`;
+      b.classList.toggle("dobrze", k === m);
+    });
+  };
+  img.onload = () => { if (z.zywa()) rysuj(); };
+  img.src = src;
+  if (z.gotowe) { puz.classList.add("ulozone"); return z.koniec(null, true); }
+  z.hint("Stuknij dwa kafelki, żeby je zamienić 🧩");
+  let wyb = null, ruchy = 0, po = false;
+  kaf.forEach((b, m) => b.onclick = async () => {
+    if (po) return;
+    if (wyb === null) { wyb = m; b.classList.add("wyb"); navigator.vibrate?.(5); return; }
+    kaf[wyb].classList.remove("wyb");
+    if (wyb === m) { wyb = null; return; }
+    [uklad[wyb], uklad[m]] = [uklad[m], uklad[wyb]];
+    [kaf[wyb], b].forEach(x => x.animate([{ transform: "scale(.85)" }, { transform: "none" }], { duration: 250, easing: "ease-out" }));
+    wyb = null; ruchy++; navigator.vibrate?.(10);
+    rysuj();
+    const ok = uklad.filter((k, i) => k === i).length;
+    if (ok < N * N) { z.hint(`Na miejscu: ${ok}/${N * N} 🧩`); return; }
+    po = true; z.hint("");
+    await czekaj(300); if (!z.zywa()) return;
+    puz.classList.add("ulozone"); navigator.vibrate?.([20, 40, 20]);
+    z.hint(`Ułożone w ${ruchy} ${odmiana(ruchy, "ruchu", "ruchach", "ruchach")}! 📸`);
+    await czekaj(1200); if (!z.zywa()) return;
+    z.koniec(["#ff8fb1", "#ffffff", "#e9c47d", "#ffd1dc", "#c8102e"]);
+  });
+  addEventListener("resize", () => { if (z.zywa() && img.complete) rysuj(); });
+};
+
+// 🍪 pierniczki: składniki do miski → mieszanie → piekarnik → pierniczki z literkami
+ZABAWY.pierniczki = z => {
+  const SKL = [["🍯", "miód"], ["🥚", "jajko"], ["🌾", "mąka"], ["🧈", "masło"], ["✨", "przyprawa do piernika"]];
+  const SERCE = "M30 52 C8 36 0 24 3 13 C6 3 20 0 30 12 C40 0 54 3 57 13 C60 24 52 36 30 52Z";
+  const SLOWO = String(z.d.zabawa_lista || "KOCHAM").split("\n")[0].trim().toUpperCase().slice(0, 7) || "KOCHAM";
+  z.scena.innerHTML = `<div class="pier-skl">${SKL.map(([e, n], i) => `<button type="button" data-i="${i}" aria-label="${n}">${e}</button>`).join("")}</div>
+    <div class="pier-miska"><span class="pier-ciasto"></span>🥣</div>
+    <div class="pier-piec"><div class="pier-okno"><i></i></div><span class="pier-czas"></span></div>
+    <div class="pier-blacha">${[...SLOWO].map((l, i) => `<span class="pier" style="--i:${i}"><svg viewBox="0 0 60 54" aria-hidden="true"><path d="${SERCE}"/>
+      <path class="luk" d="${SERCE}" transform="translate(6 5.4) scale(.8)"/></svg><b>${esc(l)}</b></span>`).join("")}</div>`;
+  const q = s => z.scena.querySelector(s), skl = [...z.scena.querySelectorAll(".pier-skl button")], miska = q(".pier-miska"), czas = q(".pier-czas");
+  const koncowy = () => { z.scena.className = "zab-scena faza3"; };
+  if (z.gotowe) { koncowy(); z.scena.querySelectorAll(".pier").forEach(p => p.classList.add("lukier")); return z.koniec(null, true); }
+  z.hint("Wrzuć składniki do miski 👆");
+  let ile = 0, miesz = 0, faza = 0;
+  skl.forEach(b => b.onclick = async () => {
+    if (b.classList.contains("uzyty") || faza) return;
+    b.classList.add("uzyty"); navigator.vibrate?.(8);
+    const a = b.getBoundingClientRect(), m = miska.getBoundingClientRect(), dx = m.left + m.width / 2 - a.left - a.width / 2, dy = m.top + 20 - a.top - a.height / 2;
+    await b.animate([{ transform: "none" }, { transform: `translate(${dx / 2}px,${dy / 2 - 50}px) rotate(160deg)`, offset: .5 },
+      { transform: `translate(${dx}px,${dy}px) rotate(320deg) scale(.4)`, opacity: 0 }], { duration: 600, easing: "ease-in", fill: "forwards" }).finished;
+    ile++; miska.classList.add("p" + Math.min(ile, 3));
+    if (ile < SKL.length) { z.hint(`${SKL[b.dataset.i][1]} ✔️ (${ile}/${SKL.length})`); return; }
+    faza = 1; z.hint("Teraz wymieszaj: stukaj w miskę 🥄");
+  });
+  miska.onclick = async () => {
+    if (faza !== 1) return;
+    miesz++; navigator.vibrate?.(10);
+    miska.animate([{ transform: "rotate(0)" }, { transform: "rotate(-12deg)" }, { transform: "rotate(12deg)" }, { transform: "rotate(0)" }], { duration: 300 });
+    if (miesz < 5) { z.hint(["Mieszaj! 🥄", "Jeszcze…", "Pachnie piernikiem 😋", "Ostatni raz!"][miesz - 1]); return; }
+    faza = 2; z.scena.classList.add("faza2"); z.hint("Do piekarnika! 🔥");
+    for (let s = 3; s > 0; s--) { czas.textContent = `⏲️ ${s}`; await czekaj(900); if (!z.zywa()) return; }
+    czas.textContent = "🔔 Ding!"; navigator.vibrate?.([30, 50, 30]);
+    await czekaj(700); if (!z.zywa()) return;
+    koncowy(); z.hint("Gorące! Stuknij w pierniczki, żeby je polukrować ✍️");
+    faza = 3;
+  };
+  z.scena.querySelectorAll(".pier").forEach(p => p.onclick = async () => {
+    if (faza !== 3 || p.classList.contains("lukier")) return;
+    p.classList.add("lukier"); navigator.vibrate?.(8); zabPop(p.querySelector("b"), 400);
+    const zost = z.scena.querySelectorAll(".pier:not(.lukier)").length;
+    if (zost) return;
+    faza = 4; z.hint("");
+    await czekaj(900); if (!z.zywa()) return;
+    z.koniec(["#a0643a", "#ffffff", "#e9c47d", "#d62839", "#ff8fb1"]);
+  });
+};
+
+// 🫙 słoik: każde stuknięcie wyciąga karteczkę z `zabawa_lista`
+ZABAWY.sloik = z => {
+  const lista = zabLista(z.d, "Bo tak 💗");
+  const KOL = ["#ffd1dc", "#fff3b0", "#cdeac0", "#cde4ff", "#e8d5ff", "#ffe0c2"];
+  z.scena.innerHTML = `<div class="sl-sloik"><i class="sl-wieko"></i><div class="sl-szklo">${lista.map((_, i) =>
+      `<i class="sl-k" style="--k:${KOL[i % KOL.length]};left:${8 + (i * 37) % 70}%;bottom:${6 + (i * 13) % 40}%;rotate:${(i * 47) % 70 - 35}deg"></i>`).join("")}</div>
+    <span class="sl-etyk">${esc(z.d.zabawa_etykieta || "Dla Tosi 💗")}</span></div>
+    <div class="sl-karta ukryte"><p></p><small></small></div>`;
+  const sl = z.scena.querySelector(".sl-sloik"), karta = z.scena.querySelector(".sl-karta"), kk = [...z.scena.querySelectorAll(".sl-k")];
+  const pokaz = (i, anim) => {
+    karta.classList.remove("ukryte"); karta.style.setProperty("--k", KOL[i % KOL.length]);
+    karta.querySelector("p").textContent = lista[i]; karta.querySelector("small").textContent = `${i + 1}/${lista.length}`;
+    if (anim) karta.animate([{ transform: "translateY(60px) rotate(-8deg) scale(.3)", opacity: 0 }, { transform: "translateY(-6px) rotate(2deg) scale(1.04)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }],
+      { duration: 650, easing: "cubic-bezier(.2,.8,.3,1)" });
+  };
+  if (z.gotowe) { kk.forEach(k => k.remove()); pokaz(lista.length - 1); return z.koniec(null, true); }
+  z.hint("Stuknij w słoik i wyciągnij karteczkę 🫙");
+  let i = 0, blok = false;
+  sl.onclick = async () => {
+    if (blok || i >= lista.length) return;
+    blok = true; navigator.vibrate?.(10);
+    const k = kk[kk.length - 1 - i];
+    sl.animate([{ transform: "rotate(0)" }, { transform: "rotate(-5deg)" }, { transform: "rotate(4deg)" }, { transform: "rotate(0)" }], { duration: 300 });
+    await k.animate([{ transform: "none" }, { transform: "translateY(-190px) rotate(200deg) scale(1.4)", opacity: 0 }], { duration: 500, easing: "ease-in", fill: "forwards" }).finished;
+    k.remove(); pokaz(i, true); i++;
+    z.hint(i < lista.length ? "Stuknij po kolejną 👆" : "");
+    await czekaj(500); blok = false;
+    if (i < lista.length || !z.zywa()) return;
+    await czekaj(1500); if (!z.zywa()) return;
+    z.koniec(KOL);
+  };
+};
+
+// 🔮 kula śnieżna: potrząśnij (stuknij / przesuń) 3 razy, śnieg opada i odsłania napis
+ZABAWY.kula = z => {
+  const n = 46;
+  z.scena.innerHTML = `<div class="kula"><div class="kula-szklo"><div class="kula-swiat"><span class="kula-dom">🏠</span><span class="kula-ch">🌲</span>
+      <span class="kula-ch c2">🌲</span><span class="kula-para">⛄<span>💗</span>⛄</span></div>
+      ${Array.from({ length: n }, () => `<i class="kula-p"></i>`).join("")}<div class="kula-napis">${esc(z.d.zabawa_etykieta || "Tosia + Antek")}</div></div>
+    <div class="kula-pod"></div></div>`;
+  const kula = z.scena.querySelector(".kula"), pl = [...z.scena.querySelectorAll(".kula-p")];
+  const lez = () => pl.forEach(p => { p.getAnimations().forEach(a => a.cancel()); p.style.left = (12 + Math.random() * 76) + "%"; p.style.top = (80 + Math.random() * 9) + "%"; });
+  if (z.gotowe) { lez(); kula.classList.add("napis"); return z.koniec(null, true); }
+  lez();
+  z.hint("Potrząśnij kulą: stuknij albo przeciągnij palcem 🔮");
+  let wstrz = 0, blok = false, x0 = null;
+  const potrzasnij = async () => {
+    if (blok || wstrz >= 3) return;
+    blok = true; wstrz++; navigator.vibrate?.([15, 30, 15]);
+    kula.animate([{ transform: "rotate(0)" }, { transform: "rotate(-9deg) translateX(-8px)" }, { transform: "rotate(8deg) translateX(8px)" }, { transform: "rotate(-5deg)" }, { transform: "rotate(0)" }], { duration: 500 });
+    pl.forEach(p => {
+      const x = 10 + Math.random() * 80, y = 8 + Math.random() * 50, kx = 12 + Math.random() * 76, ky = wstrz < 3 ? 80 + Math.random() * 9 : 81 + Math.random() * 8;
+      p.animate([{ left: p.style.left, top: p.style.top }, { left: x + "%", top: y + "%", offset: .15 },
+        { left: (x + kx) / 2 + (Math.random() * 16 - 8) + "%", top: (y + ky) / 2 + "%", offset: .6 }, { left: kx + "%", top: ky + "%" }],
+        { duration: 2600 + Math.random() * 1600, easing: "ease-out", fill: "forwards" });
+      p.style.left = kx + "%"; p.style.top = ky + "%";
+    });
+    z.hint(["Pięknie sypie ❄️ Jeszcze!", "Mocniej! ❄️❄️", "A teraz patrz… 👀"][wstrz - 1]);
+    await czekaj(700); blok = false;
+    if (wstrz < 3) return;
+    await czekaj(2300); if (!z.zywa()) return;
+    kula.classList.add("napis"); z.hint("");
+    await czekaj(1500); if (!z.zywa()) return;
+    z.koniec(["#ffffff", "#d9efff", "#ff9ec4", "#8cc4f0", "#e9c47d"]);
+  };
+  kula.onclick = potrzasnij;
+  kula.onpointerdown = e => { x0 = e.clientX; };
+  kula.onpointermove = e => { if (x0 !== null && Math.abs(e.clientX - x0) > 40) { x0 = null; potrzasnij(); } };
+  kula.onpointerup = kula.onpointercancel = () => { x0 = null; };
+};
+
+// 🎡 koło randek: jedno zakręcenie, wynik zapamiętany
+ZABAWY.kolo = z => {
+  const poz = zabLista(z.d, "🎬 Kino\n⛸️ Łyżwy\n🍕 Pizza\n🎳 Kręgle").slice(0, 8).map(zabEmoji), n = poz.length, kat = 360 / n;
+  const KOL = ["#d62839", "#f4f1ea", "#2aa15e", "#e9c47d", "#ff8fb1", "#4f8ff7", "#9b5de5", "#f4a261"];
+  const klucz = `kolo_${S.adwent.rok}_${z.nr}`;
+  const seg = (i) => { const a = (i * kat - 90) * Math.PI / 180, b = ((i + 1) * kat - 90) * Math.PI / 180;
+    return `M100 100 L${100 + 96 * Math.cos(a)} ${100 + 96 * Math.sin(a)} A96 96 0 0 1 ${100 + 96 * Math.cos(b)} ${100 + 96 * Math.sin(b)}Z`; };
+  z.scena.innerHTML = `<div class="kolo"><i class="kolo-wsk"></i><svg class="kolo-tar" viewBox="0 0 200 200" aria-hidden="true">
+      ${poz.map((p, i) => { const s = (i + .5) * kat; return `<path d="${seg(i)}" fill="${KOL[i % KOL.length]}"/>
+        <text transform="rotate(${s} 100 100) translate(100 40)" text-anchor="middle" dominant-baseline="middle">${esc(p.e)}</text>`; }).join("")}
+      <circle cx="100" cy="100" r="14" class="kolo-os"/></svg></div>
+    <button class="przycisk kolo-btn" type="button">🎡 Zakręć kołem</button><div class="kolo-bon ukryte"></div>`;
+  const tar = z.scena.querySelector(".kolo-tar"), btn = z.scena.querySelector(".kolo-btn"), bon = z.scena.querySelector(".kolo-bon");
+  const wynik = (i, anim) => {
+    btn.classList.add("ukryte"); bon.classList.remove("ukryte");
+    bon.innerHTML = `<small>🎟️ Wylosowana randka</small><b>${esc(poz[i].e)} ${esc(poz[i].t)}</b>`;
+    if (anim) zabPop(bon, 600);
+  };
+  const zap = !S.test && !S.podglad ? localStorage.getItem(klucz) : null;
+  if (z.gotowe && zap !== null && +zap < n) { tar.style.rotate = `${-(+zap + .5) * kat}deg`; wynik(+zap); return z.koniec(null, true); }
+  z.hint("Kręcimy? Los wybierze naszą randkę 🎲");
+  btn.onclick = async () => {
+    btn.disabled = true; navigator.vibrate?.(10); z.hint("Kręci się… 🌀");
+    const i = Math.random() * n | 0, cel = 360 * 6 - (i + .2 + Math.random() * .6) * kat;
+    await tar.animate([{ rotate: "0deg" }, { rotate: cel + "deg" }], { duration: 4200, easing: "cubic-bezier(.15,.6,.15,1)", fill: "forwards" }).finished;
+    if (!z.zywa()) return;
+    if (!S.test && !S.podglad) localStorage.setItem(klucz, i);
+    navigator.vibrate?.([30, 50, 30]); z.hint("Los zdecydował! 🎉");
+    wynik(i, true);
+    await czekaj(900); if (!z.zywa()) return;
+    z.koniec(KOL.slice(0, 5));
+  };
+};
+
+// 🧦 skarpety na kominku: każda skrywa coś z `zabawa_lista` („emoji tekst”)
+ZABAWY.skarpety = z => {
+  const poz = zabLista(z.d, "🍫 Czekolada\n💌 Liścik\n🎟️ Bon").slice(0, 4).map(zabEmoji);
+  const KOL = ["#d62839", "#2aa15e", "#f4f1ea", "#4f8ff7"];
+  z.scena.innerHTML = `<div class="kom"><div class="kom-polka">${poz.map((_, i) => `<button type="button" class="skar" data-i="${i}" style="--k:${KOL[i]};--d:${i * .4}s" aria-label="Skarpeta">
+      <i class="skar-gora"></i><i class="skar-but"></i></button>`).join("")}</div>
+    <div class="kom-otwor"><i class="kom-ogien">🔥</i></div></div><div class="skar-co"></div>`;
+  const sk = [...z.scena.querySelectorAll(".skar")], co = z.scena.querySelector(".skar-co");
+  const dodaj = (i, anim) => {
+    const el = document.createElement("div"); el.className = "skar-rzecz";
+    el.innerHTML = `<span>${esc(poz[i].e)}</span><p>${esc(poz[i].t)}</p>`;
+    co.appendChild(el); sk[i].classList.add("pusta");
+    if (anim) { zabPop(el.querySelector("span"), 600); el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500 }); }
+  };
+  if (z.gotowe) { poz.forEach((_, i) => dodaj(i)); return z.koniec(null, true); }
+  z.hint("Mikołaj coś zostawił w skarpetach… stuknij 🧦");
+  let ile = 0;
+  sk.forEach(s => s.onclick = async () => {
+    if (s.classList.contains("pusta")) return;
+    navigator.vibrate?.(12);
+    await s.animate([{ rotate: "0deg" }, { rotate: "-14deg" }, { rotate: "10deg" }, { rotate: "-5deg" }, { rotate: "0deg" }], { duration: 450 }).finished;
+    if (!z.zywa()) return;
+    dodaj(+s.dataset.i, true); ile++;
+    setTimeout(() => doKarty(co.lastChild), 200);
+    z.hint(ile < poz.length ? `Jeszcze ${poz.length - ile} 🧦` : "");
+    if (ile < poz.length) return;
+    await czekaj(1400); if (!z.zywa()) return;
+    z.koniec(["#d62839", "#2aa15e", "#ffffff", "#e9c47d", "#f4a261"]);
+  });
+};
+
+// ❓ quiz: „pytanie|odp|odp|odp|nr dobrej (1–3) albo *|komentarz”
+ZABAWY.quiz = z => {
+  const pyt = zabLista(z.d).map(l => { const c = l.split("|").map(x => x.trim()); return { p: c[0], o: c.slice(1, 4).filter(Boolean), ok: c[4] || "*", kom: c[5] || "" }; })
+    .filter(x => x.p && x.o.length);
+  z.scena.innerHTML = `<div class="quiz"><small class="quiz-nr"></small><p class="quiz-p"></p><div class="quiz-o"></div><p class="quiz-kom"></p></div>`;
+  const q = s => z.scena.querySelector(s), box = q(".quiz");
+  if (z.gotowe || !pyt.length) { box.innerHTML = `<p class="quiz-p">Quiz zdany na 6 z plusem 🏆</p>`; return z.koniec(null, true); }
+  let i = 0, pudla = 0;
+  const pokaz = () => {
+    const x = pyt[i];
+    q(".quiz-nr").textContent = `Pytanie ${i + 1}/${pyt.length}`; q(".quiz-p").textContent = x.p; q(".quiz-kom").textContent = "";
+    q(".quiz-o").innerHTML = x.o.map((o, j) => `<button type="button" class="przycisk quiz-b" data-j="${j + 1}">${esc(o)}</button>`).join("");
+    box.animate([{ opacity: 0, transform: "translateX(30px)" }, { opacity: 1, transform: "none" }], { duration: 350, easing: "ease-out" });
+    let blok = false;
+    q(".quiz-o").querySelectorAll("button").forEach(b => b.onclick = async () => {
+      if (blok) return;
+      const dobra = x.ok === "*" || x.ok.split(",").includes(b.dataset.j);
+      if (!dobra) {
+        pudla++; navigator.vibrate?.([10, 30, 10]); b.classList.add("zle");
+        b.animate([{ transform: "none" }, { transform: "translateX(-7px)" }, { transform: "translateX(7px)" }, { transform: "none" }], { duration: 300 });
+        q(".quiz-kom").textContent = ["Hmm… na pewno? 🤨", "Spróbuj jeszcze raz 😉", "Nie, nie, nie 🙈"][pudla % 3];
+        return;
+      }
+      blok = true; b.classList.add("dobrze"); navigator.vibrate?.(15);
+      q(".quiz-kom").textContent = x.kom || "Dobrze! ✅";
+      zabPop(q(".quiz-kom"), 400);
+      await czekaj(2200); if (!z.zywa()) return;
+      i++;
+      if (i < pyt.length) return pokaz();
+      box.innerHTML = `<p class="quiz-p">Koniec quizu! 🏆</p>`;
+      z.koniec(["#e9c47d", "#ffffff", "#ff6b9d", "#4f8ff7", "#2aa15e"]);
+    });
+  };
+  z.hint("");
+  pokaz();
+};
+
+// 🔔 dzwonki: podświetlony dzwonek = następna nuta melodii (Jingle Bells)
+ZABAWY.dzwonki = z => {
+  const NUTY = [["C", 523.25, "#d62839"], ["D", 587.33, "#f4a261"], ["E", 659.25, "#e9c47d"], ["F", 698.46, "#2aa15e"], ["G", 783.99, "#4f8ff7"]];
+  const MEL = [2, 2, 2, 2, 2, 2, 2, 4, 0, 1, 2];
+  z.scena.innerHTML = `<div class="dzw-pasek"><i></i></div><div class="dzw">${NUTY.map(([n, , k], i) => `<button type="button" class="dzw-b" data-i="${i}" style="--k:${k};--h:${i * 7}px" aria-label="Dzwonek ${n}">
+      <span>🔔</span></button>`).join("")}</div>`;
+  const bb = [...z.scena.querySelectorAll(".dzw-b")], pasek = z.scena.querySelector(".dzw-pasek i");
+  let ac = null;
+  const graj = (i, kiedy = 0) => {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const t = ac.currentTime + kiedy, f = NUTY[i][1];
+      [[1, .5], [2.76, .12], [5.4, .05]].forEach(([m, g]) => {       // dzwonek = podstawa + dwa „metaliczne” alikwoty
+        const o = ac.createOscillator(), v = ac.createGain();
+        o.frequency.value = f * m; o.connect(v); v.connect(ac.destination);
+        v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(g * .5, t + .005); v.gain.exponentialRampToValueAtTime(.0001, t + 1.4 / m ** .3);
+        o.start(t); o.stop(t + 1.6);
+      });
+    } catch { }
+    const b = bb[i];
+    setTimeout(() => b.querySelector("span").animate([{ rotate: "0deg" }, { rotate: "-22deg" }, { rotate: "18deg" }, { rotate: "-8deg" }, { rotate: "0deg" }],
+      { duration: 500, easing: "ease-out" }), kiedy * 1000);
+  };
+  if (z.gotowe) { pasek.style.width = "100%"; return z.koniec(null, true); }
+  z.hint("Zagraj melodię: stukaj w świecący dzwonek 🔔 (włącz dźwięk)");
+  let k = 0, po = false;
+  const nast = () => bb.forEach((b, i) => b.classList.toggle("nast", !po && i === MEL[k]));
+  nast();
+  bb.forEach((b, i) => b.onclick = async () => {
+    graj(i); navigator.vibrate?.(8);
+    if (po || i !== MEL[k]) return;
+    k++; pasek.style.width = (k / MEL.length * 100) + "%";
+    if (k < MEL.length) { nast(); z.hint(k === 3 ? "Jingle bells… 🎶" : k === 7 ? "Jingle all the way! 🎶" : ""); return; }
+    po = true; nast(); z.hint("🎶 Brawo! A teraz posłuchaj…");
+    await czekaj(700); if (!z.zywa()) return;
+    [4, 4, 3, 1, 2, 3, 4].forEach((n, j) => graj(n, j * .28));
+    await czekaj(2600); if (!z.zywa()) return;
+    z.hint("");
+    z.koniec(["#e9c47d", "#d62839", "#2aa15e", "#ffffff", "#4f8ff7"]);
+  });
+};
+
+// 🤍 opłatek: każde stuknięcie odłamuje kawałek, pod nim życzenie z `zabawa_lista`
+ZABAWY.oplatek = z => {
+  const zyc = zabLista(z.d, "Wesołych Świąt 💗").slice(0, 6), n = zyc.length;
+  const xs = Array.from({ length: n + 1 }, (_, i) => i / n * 100);
+  const kraw = i => i === 0 || i === n ? [xs[i], xs[i], xs[i]] : [xs[i] + 4, xs[i] - 3, xs[i] + 2];   // poszarpane łamanie
+  z.scena.innerHTML = `<div class="opl">${zyc.map((_, i) => { const a = kraw(i), b = kraw(i + 1);
+      return `<i class="opl-k" data-i="${i}" style="clip-path:polygon(${a[0]}% 0,${b[0]}% 0,${b[1]}% 50%,${b[2]}% 100%,${a[2]}% 100%,${a[1]}% 50%)"></i>`; }).join("")}</div>
+    <ol class="opl-zyc"></ol>`;
+  const opl = z.scena.querySelector(".opl"), kaw = [...opl.children], ol = z.scena.querySelector(".opl-zyc");
+  const dodaj = (i, anim) => {
+    const li = document.createElement("li"); li.textContent = zyc[i]; ol.appendChild(li);
+    if (anim) { li.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 500, easing: "ease-out" }); setTimeout(() => doKarty(li), 150); }
+  };
+  if (z.gotowe) { opl.classList.add("zjedzony"); zyc.forEach((_, i) => dodaj(i)); return z.koniec(null, true); }
+  z.hint("Przełammy się opłatkiem 🤍 Stuknij, żeby odłamać kawałek");
+  let i = 0, blok = false;
+  opl.onclick = async () => {
+    if (blok || i >= n) return;
+    blok = true; navigator.vibrate?.([8, 20, 8]);
+    const k = kaw[n - 1 - i];
+    k.animate([{ transform: "none" }, { transform: `translate(${30 + Math.random() * 30}px,-40px) rotate(${10 + Math.random() * 20}deg)`, opacity: 1, offset: .4 },
+      { transform: "translate(80px,-160px) rotate(40deg) scale(.4)", opacity: 0 }], { duration: 800, easing: "ease-in", fill: "forwards" });
+    dodaj(i, true); i++;
+    z.hint(i < n ? `Kolejny kawałek 🤍 (${i}/${n})` : "");
+    await czekaj(650); blok = false;
+    if (i < n || !z.zywa()) return;
+    await czekaj(1200); if (!z.zywa()) return;
+    z.koniec(["#ffffff", "#e9c47d", "#ff8fb1", "#d62839", "#f3d595"]);
   };
 };
 
