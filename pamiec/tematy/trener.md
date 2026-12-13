@@ -12,7 +12,7 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - **Po zmianie .py w `trener/` zawsze restart trener-web** (inaczej działa stary kod z pamięci; wpadka 26.11).
 
 ## Otwarte
-- [ ] **Apka siłowa — do dokończenia (stan 9.12 wieczór):** (1) wgrać na zegarek nowy `bin/silka.prg` (`zbuduj.ps1`,
+- [ ] **Apka siłowa WSTRZYMANA (Antek 9.12: przestała działać, „na razie jej nie robimy”; siłkę zapisuje na zegarku bez apki).** Stan na 9.12: (1) wgrać na zegarek nowy `bin/silka.prg` (`zbuduj.ps1`,
   kopia przez MTP: `Internal Storage\GARMIN\Apps`) — zegarek był odłączony; (2) Antek zgłosił „wywala z symulacji” —
   nie odtworzone (scenariusz w symulatorze bez wyjątków), czekamy na opis kroku albo log z Debug Console; (3) beta
   `.iq` wgrywa Antek na stronie deweloperskiej; (4) obejrzeć Dane → Rekordy na telefonie (nie widziane w przeglądarce).
@@ -39,9 +39,12 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - [ ] Sprawdzić, czy `trener-historia` skończył: `kv.historia_postep == "gotowe"`.
 - [ ] Antek: terminy ferii/egzaminów/zawodów (do periodyzacji).
 - [ ] Ok. 6–13.12: czy spadek masy (średnia 7 dni) mieści się w 0,5–0,7%/tydz. i czy cel kcal ma sens.
+- [ ] Archiwum treningów: sprawdzić, czy doszło do końca (`archiwum.stan`: fit/nas = 1915+), i błędy w `archiwum.blad`.
+- [ ] Antek: sprawdzić strzałkę ↓ i czy czat nadal czasem otwiera się na górze (nie odtworzone w teście).
 - Pomysły: plan vs wykonanie w analizach, power curve, FTP z testu, pływanie.
 
 ## Dziennik (najnowsze na górze; starsze: `archiwum/sesje-*.md`)
+- 2026-12-13: **Zestawienia + pełne archiwum + czat na dół.** `trener/zestawienia.py`: dowolny parametr z treningów (przyjazne nazwy, siłka z serii: objętość/max ciężar/e1RM/powt. dla ćwiczenia, dni: HRV, sen…, albo surowy klucz Garmina) na treningach lub w tygodniach/miesiącach/latach (średnia/suma/max/min/liczba/mediana) + trend. Czat: pole `zestawienia` → druga runda z liczbami, wykres `rodzaj: zestawienie` (linia+trend albo słupki, kafle, tabela z paskami i ▲▼, 🏆) policzony przy zapisie (`wykresy[].dane`); katalog parametrów w prompcie. `trener/archiwum.py`: dla każdej aktywności pełne `get_activity` (tabela `archiwum`), przebieg (`przebiegi`), oryginalny FIT (`dane/archiwum/RRRR/<dzień>_<id>.fit.zip`) i kopia na NAS `/mnt/nas/Raspberry/Trener/treningi/RRRR/` (.fit.zip + .json); cykl krok 9, 25/cykl od najnowszych (1915 aktywności ≈ 19 h). Czat: trzymanie dołu 6 s + po animacji zakładek, strzałka ↓ `#na-dol`. Wcześniej tego dnia (9.12): usunięta 8,7-min siłka z apki zegarka (Garmin + baza, kopia FIT `~/kopie/2026-12-09-usun-silka/`). Kopia ~/kopie/2026-12-13-zestawienia, restart trener-web.
 - 2026-12-09 (4): **Apka siłowa: ostatnio, rozgrzewka, progresja, tętno regeneracji, ETA, podsumowanie, wykres.**
   Zegarek: `Trening.rozgrzewka/progresja/eta/tonaz/hrrSrednio`, `PodsumowanieView`, strona PROGRES w szczegółach,
   „ost.” pod nazwą, ETA na starcie i w panelu bocznym, bez obwódki kg na ekranie serii (strefa dotyku niewidoczna).
