@@ -56,7 +56,11 @@ SCHEMAT = {"type": "object", "properties": {
                            "description": "odpowiedź Antka na propozycję CZEKA NA DECYZJĘ (gdy jest w kontekście)"},
     "zapamietaj": {"type": "array", "items": {"type": "string"}, "description": "trwałe ustalenia (np. kontuzja, preferencje)"},
     "ustawienia": {"type": "object", "properties": {"cele": {"type": "string"}, "dostepnosc": {"type": "string"},
-                                                   "sprzet": {"type": "string"}}}},
+                                                   "sprzet": {"type": "string"},
+                                                   "gora_tyg": {"type": "integer"}, "nogi_tyg": {"type": "integer"},
+                                                   "dni_jedna_sesja": {"type": "array", "items": {"type": "integer"}},
+                                                   "dni_tylko_nogi": {"type": "array", "items": {"type": "integer"}},
+                                                   "wymagania_zmiana": {"type": "string"}}}},
     "required": ["odpowiedz", "zmienic_plan"]}
 
 INSTRUKCJA = """Rozmawiasz z Antkiem w apce Trener. Odpowiadaj konkretnie (zwykle do ~150 słów, dłużej gdy prosi o analizę).
@@ -66,11 +70,15 @@ INSTRUKCJA = """Rozmawiasz z Antkiem w apce Trener. Odpowiadaj konkretnie (zwykl
 - ANTEK DECYDUJE O SWOIM CZASIE. Gdy mówi, że nie ma czasu, nie chce czegoś robić albo prosi o zamianę/przesunięcie —
   nie odmawiaj i nie przekonuj, że „ma zrobić”. Zrób zmianę (zmienic_plan=true) albo, gdy prośba gryzie się z celami,
   zaproponuj 1–2 konkretne układy tygodnia pod jego dostępność (np. „Full Upper przesuwam na sobotę”) i daj wybrać.
-  Koszt zmiany możesz podać w jednym krótkim zdaniu, bez wykładu. Stałe ustalenia (np. góra 3× w tygodniu) to cele
+  Koszt zmiany możesz podać w jednym krótkim zdaniu, bez wykładu. Stałe ustalenia (np. ile razy góra w tygodniu) to cele
   tygodnia do ułożenia na nowo, nie powód do odmowy.
 - Gdy Antek prosi o zmianę treningów albo z rozmowy wynika, że plan trzeba zmienić: zmienic_plan=true i opisz zmianę
   w prosba_do_planu — apka sama przeplanuje i wyśle na zegarek (powiedz mu, że to się dzieje).
 - Gdy poda cele / kiedy może trenować / sprzęt — wpisz w ustawienia (pełny nowy tekst pola).
+- Gdy Antek ZMIENI STAŁE USTALENIA (ile razy góra/nogi w tygodniu, w które dni tylko jedna sesja albo tylko nogi, nowy wzór
+  tygodnia, podział sesji) i się na to zgodzicie — wpisz to w ustawienia: gora_tyg, nogi_tyg, dni_jedna_sesja,
+  dni_tylko_nogi (dni tygodnia 0=pon … 6=ndz, pełna nowa lista) i wymagania_zmiana (krótko, co się zmieniło: nazwy sesji,
+  wzór tygodnia). Kod sprawdza plan według tych liczb — bez tego każdy plan jest odrzucany i liczony drugi raz.
 - Jeśli w kontekście nie ma ANKIETY ANTKA: zachęć go do wypełnienia ankiety startowej w apce (karta „Zacznijmy”) —
   plan powstaje dopiero po niej.
 - Nowy cel / termin zawodów / duża zmiana (kontuzja, wyjazd na miesiąc) → przebuduj_makrocykl=true (periodyzacja od nowa).
@@ -299,8 +307,14 @@ def _odpowiedz(db, tresc, analiza_id, aktywnosc_id=None, omow=False):
     wykresy = _wykresy(db, w)
     akcje = []
     if w.get("ustawienia"):
-        config.zapisz_ustawienia({k: v for k, v in w["ustawienia"].items() if v})
-        akcje.append("ustawienia: " + ", ".join(k for k, v in w["ustawienia"].items() if v))
+        ust = {k: v for k, v in w["ustawienia"].items() if v not in (None, "") and k != "wymagania_zmiana"}
+        ust = {k: v for k, v in ust.items() if k not in ("dni_jedna_sesja", "dni_tylko_nogi") or all(0 <= d <= 6 for d in v)}
+        if w["ustawienia"].get("wymagania_zmiana"):   # nowsze ustalenie dopisane do stałych wymagań, z pierwszeństwem
+            ust["wymagania"] = (config.ustawienia().get("wymagania") or "") + \
+                f"\n\nZMIANA {datetime.now().date().isoformat()} (ma pierwszeństwo przed wcześniejszymi ustaleniami): {w['ustawienia']['wymagania_zmiana']}"
+        if ust:
+            config.zapisz_ustawienia(ust)
+            akcje.append("ustawienia: " + ", ".join(ust))
     if w.get("zapamietaj"):
         p = baza.kv(db, "pamiec_trenera", [])
         baza.ustaw_kv(db, "pamiec_trenera", (p + [f"{baza.teraz()[:10]}: {x}" for x in w["zapamietaj"]])[-60:])
