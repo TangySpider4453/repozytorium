@@ -39,7 +39,7 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - [ ] Sprawdzić, czy `trener-historia` skończył: `kv.historia_postep == "gotowe"`.
 - [ ] Antek: terminy ferii/egzaminów/zawodów (do periodyzacji).
 - [ ] Ok. 6–13.12: czy spadek masy (średnia 7 dni) mieści się w 0,5–0,7%/tydz. i czy cel kcal ma sens.
-- [ ] Archiwum treningów: sprawdzić, czy doszło do końca (`archiwum.stan`: fit/nas = 1915+), i błędy w `archiwum.blad`.
+- [x] Archiwum treningów kompletne (14.12): 1915/1915 szczegóły, FIT i NAS, 0 błędów; Pi 127 MB, NAS 149 MB. Nowe treningi dochodzą w cyklu.
 - [ ] Antek: sprawdzić strzałkę ↓ i czy czat nadal czasem otwiera się na górze (nie odtworzone w teście).
 - [ ] MyWhoosh → Garmin (`mywhoosh.py`): sprawdzić na pierwszej jeździe, czy `source` w intervals pasuje do `jest_mywhoosh`, czy upload i DELETE w intervals przeszły (`kv.mywhoosh`, `journalctl -u trener-cykl`).
 - [ ] Po kilku przeplanowaniach sprawdzić w `journalctl -u trener-web` linie `claude …` i `przeplanowanie:` — ile trwa plan vs zegarek i czy kontrola nadal wymusza 2. rundę.
