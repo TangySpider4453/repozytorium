@@ -357,7 +357,7 @@ body::before { inset: -30vh -30vw;
               radial-gradient(34% 26% at 30% 58%, rgba(25,158,112,.45), transparent 70%),
               radial-gradient(32% 24% at 78% 78%, rgba(236,131,90,.42), transparent 70%),
               radial-gradient(26% 20% at 50% 100%, rgba(57,135,229,.4), transparent 70%);
-  animation: plyn 32s ease-in-out infinite alternate; will-change: transform; }
+  animation: plyn 32s steps(64) infinite alternate; will-change: transform; }   /* 4 kroki/s zamiast 60 klatek: ruch tak wolny, że nie widać, a szkło nad tłem nie przelicza się co klatkę */
 @keyframes plyn { 0% { transform: translate3d(0,0,0) rotate(0deg) scale(1); } 50% { transform: translate3d(5vw,-4vh,0) rotate(9deg) scale(1.06); } 100% { transform: translate3d(-5vw,5vh,0) rotate(-8deg) scale(.97); } }
 @media (prefers-reduced-motion: reduce) { body::before { animation: none; } }
 
@@ -496,3 +496,9 @@ body.pisze .na-dol { bottom: 74px; }
 .zest-tab tbody tr:last-child td { border-bottom: 0; }
 .zest-wiecej { margin-top: 6px; font-size: 13px; }
 .zest-wiecej summary { color: var(--akcent-t); cursor: pointer; }
+
+/* Płynne przejścia (14.12): na czas animacji zakładek / otwierania szczegółów karty na przesuwanych ekranach nie
+   rozmywają tła (backdrop-filter liczony co klatkę dla każdej karty zacinał iPhone'a), a tło stoi. */
+body.ruch::before { animation-play-state: paused; }
+body.ruch :is(#widok, .duch) :is(.karta, .kafel, .trening, .zakladki, .msg-wyk, .msg.trener, .chip, button, .btn, .znaczek, .status) {
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }

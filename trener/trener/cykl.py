@@ -25,13 +25,17 @@ def odswiez_strefy(g, db):
 
 
 def przeplanuj(powod, prosba="", powiadamiaj=True, pytaj=False, szybko=False):
+    import time
+    t0 = time.monotonic()
     wyn = plan.zaplanuj(powod, prosba, pytaj=pytaj, szybko=szybko)
     if not wyn:
         return None
+    t1 = time.monotonic()
     db = baza.polacz()
     if config.ustawienia()["auto_zegarek"]:
         try:
             wyn["zegarek"] = zegarek.synchronizuj_plan(polacz(), db)
+            log.info("przeplanowanie: plan %.0f s, zegarek %.0f s (%d zmian)", t1 - t0, time.monotonic() - t1, len(wyn["zegarek"]))
         except Exception as ex:
             log.exception("zegarek")
             wyn["zegarek"] = [f"błąd wysyłania: {ex}"]

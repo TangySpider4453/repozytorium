@@ -2,6 +2,7 @@
 (Claude zwraca `zostaw_id`), więc na zegarku nic nie miga bez powodu."""
 import fcntl
 import json
+import re
 import logging
 from datetime import date, timedelta
 
@@ -69,11 +70,17 @@ ZASADY = """ZASADY FORMATU PLANU:
 """
 
 
-def _lista_cwiczen():
+def _lista_cwiczen(pelna=True):
+    """pelna=False: bez katalogu Garmina (~35 tys. znaków, ~1/4 promptu) — przy szybkiej zmianie z czatu,
+    gdy prośba nie dotyczy nowych ćwiczeń, wystarczą ćwiczenia Antka"""
     antka = "\n".join(f"- {e['nazwa']}: {e.get('category')}/{e.get('exerciseName')}" for e in
                       json.loads((budowa.ZASOBY / "cwiczenia_antka.json").read_text(encoding="utf-8")) if e.get("category"))
+    if not pelna:
+        return f"ĆWICZENIA ANTKA (polska nazwa: Garmin; używaj tylko tych):\n{antka}"
     garmin = "\n".join(f"{k}: {', '.join(v)}" for k, v in budowa.garmin_cwiczenia().items())
     return f"ĆWICZENIA ANTKA (polska nazwa: Garmin):\n{antka}\n\nWSZYSTKIE ĆWICZENIA GARMIN (KATEGORIA: nazwy):\n{garmin}"
+
+NOWE_CW = re.compile(r"ćwicz|cwicz|dodaj|zamie|wymie|inne|nowe|zastąp|zastap", re.I)
 
 
 def _istniejace(db, od, do):
@@ -110,7 +117,7 @@ def zaplanuj(powod="", prosba="", dni=None, pytaj=False, szybko=False):
     prompt = "\n\n".join(x for x in [
         "BAZA WIEDZY (zasady treningu ze źródeł):\n" + cel.wiedza(u["sporty"]),
         kontekst.pelny(db),
-        _lista_cwiczen() if "silka" in u["sporty"] else "",
+        _lista_cwiczen(not szybko or bool(NOWE_CW.search(prosba or ""))) if "silka" in u["sporty"] else "",
         tierlista.tekst_do_planu(u) if "silka" in u["sporty"] else "",
         f"OBECNY PLAN W ZAKRESIE {od}..{do}:\n{ist_txt}",
         ZASADY,

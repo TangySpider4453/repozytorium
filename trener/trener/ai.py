@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import tempfile
+import time
 
 from . import config
 
@@ -72,6 +73,7 @@ def zapytaj(prompt, schemat=None, model=None, effort="medium", limit_s=300, narz
         for nazwa, dane in (pliki or {}).items():
             with open(os.path.join(kat, os.path.basename(nazwa)), "wb") as f:
                 f.write(dane)
+        t0 = time.monotonic()
         try:
             p = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=limit_s, cwd=kat,
                                env={**{k: v for k, v in os.environ.items() if not k.startswith("INTERVALS_")},   # klucz intervals.icu nie trafia do Claude
@@ -82,6 +84,9 @@ def zapytaj(prompt, schemat=None, model=None, effort="medium", limit_s=300, narz
         w = json.loads(p.stdout)
     except ValueError:
         raise _blad(f"Claude: {(p.stderr or p.stdout)[-300:]}")
+    uz = w.get("usage") or {}
+    log.info("claude %s/%s: %.0f s, prompt %d zn., wej. %s (+cache %s), wyj. %s tok.", model, effort, time.monotonic() - t0, len(prompt),
+             uz.get("input_tokens"), uz.get("cache_read_input_tokens"), uz.get("output_tokens"))
     if w.get("is_error"):
         raise _blad(f"Claude: {str(w.get('result'))[:300]}")
     if schemat:

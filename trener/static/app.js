@@ -117,7 +117,8 @@ const MIES = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "pa
 const WYK = new Map();
 let wykNr = 0;
 const wyk = spec => { const id = "w" + (++wykNr); WYK.set(id, spec); return `<div class="wyk${spec.typ === "spark" ? " spark" : ""}" data-id="${id}" style="height:${spec.h || (spec.typ === "spark" ? 30 : 180)}px"></div>`; };
-const lb = (v, dz = 0) => v == null || isNaN(v) ? "–" : Number(v).toLocaleString("pl-PL", { minimumFractionDigits: dz, maximumFractionDigits: dz });
+const _lbF = [];                                      // toLocaleString tworzy formatter przy każdym wywołaniu: wolne przy setkach liczb
+const lb = (v, dz = 0) => v == null || isNaN(v) ? "–" : (_lbF[dz] ||= new Intl.NumberFormat("pl-PL", { minimumFractionDigits: dz, maximumFractionDigits: dz })).format(Number(v));
 const hm = h => { if (h == null || isNaN(h)) return "–"; const m = Math.round(Math.abs(h) * 60); return `${h < 0 ? "-" : ""}${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };  // 7,57 h → 7:34
 const dataKr = d => { const x = new Date(d + "T12:00"); return `${x.getDate()} ${MIES[x.getMonth()]}`; };
 
@@ -2027,15 +2028,25 @@ const ramka = (r, b) => `inset(${Math.max(0, r.top - b.top)}px ${Math.max(0, b.r
 const srodek = () => { const w = innerWidth, h = innerHeight; return { top: h * .4, bottom: h * .6, left: w * .3, right: w * .7 }; };
 
 function skonczAnimacje() { anim.forEach(x => x.finish ? x.finish() : x.remove()); anim = []; }
-function duch() {                                     // stary ekran wyjęty z #widok (te same węzły, wykresy zostają)
+function duch(pelny) {                                     // stary ekran wyjęty z #widok (te same węzły, wykresy zostają)
   const r = widok.getBoundingClientRect(), g = document.createElement("div");
   g.className = "duch";
-  g.style.cssText = `top:${r.top}px;left:${r.left}px;width:${r.width}px`;
-  while (widok.firstChild) g.appendChild(widok.firstChild);
+  // tylko to, co widać: przeniesione węzły trzeba ułożyć od nowa, a długie ekrany (Dziś, Czat) kosztowały ~100 ms
+  const dzieci = [...widok.children], rr = dzieci.map(c => c.getBoundingClientRect()), h = pelny ? Infinity : innerHeight;
+  const pierwszy = pelny ? 0 : rr.findIndex(x => x.bottom > 0), pierwszyR = pierwszy >= 0 ? rr[pierwszy].top : r.top;
+  g.style.cssText = `top:${pierwszy > 0 ? pierwszyR - parseFloat(getComputedStyle(dzieci[pierwszy]).marginTop || 0) : r.top}px;left:${r.left}px;width:${r.width}px`;
+  dzieci.forEach((c, i) => { if (i < pierwszy || rr[i].top > h) c.remove(); else g.appendChild(c); });
+  if (pierwszy > 0) g.style.paddingTop = "0";
   document.body.appendChild(g);
   return g;
 }
-function animuj(el, kl, opt) { const x = el.animate(kl, opt); anim.push(x); return x; }
+function animuj(el, kl, opt) {                       // body.ruch = na czas animacji bez rozmywania tła pod kartami (styl.css)
+  const x = el.animate(kl, opt); anim.push(x);
+  document.body.classList.add("ruch");
+  const k = () => setTimeout(() => { if (!anim.some(a => a.playState === "running")) document.body.classList.remove("ruch"); }, 30);
+  x.finished.then(k, k);
+  return x;
+}
 
 function pokazZPrzejsciem(v) {
   const p = przejscie; przejscie = null; clearTimeout(ladTimer);
@@ -2071,13 +2082,13 @@ function pokazZPrzejsciem(v) {
   } else if (p.typ === "otworz") {
     widok.classList.add("nad");
     const b = widok.getBoundingClientRect();
-    const x = animuj(widok, [{ clipPath: ramka(p.r, b), opacity: .5 }, { clipPath: "inset(0px 0px 0px 0px round 0px)", opacity: 1, offset: .9 }, { clipPath: "inset(0px 0px 0px 0px round 0px)", opacity: 1 }], { duration: 500, easing: SPR });
+    const x = animuj(widok, [{ clipPath: ramka(p.r, b), opacity: .8 }, { clipPath: "inset(0px 0px 0px 0px round 0px)", opacity: 1, offset: .9 }, { clipPath: "inset(0px 0px 0px 0px round 0px)", opacity: 1 }], { duration: 500, easing: SPR });
     x.finished.then(() => widok.classList.remove("nad"), () => widok.classList.remove("nad"));
-    sprzataj(animuj(g, [{ transform: "none", opacity: 1, filter: "blur(0)" }, { transform: "scale(.93)", opacity: 0, filter: "blur(6px)" }], { duration: 500, easing: SPR }));
+    sprzataj(animuj(g, [{ transform: "none", opacity: 1 }, { transform: "scale(.96)", opacity: 0, offset: .35 }, { transform: "scale(.93)", opacity: 0 }], { duration: 500, easing: SPR }));   // bez blur: szybciej znika
   } else if (p.typ === "zamknij") {
     g.classList.add("nad");
     const b = g.getBoundingClientRect();
-    animuj(widok, [{ transform: "scale(.93)", opacity: .3, filter: "blur(6px)" }, { transform: "none", opacity: 1, filter: "blur(0)" }], { duration: 440, easing: SPR });
+    animuj(widok, [{ transform: "scale(.93)", opacity: .3 }, { transform: "none", opacity: 1 }], { duration: 440, easing: SPR });
     sprzataj(animuj(g, [{ clipPath: "inset(0px 0px 0px 0px round 0px)", opacity: 1 }, { clipPath: ramka(p.r, b), opacity: .7, offset: .85 }, { clipPath: ramka(p.r, b), opacity: 0 }], { duration: 420, easing: SPR }));
   }
 }
@@ -2112,7 +2123,7 @@ document.addEventListener("click", e => {
 const dziecko = (rodzic, el) => { while (el && el.parentElement !== rodzic) el = el.parentElement; return el; };
 function pokazZakres(v, zk) {
   skonczAnimacje();
-  const g = spokojnie.matches ? null : duch();
+  const g = spokojnie.matches ? null : duch(true);
   _ih.set.call(widok, v);
   if (!g) return;
   anim.push(g);
