@@ -136,13 +136,13 @@ def zaplanuj(powod="", prosba="", dni=None, pytaj=False, szybko=False):
            "nie przepisuj ich od nowa." if szybko else "")] if x)
     effort = "medium" if szybko else "high"     # z czatu: Antek czeka na ekranie, więc szybciej
     w = ai.zapytaj(prompt, SCHEMAT, effort=effort, limit_s=600, ciezki=True)
-    problemy = kontrola(db, w.get("treningi") or [], ist, cel.faza_teraz(m), cel.ftp(db))
+    problemy = kontrola(db, w.get("treningi") or [], ist, m, cel.ftp(db))
     if problemy:                              # jedna poprawka: Claude dostaje konkretne zarzuty
         log.info("kontrola planu: %s", problemy)
         w = ai.zapytaj(prompt + "\n\nTWÓJ PIERWSZY PLAN:\n" + json.dumps(w, ensure_ascii=False) +
                        "\n\nKONTROLA WYKRYŁA PROBLEMY:\n- " + "\n- ".join(problemy) +
                        "\nPopraw plan (albo uzasadnij w 'uzasadnienie', dlaczego to celowe).", SCHEMAT, effort=effort, limit_s=600, ciezki=True)
-        problemy = kontrola(db, w.get("treningi") or [], ist, cel.faza_teraz(m), cel.ftp(db))
+        problemy = kontrola(db, w.get("treningi") or [], ist, m, cel.ftp(db))
     wstrzymaj = dni_duzych_zmian(w.get("treningi") or [], ist) if pytaj else set()
     zmiany, prop = zastosuj(db, w.get("treningi") or [], od, do, ist, powod, wstrzymaj)
     if prop:
@@ -322,16 +322,30 @@ def partia(t):
     return "gora" if g > n else "nogi"
 
 
-def kontrola(db, treningi, ist, faza, ftp):
-    """twarde reguły z bazy wiedzy sprawdzane kodem -> lista problemów (pusta = OK)"""
+def kontrola(db, treningi, ist, m, ftp):
+    """twarde reguły z bazy wiedzy sprawdzane kodem, osobno dla każdego tygodnia (pon–ndz) planu
+    -> lista problemów (pusta = OK)"""
     po_id = {r["id"]: r for r in ist}
-    pelne = []
+    tyg = {}
     for t in treningi:
         if t.get("zostaw_id") in po_id:
             r = po_id[t["zostaw_id"]]
             t = {"dzien": r["dzien"], "sport": r["sport"], "tytul": r["tytul"], "kroki": json.loads(r["kroki"] or "[]")}
-        pelne.append(t)
-    pelne.sort(key=lambda t: t.get("dzien", ""))
+        try:
+            klucz = date.fromisoformat(t.get("dzien") or "").isocalendar()[:2]
+        except ValueError:
+            klucz = (0, 0)
+        tyg.setdefault(klucz, []).append(t)
+    p = []
+    for klucz in sorted(tyg):
+        pelne = sorted(tyg[klucz], key=lambda t: t.get("dzien", ""))
+        pocz = next((t["dzien"] for t in pelne if t.get("dzien")), None)
+        wyn = _kontrola_tydzien(db, pelne, cel.faza_teraz(m, pocz) if pocz else None, ftp)
+        p += [f"tydzień od {pocz}: {x}" for x in wyn] if len(tyg) > 1 else wyn
+    return p
+
+
+def _kontrola_tydzien(db, pelne, faza, ftp):
     tren = [t for t in pelne if t.get("sport") != "odpoczynek"]
     p = []
     godz = sum(budowa.czas_min(t) for t in tren) / 60

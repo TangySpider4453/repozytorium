@@ -7,8 +7,9 @@ podmienione na Edge 1050 (liczy się do statusu treningowego) → upload do Garm
 kopia MyWhoosh w intervals.icu usuwana (Garmin i tak ją tam przyśle, więc zostaje jedna). Gdy Garmin już ma jazdę
 w tym samym czasie (np. nagraną też na Edge), nic nie wrzuca, tylko usuwa kopię MyWhoosh. Stan w kv `mywhoosh`.
 
-W drugą stronę (`wyslij_plan`): treningi rowerowe z planu Trenera (dziś + 14 dni) → kalendarz intervals.icu jako
-WORKOUT z plikiem .zwo (external_id `trener-<id planu>`); intervals.icu sam wysyła je do MyWhoosh. Zmienione
+W drugą stronę (`wyslij_plan`): cały plan Trenera (dziś + 28 dni) → kalendarz intervals.icu: rower jako WORKOUT z
+.zwo (intervals.icu sam wysyła go do MyWhoosh), bieg i siłka z rozpisanymi krokami/ćwiczeniami w opisie, wolne
+jako notatki, fazy makrocyklu, start docelowy i szkic tygodni za zakresem planu (external_id `trener-…`). Zmienione
 nadpisuje, usunięte z planu kasuje. W intervals.icu „Upload planned workouts” do Garmina ma być WYŁĄCZONE (Trener
 sam wysyła treningi na zegarek, inaczej byłyby dwa). Stan w kv `mywhoosh_plan`."""
 import base64
@@ -22,7 +23,7 @@ import urllib.error
 import urllib.request
 from datetime import date, datetime, timedelta
 
-from . import baza, cel, fit_urzadzenie, zwo
+from . import baza, budowa, cel, config, fit_urzadzenie, zwo
 from .garmin import polacz, wywolaj
 
 log = logging.getLogger(__name__)
@@ -142,39 +143,126 @@ def przenies(dni=10):
     return wyn
 
 
-def wyslij_plan(dni=14):
-    """plan rowerowy Trenera → kalendarz intervals.icu (→ MyWhoosh). -> lista zmian"""
+TYP = {"rower": "Ride", "bieg": "Run", "silka": "WeightTraining"}
+CEL_TXT = {"strefa_mocy": "Z{strefa} mocy", "strefa_tetna": "Z{strefa} tętna", "moc": "{od:.0f}–{do:.0f} W",
+           "tetno": "{od:.0f}–{do:.0f} bpm", "tempo": "tempo {od}–{do}", "kadencja": "kadencja {od:.0f}–{do:.0f}"}
+
+
+def _krok_txt(k):
+    """krok planu → linia tekstu do opisu w intervals"""
+    r = k.get("rodzaj")
+    if r == "powtorz":
+        return f"{k.get('razy') or 1}× [" + " | ".join(_krok_txt(x) for x in k.get("kroki") or []) + "]"
+    if r == "cwiczenie":
+        ile = f"{k['powt']} powt." if k.get("powt") else (f"{k['czas_s']} s" if k.get("czas_s") else "")
+        s = f"{k.get('nazwa') or k.get('garmin') or 'ćwiczenie'}: {k.get('serie') or 1}× {ile}".strip()
+        if k.get("kg"):
+            s += f" @ {k['kg']:g} kg"
+        if k.get("przerwa_s"):
+            s += f", przerwa {k['przerwa_s'] // 60}:{k['przerwa_s'] % 60:02d}"
+    else:
+        dl = f"{k['czas_min']:g} min" if k.get("czas_min") else (f"{k['dystans_km']:g} km" if k.get("dystans_km") else "")
+        s = f"{r} {dl}".strip()
+        wz = CEL_TXT.get(k.get("cel") or "")
+        if wz:
+            try:
+                s += " — " + wz.format(strefa=k.get("strefa") or "?", od=k.get("od") or 0, do=k.get("do") or 0)
+            except (ValueError, TypeError):
+                pass
+    if k.get("opis"):
+        s += f" ({k['opis'].strip()})"
+    return s
+
+
+def _opis(t):
+    o = "\n".join(x for x in (t.get("opis") or "").split("\n") if config.ZNACZNIK not in x).strip()
+    kroki = [_krok_txt(k) for k in t["kroki"]]
+    return (o + ("\n\n" if o and kroki else "") + "\n".join("• " + x for x in kroki)).strip()
+
+
+def _notatki(db, ost_dzien, dzis, tyg=4):
+    """fazy makrocyklu, start i szkic tygodni za zakresem dokładnego planu (do dziś+tyg tygodni)"""
+    m = cel.makrocykl(db) or {}
+    ev = []
+    for f in m.get("fazy", []):
+        ev.append({"category": "NOTE", "start_date_local": f"{f['od']}T00:00:00", "end_date_local": f"{f['do']}T00:00:00",
+                   "name": f"Faza: {f['nazwa']}", "external_id": f"trener-faza-{f['od']}",
+                   "description": f"{f['cel']}\n\n{f['godziny_tyg_od']:g}–{f['godziny_tyg_do']:g} h/tydz.\n"
+                                  f"Intensywność: {f['intensywnosc']}\n"
+                                  + "".join(f"• {s}\n" for s in f.get("sesje_kluczowe") or [])
+                                  + (f"Siłka: {f['silka_tyg']:g}×/tydz.\n" if f.get("silka_tyg") else "")
+                                  + (f"Rytm: {f['rytm']}\n" if f.get("rytm") else "")
+                                  + "".join(f"Test: {s}\n" for s in f.get("testy") or [])})
+    if m.get("data_docelowa") and m["data_docelowa"] >= dzis.isoformat():
+        ev.append({"category": "RACE_A", "type": "Ride", "start_date_local": f"{m['data_docelowa']}T00:00:00",
+                   "name": "🏁 Start docelowy", "external_id": "trener-start",
+                   "description": m.get("cel_glowny") or ""})
+    d, koniec = ost_dzien + timedelta(days=1), dzis + timedelta(weeks=tyg)
+    while d <= koniec:
+        nd = d + timedelta(days=6 - d.weekday())
+        f = cel.faza_teraz(m, d.isoformat())
+        if f:
+            ev.append({"category": "NOTE", "start_date_local": f"{d}T00:00:00", "end_date_local": f"{nd}T00:00:00",
+                       "name": f"Szkic tygodnia ({f['godziny_tyg_od']:g}–{f['godziny_tyg_do']:g} h)",
+                       "external_id": f"trener-szkic-{d}",
+                       "description": "Szkic — dokładny plan pojawi się, gdy tydzień się zbliży.\n\n"
+                                      f"{f['nazwa']}\nIntensywność: {f['intensywnosc']}\n"
+                                      + "".join(f"• {s}\n" for s in f.get("sesje_kluczowe") or [])})
+        d = nd + timedelta(days=1)
+    return ev
+
+
+def wyslij_plan(dni=28):
+    """cały plan Trenera → kalendarz intervals.icu: rower (.zwo → MyWhoosh), bieg, siłka z ćwiczeniami, wolne,
+    fazy makrocyklu, start i szkic tygodni za zakresem planu. Na Garmina wysyła sam Trener (w intervals
+    „Upload planned workouts to Garmin” wyłączone). -> lista zmian"""
     if not skonfigurowany():
         return []
     db = baza.polacz()
     stan = baza.kv(db, "mywhoosh_plan", {})            # external_id -> skrót wysłanej treści
     dzis = date.today()
-    rows = db.execute("SELECT * FROM plan WHERE sport='rower' AND dzien BETWEEN ? AND ? "
+    rows = db.execute("SELECT * FROM plan WHERE dzien BETWEEN ? AND ? "
                       "AND stan NOT IN ('usuniety','do_usuniecia','zdjety') ORDER BY dzien, id",
                       (dzis.isoformat(), (dzis + timedelta(days=dni)).isoformat())).fetchall()
     ftp = cel.ftp(db)
-    teraz, nowe = {}, []
+    teraz, nowe, ost = {}, [], dzis
     for r in rows:
         t = dict(r)
         t["kroki"] = json.loads(t["kroki"] or "[]")
-        ev = {"category": "WORKOUT", "type": "Ride", "start_date_local": f"{t['dzien']}T00:00:00",
-              "name": t["tytul"], "description": t.get("opis") or "", "external_id": f"trener-{t['id']}",
-              "filename": f"trener-{t['id']}.zwo", "file_contents": zwo.buduj(t, ftp)}
+        ost = max(ost, date.fromisoformat(t["dzien"]))
+        ev = {"start_date_local": f"{t['dzien']}T00:00:00", "name": t["tytul"], "external_id": f"trener-{t['id']}"}
+        if t["sport"] == "odpoczynek":
+            ev.update(category="NOTE", name=f"😴 {t['tytul']}", description=(t.get("opis") or "").strip())
+        else:
+            ev.update(category="WORKOUT", type=TYP.get(t["sport"], "Other"), description=_opis(t),
+                      moving_time=int(budowa.czas_min(t) * 60))
+            if t["sport"] == "rower":
+                ev.update(filename=f"trener-{t['id']}.zwo", file_contents=zwo.buduj(t, ftp))
+        nowe.append(ev)
+    nowe += _notatki(db, ost, dzis)
+    wysl = []
+    for ev in nowe:
         skrot = hashlib.sha1(json.dumps(ev, sort_keys=True).encode()).hexdigest()[:16]
         teraz[ev["external_id"]] = skrot
         if stan.get(ev["external_id"]) != skrot:
-            nowe.append(ev)
+            wysl.append(ev)
     wyn = []
-    if nowe:
-        _zapytanie("POST", "/athlete/0/events/bulk?upsert=true", cialo=nowe)
-        wyn += [f"+ {e['start_date_local'][:10]} {e['name']}" for e in nowe]
-    # usunięte z planu (tylko przyszłe; przeszłe zostają w kalendarzu jako historia)
-    stare = [k for k in stan if k not in teraz and k.startswith("trener-")]
+    if wysl:
+        _zapytanie("POST", "/athlete/0/events/bulk?upsert=true", cialo=wysl)
+        wyn += [f"+ {e['start_date_local'][:10]} {e['name']}" for e in wysl]
+    # zniknęło z planu: treningi tylko przyszłe (przeszłe zostają jako historia), notatki zawsze
     do_usun = []
-    for k in stare:
-        r = db.execute("SELECT dzien, stan FROM plan WHERE id=?", (int(k.split("-")[1]),)).fetchone()
-        if r and r["dzien"] >= dzis.isoformat():
-            do_usun.append(k)
+    for k in stan:
+        if k in teraz or not k.startswith("trener-"):
+            continue
+        reszta = k.split("-", 1)[1]
+        if reszta.isdigit():
+            r = db.execute("SELECT dzien FROM plan WHERE id=?", (int(reszta),)).fetchone()
+            if not r or r["dzien"] < dzis.isoformat():
+                continue
+        elif reszta[-10:] < dzis.isoformat() and not reszta.startswith("faza"):
+            continue
+        do_usun.append(k)
     if do_usun:
         _zapytanie("PUT", "/athlete/0/events/bulk-delete", cialo=[{"external_id": k} for k in do_usun])
         wyn += [f"− {k}" for k in do_usun]
