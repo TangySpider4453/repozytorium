@@ -24,10 +24,10 @@ def odswiez_strefy(g, db):
     baza.ustaw_kv(db, "strefy_dzien", date.today().isoformat())
 
 
-def przeplanuj(powod, prosba="", powiadamiaj=True, pytaj=False, szybko=False):
+def przeplanuj(powod, prosba="", powiadamiaj=True, pytaj=False, szybko=False, dni=None):
     import time
     t0 = time.monotonic()
-    wyn = plan.zaplanuj(powod, prosba, pytaj=pytaj, szybko=szybko)
+    wyn = plan.zaplanuj(powod, prosba, dni=dni, pytaj=pytaj, szybko=szybko)
     if not wyn:
         return None
     t1 = time.monotonic()

@@ -93,6 +93,18 @@ def zrobione_dzis(db):
     return [r[0] for r in db.execute("SELECT typ FROM aktywnosci WHERE dzien=?", (date.today().isoformat(),))]
 
 
+def _kalendarz(u, od, do):
+    """każdy dzień zakresu z nazwą dnia tygodnia i typem dnia Antka (ustawienia `dni_typ`: 7 opisów pon..ndz)"""
+    typ = u.get("dni_typ") or []
+    d, k, linie = date.fromisoformat(od), date.fromisoformat(do), []
+    while d <= k:
+        opis = typ[d.weekday()] if len(typ) == 7 else ""
+        linie.append(f"{d.isoformat()} {kontekst.DNI_PELNE[d.weekday()]}" + (f" — {opis}" if opis else ""))
+        d += timedelta(days=1)
+    return ("KALENDARZ ZAKRESU (dzień tygodnia i ile Antek ma wtedy czasu — dopasuj długość i liczbę sesji "
+            "do dnia; jednorazowe wyjątki z prośby/czatu mają pierwszeństwo):\n" + "\n".join(linie))
+
+
 def zaplanuj(powod="", prosba="", dni=None, pytaj=False, szybko=False):
     """-> dict(komentarz, zmiany) albo None (plan już się liczy)"""
     config.DANE.mkdir(parents=True, exist_ok=True)
@@ -120,6 +132,7 @@ def zaplanuj(powod="", prosba="", dni=None, pytaj=False, szybko=False):
         _lista_cwiczen(not szybko or bool(NOWE_CW.search(prosba or ""))) if "silka" in u["sporty"] else "",
         tierlista.tekst_do_planu(u) if "silka" in u["sporty"] else "",
         f"OBECNY PLAN W ZAKRESIE {od}..{do}:\n{ist_txt}",
+        _kalendarz(u, od, do),
         ZASADY,
         f"ZADANIE: ułóż plan na dni {od} .. {do} (sporty: {', '.join(u['sporty'])}). Powód: {powod or 'aktualizacja'}."
         + (f"\nPROŚBA ANTKA: {prosba}" if prosba else "")
