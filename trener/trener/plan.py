@@ -121,6 +121,12 @@ def zaplanuj(powod="", prosba="", dni=None, pytaj=False, szybko=False):
     if zrobione_dzis(db):                     # dziś już trenował: dzisiejszego nie ruszamy
         od = (dzis + timedelta(days=1)).isoformat()
     do = (dzis + timedelta(days=dni - 1)).isoformat()
+    reczny = u.get("plan_reczny_do") or ""      # plan ułożony ręcznie: automaty go nie ruszają (czat tak)
+    if reczny >= od and not szybko:
+        od = (date.fromisoformat(reczny) + timedelta(days=1)).isoformat()
+        if od > do:
+            log.info("plan ręczny do %s — bez przeplanowania (%s)", reczny, powod)
+            return None
     ist = _istniejace(db, od, do)
     ist_txt = "\n".join(json.dumps({"id": r["id"], "dzien": r["dzien"], "sport": r["sport"], "tytul": r["tytul"],
                                     "opis": r["opis"], "kroki": json.loads(r["kroki"] or "[]")}, ensure_ascii=False)
@@ -133,6 +139,8 @@ def zaplanuj(powod="", prosba="", dni=None, pytaj=False, szybko=False):
         tierlista.tekst_do_planu(u) if "silka" in u["sporty"] else "",
         f"OBECNY PLAN W ZAKRESIE {od}..{do}:\n{ist_txt}",
         _kalendarz(u, od, do),
+        (f"PLAN RĘCZNY: dni do {reczny} są rozpisane ręcznie (zablokowane, nie planujesz ich). Planuj dalej w tym "
+         "samym duchu i objętości." if reczny and reczny >= dzis.isoformat() and not szybko else ""),
         ZASADY,
         f"ZADANIE: ułóż plan na dni {od} .. {do} (sporty: {', '.join(u['sporty'])}). Powód: {powod or 'aktualizacja'}."
         + (f"\nPROŚBA ANTKA: {prosba}" if prosba else "")
@@ -363,6 +371,8 @@ def _kontrola_tydzien(db, pelne, faza, ftp):
     p = []
     godz = sum(budowa.czas_min(t) for t in tren) / 60
     sr = _godz_tyg_ostatnie(db)
+    if not config.ustawienia().get("kontrola_objetosci", True):    # Antek: duża objętość, bez hamulca skoku
+        sr, faza = 0, None
     if sr > 1 and godz > sr * 1.3 and godz - sr > 1.5:
         p.append(f"objętość planu {godz:.1f} h vs średnio {sr:.1f} h/tydz. z 4 tygodni (+{(godz / sr - 1) * 100:.0f}%) — za duży skok")
     if faza:
