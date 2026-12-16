@@ -380,10 +380,19 @@ def _minima(pelne, tren, faza, ftp, godz):
             p.append(f"{t['dzien']} {t['tytul']}: jazda ~{budowa.czas_min(t)} min — min. {mn['rower_min']} min "
                      "(bez krótkich wypełniaczy; wydłuż albo połącz z innym dniem)")
     tekst = " ".join((t.get("tytul") or "") + " " + (t.get("opis") or "") for t in tren)
-    if (faza and LEKKA_FAZA.search(faza.get("nazwa") or "")) or LEKKI_TYDZ.search(tekst):
-        return p                                  # tydzień lżejszy / taper / wyjazd: tylko minimum długości jazdy
+    if faza and LEKKA_FAZA.search(faza.get("nazwa") or ""):
+        return p                                  # taper / wyjazd / regeneracja: tylko minimum długości jazdy
     dni = {t.get("dzien") for t in pelne if t.get("dzien")}
     minuty = lambda wd: sum(budowa.czas_min(t) for t in rower if date.fromisoformat(t["dzien"]).weekday() == wd)
+    if LEKKI_TYDZ.search(tekst):                  # tydzień lżejszy (co 3–4 tyg.): lżej, ale dalej trening
+        ob = u.get("objetosc_tyg") or []
+        if any(date.fromisoformat(d).weekday() == 5 for d in dni) and minuty(5) < 90:
+            p.append(f"tydzień lżejszy, ale sobota i tak min. 90 min roweru (jest {minuty(5):.0f})")
+        if len(dni) >= 6 and len(ob) == 2 and godz < ob[0] * 0.6:
+            p.append(f"tydzień lżejszy {godz:.1f} h — za mało, min. ok. {ob[0] * 0.6:.0f} h (lżej o 30–40%, nie do zera)")
+        if len(dni) >= 6 and not any(_jakosc(t, ftp) for t in rower):
+            p.append("tydzień lżejszy też ma 1 krótką jakość (np. sweet spot albo krótkie zrywy)")
+        return p
     for wd, klucz, nazwa in ((5, "sob_rower_min", "sobota"), (6, "ndz_rower_min", "niedziela")):
         if any(date.fromisoformat(d).weekday() == wd for d in dni) and minuty(wd) < mn[klucz]:
             p.append(f"{nazwa}: rower {minuty(wd):.0f} min, a ma być min. {mn[klucz]} min "
