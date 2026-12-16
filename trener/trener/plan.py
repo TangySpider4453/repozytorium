@@ -61,9 +61,8 @@ ZASADY = """ZASADY FORMATU PLANU:
 - Ciężary dobieraj z historii siłowni (serie z ostatnich treningów). Gdy brak historii — bez kg.
 - Rower z mocą: własne strefy mocy Antka w STAŁYCH WYMAGANIACH → bierz W z nich; inaczej (znane FTP) % FTP wg stref
   Coggana z bazy wiedzy (Z2 = 56–75% FTP itd.).
-- STAŁE WYMAGANIA ANTKA są ważniejsze niż faza makrocyklu: siłka GÓRA tyle razy w tygodniu, ile podał — zawsze
-  jako Push / Pull / Full Upper (tytuły „Siłka Push…”, „Siłka Pull…”, „Siłka Full Upper…”); brzuch na końcu KAŻDEJ
-  siłki (także nóg), skośne/boczne max 1 w tygodniu; nogi dokładasz wg bazy wiedzy, nie kosztem góry.
+- STAŁE WYMAGANIA ANTKA są ważniejsze niż faza makrocyklu i niż ogólne zasady z bazy wiedzy (podział góry, liczba
+  siłek, objętość, brzuch na końcu każdej siłki itd.). Najnowsza „ZMIANA” w wymaganiach ma pierwszeństwo.
 - Trzymaj się BIEŻĄCEJ FAZY makrocyklu (godziny, akcenty, siłka/bieg w tygodniu, rytm tygodni lżejszych) i zasad
   z bazy wiedzy (rozkład intensywności, progresja bez skoków, 48 h po ciężkich nogach, sen/HRV). "cel" każdej jednostki
   = jaką adaptację buduje. Brak wiarygodnego FTP/progów → zaplanuj test zgodnie z protokołem z bazy.
@@ -91,6 +90,47 @@ def _istniejace(db, od, do):
 
 def zrobione_dzis(db):
     return [r[0] for r in db.execute("SELECT typ FROM aktywnosci WHERE dzien=?", (date.today().isoformat(),))]
+
+
+def _styl(u):
+    """jak ma wyglądać tydzień — twarde minima (sprawdza je też kontrola)"""
+    mn = {**config.DOMYSLNE["minima"], **(u.get("minima") or {})}
+    ob = u.get("objetosc_tyg") or []
+    return ("STYL TRENINGU (Antek, junior szosowy przed wyścigiem — to ma być TRENING, nie regeneracja):\n"
+            f"- Każda jazda (poza opcjonalną, testem, rozruchem przed startem) min. {mn['rower_min']} min i ma cel. "
+            "Żadnych „wypełniaczy” 25–35 min Z2.\n"
+            f"- SOBOTA: najdłuższa jazda tygodnia, min. {mn['sob_rower_min'] // 60}:{mn['sob_rower_min'] % 60:02d} h "
+            "(w budowie 3–4:30 h, z wstawkami tempa/sweet spot w drugiej połowie), może być druga sesja (siłka).\n"
+            f"- NIEDZIELA: po siłce nóg rower Z2 min. {mn['ndz_rower_min']} min.\n"
+            "- PON i CZW: siłka + rower 1:15–2 h albo sam dłuższy rower 2–3 h (tu druga jakość: sweet spot/próg).\n"
+            "- ŚR i PT: mało czasu → krótko i mocno (VO2 4–6×3–4 min, 30/30, 40/20, zrywy, próg 2×10–15) albo wolne; "
+            "zwykle jeden z tych dni wolny.\n"
+            f"- Min. {mn['jakosci_tyg']} jednostki jakościowe na rowerze w tygodniu (tempo/sweet spot/próg/VO2/zrywy); "
+            "krótkie wejścia w Z5–Z6 są celem, nie zagrożeniem.\n"
+            + (f"- Objętość w fazach budowy {ob[0]}–{ob[1]} h/tydz. (razem z siłką); tydzień lżejszy co 3–4 tyg. "
+               "(ok. −30–40%, ale dalej z krótką intensywnością).\n" if len(ob) == 2 else "")
+            + "- Gorszy sen/HRV/wysokie ostre obciążenie: zamień intensywność na Z2 albo skróć o ~20–30%, NIE wycinaj "
+              "treningów do zera. Wolne/radykalne cięcie tylko przy chorobie, bólu albo kilku dniach z rzędu wyraźnie "
+              "złych danych.\n"
+              "- Przełożenie treningu = ta sama treść na inny dzień; nie skracaj i nie usuwaj przy tym innych.")
+
+
+def _spadek(nowe, ist, prosba):
+    """zmiana z czatu, która po cichu obcina objętość (bez prośby o mniej) -> lista problemów"""
+    if re.search(r"chor|ból|bol|boli|kontuz|zmęcz|zmecz|krót|krot|mniej|lżej|lzej|odpu|wolne|odwoł|odwol|usu|skró|skro|"
+                 r"nie dam|nie mam czasu|nie zdąż|nie zdaz", prosba or "", re.I):
+        return []
+    po_id = {r["id"]: r for r in ist}
+    def h(ts):
+        return sum(budowa.czas_min(t) for t in ts if t.get("sport") != "odpoczynek" and not t.get("opcjonalny")
+                   and not (t.get("tytul") or "").lower().startswith("opcjonal")) / 60
+    przed = h([{**dict(r), "kroki": json.loads(r["kroki"] or "[]")} for r in ist])
+    po = h([({**dict(po_id[t["zostaw_id"]]), "kroki": json.loads(po_id[t["zostaw_id"]]["kroki"] or "[]")}
+             if t.get("zostaw_id") in po_id else t) for t in nowe])
+    if przed > 1 and po < przed * 0.85:
+        return [f"zmiana z czatu obcina objętość z {przed:.1f} h do {po:.1f} h, a Antek nie prosił o mniej — "
+                "przełóż/zamień treningi zamiast je usuwać, zachowaj objętość"]
+    return []
 
 
 def _kalendarz(u, od, do):
@@ -142,6 +182,7 @@ def zaplanuj(powod="", prosba="", dni=None, pytaj=False, szybko=False):
         (f"PLAN RĘCZNY: dni do {reczny} są rozpisane ręcznie (zablokowane, nie planujesz ich). Planuj dalej w tym "
          "samym duchu i objętości." if reczny and reczny >= dzis.isoformat() and not szybko else ""),
         ZASADY,
+        _styl(u),
         f"ZADANIE: ułóż plan na dni {od} .. {do} (sporty: {', '.join(u['sporty'])}). Powód: {powod or 'aktualizacja'}."
         + (f"\nPROŚBA ANTKA: {prosba}" if prosba else "")
         + ("\nDziś już był trening — dzisiejszego dnia nie planuj." if od != dzis.isoformat() else "")
@@ -154,16 +195,19 @@ def zaplanuj(powod="", prosba="", dni=None, pytaj=False, szybko=False):
            if pytaj else "")
         + ("\nTRYB PROŚBY Z CZATU: zmień tylko to, czego dotyczy prośba, plus to, co musi się przesunąć, żeby "
            "tydzień dalej miał sens (odpoczynek, cele tygodnia). Wszystkie pozostałe treningi zostaw przez zostaw_id — "
-           "nie przepisuj ich od nowa." if szybko else "")] if x)
+           "nie przepisuj ich od nowa. Przełożenie = ten sam trening na inny dzień, objętość tygodnia bez zmian."
+           if szybko else "")] if x)
     effort = "medium" if szybko else "high"     # z czatu: Antek czeka na ekranie, więc szybciej
     w = ai.zapytaj(prompt, SCHEMAT, effort=effort, limit_s=600, ciezki=True)
-    problemy = kontrola(db, w.get("treningi") or [], ist, m, cel.ftp(db))
+    problemy = kontrola(db, w.get("treningi") or [], ist, m, cel.ftp(db)) + (
+        _spadek(w.get("treningi") or [], ist, prosba) if szybko else [])
     if problemy:                              # jedna poprawka: Claude dostaje konkretne zarzuty
         log.info("kontrola planu: %s", problemy)
         w = ai.zapytaj(prompt + "\n\nTWÓJ PIERWSZY PLAN:\n" + json.dumps(w, ensure_ascii=False) +
                        "\n\nKONTROLA WYKRYŁA PROBLEMY:\n- " + "\n- ".join(problemy) +
                        "\nPopraw plan (albo uzasadnij w 'uzasadnienie', dlaczego to celowe).", SCHEMAT, effort=effort, limit_s=600, ciezki=True)
-        problemy = kontrola(db, w.get("treningi") or [], ist, m, cel.ftp(db))
+        problemy = kontrola(db, w.get("treningi") or [], ist, m, cel.ftp(db)) + (
+        _spadek(w.get("treningi") or [], ist, prosba) if szybko else [])
     wstrzymaj = dni_duzych_zmian(w.get("treningi") or [], ist) if pytaj else set()
     zmiany, prop = zastosuj(db, w.get("treningi") or [], od, do, ist, powod, wstrzymaj)
     if prop:
@@ -301,6 +345,61 @@ def _ciezki(t, ftp):
     return False
 
 
+LEKKA_FAZA = re.compile(r"luz|taper|narty|narciar|regener|po wyścigu|przerw", re.I)
+LEKKI_TYDZ = re.compile(r"lżejszy tydzień|tydzień lżejszy|lzejszy tydzien|deload|odciążen|odciazen", re.I)
+
+
+def _jakosc(t, ftp):
+    """jednostka jakościowa na rowerze: ≥ 12 min pracy w Z3+ (tempo i wyżej) albo intensywna wg _ciezki"""
+    if t.get("sport") != "rower":
+        return False
+    if _ciezki(t, ftp):
+        return True
+    def mn(ks, razy=1):
+        s = 0
+        for k in ks or []:
+            if k.get("rodzaj") == "powtorz":
+                s += mn(k.get("kroki"), razy * (k.get("razy") or 1))
+            elif k.get("rodzaj") == "praca" and (
+                    (k.get("cel") in ("strefa_mocy", "strefa_tetna") and (k.get("strefa") or 0) >= 3)
+                    or (k.get("cel") == "moc" and ftp and (k.get("od") or 0) >= 0.76 * ftp)):
+                s += razy * (k.get("czas_min") or 0)
+        return s
+    return mn(t.get("kroki")) >= 12
+
+
+def _minima(pelne, tren, faza, ftp, godz):
+    """twarde minima stylu Antka (ustawienia `minima`, `objetosc_tyg`) -> problemy"""
+    u = config.ustawienia()
+    mn = {**config.DOMYSLNE["minima"], **(u.get("minima") or {})}
+    p = []
+    opc = lambda t: t.get("opcjonalny") or (t.get("tytul") or "").lower().startswith("opcjonal")
+    rower = [t for t in tren if t.get("sport") == "rower" and not opc(t)]
+    for t in rower:
+        if budowa.czas_min(t) < mn["rower_min"] and not re.search(r"test|rozruch|opener|start", t.get("tytul") or "", re.I):
+            p.append(f"{t['dzien']} {t['tytul']}: jazda ~{budowa.czas_min(t)} min — min. {mn['rower_min']} min "
+                     "(bez krótkich wypełniaczy; wydłuż albo połącz z innym dniem)")
+    tekst = " ".join((t.get("tytul") or "") + " " + (t.get("opis") or "") for t in tren)
+    if (faza and LEKKA_FAZA.search(faza.get("nazwa") or "")) or LEKKI_TYDZ.search(tekst):
+        return p                                  # tydzień lżejszy / taper / wyjazd: tylko minimum długości jazdy
+    dni = {t.get("dzien") for t in pelne if t.get("dzien")}
+    minuty = lambda wd: sum(budowa.czas_min(t) for t in rower if date.fromisoformat(t["dzien"]).weekday() == wd)
+    for wd, klucz, nazwa in ((5, "sob_rower_min", "sobota"), (6, "ndz_rower_min", "niedziela")):
+        if any(date.fromisoformat(d).weekday() == wd for d in dni) and minuty(wd) < mn[klucz]:
+            p.append(f"{nazwa}: rower {minuty(wd):.0f} min, a ma być min. {mn[klucz]} min "
+                     + ("(najdłuższa jazda tygodnia)" if wd == 5 else "(rower Z2 po siłce nóg)"))
+    if len(dni) >= 6:
+        jak = [t for t in rower if _jakosc(t, ftp)]
+        if len(jak) < mn["jakosci_tyg"]:
+            p.append(f"jakości na rowerze {len(jak)}×, a ma być min. {mn['jakosci_tyg']}× w tygodniu "
+                     "(tempo/sweet spot/próg/VO2/zrywy)")
+        ob = u.get("objetosc_tyg") or []
+        dol = max(ob[0] if len(ob) == 2 else 0, (faza or {}).get("godziny_tyg_od") or 0)
+        if dol and godz < dol * 0.9:
+            p.append(f"objętość tygodnia {godz:.1f} h, a ma być min. {dol:g} h — to ma być trening, nie regeneracja")
+    return p
+
+
 def _godz_tyg_ostatnie(db, tygodnie=4):
     od = (date.today() - timedelta(weeks=tygodnie)).isoformat()
     s = sum((baza.rozpakuj(r[0]) or {}).get("duration") or 0 for r in
@@ -371,13 +470,15 @@ def _kontrola_tydzien(db, pelne, faza, ftp):
     p = []
     godz = sum(budowa.czas_min(t) for t in tren) / 60
     sr = _godz_tyg_ostatnie(db)
-    if not config.ustawienia().get("kontrola_objetosci", True):    # Antek: duża objętość, bez hamulca skoku
-        sr, faza = 0, None
+    hamulec = config.ustawienia().get("kontrola_objetosci", True)  # False: Antek chce dużej objętości, bez hamulca
+    if not hamulec:
+        sr = 0
     if sr > 1 and godz > sr * 1.3 and godz - sr > 1.5:
         p.append(f"objętość planu {godz:.1f} h vs średnio {sr:.1f} h/tydz. z 4 tygodni (+{(godz / sr - 1) * 100:.0f}%) — za duży skok")
-    if faza:
+    if faza and hamulec:
         if godz > faza["godziny_tyg_do"] * 1.15:
             p.append(f"{godz:.1f} h powyżej widełek fazy {faza['nazwa']} ({faza['godziny_tyg_od']}-{faza['godziny_tyg_do']} h)")
+    p += _minima(pelne, tren, faza, ftp, godz)
     ciezkie = [t for t in tren if _ciezki(t, ftp)]
     if len(ciezkie) > 3:
         p.append(f"{len(ciezkie)} jednostek intensywnych w tygodniu ({', '.join(t['tytul'] for t in ciezkie)}) — zwykle max 2-3")
@@ -390,8 +491,10 @@ def _kontrola_tydzien(db, pelne, faza, ftp):
         for k in t.get("kroki") or [])})
     for d in nogi:
         nast = (date.fromisoformat(d) + timedelta(days=1)).isoformat()
-        if nast in dni_ciezkie:
-            p.append(f"ciężkie nogi na siłowni {d}, a następnego dnia ({nast}) intensywny trening — potrzebne ~48 h")
+        dlugie = [t for t in ciezkie if t["dzien"] == nast and budowa.czas_min(t) > 90]
+        if nast in dni_ciezkie and (hamulec or dlugie):   # krótka mocna jednostka dzień po nogach — OK (Antek 16.12)
+            p.append(f"ciężkie nogi na siłowni {d}, a następnego dnia ({nast}) intensywny trening — potrzebne ~48 h"
+                     + (" (krótka mocna jednostka do 90 min jest OK)" if not hamulec else ""))
     gora_tyg = int(config.ustawienia().get("gora_tyg") or 0)
     dni = {t.get("dzien") for t in pelne if t.get("dzien")}
     if gora_tyg and len(dni) >= 5:            # STAŁE WYMAGANIE Antka: góra N× w tygodniu (opcjonalne się nie liczą)

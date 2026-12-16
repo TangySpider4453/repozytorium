@@ -2,6 +2,7 @@
 Tygodniowe plany trzymają się bieżącej fazy. Przebudowa: zmiana celów/dostępności, koniec makrocyklu, prośba w czacie."""
 import hashlib
 import json
+import re
 import logging
 from datetime import date
 from pathlib import Path
@@ -109,6 +110,7 @@ def zbuduj(prosba="", db=None):
         badania.zbadaj(db, prosba)
     badania.postep(db, "Układam periodyzację do celu")
     u = config.ustawienia()
+    ob = u.get("objetosc_tyg") or []
     b = baza.kv(db, "badania") or {}
     oc = b.get("ocena") or {}
     prompt = "\n\n".join([
@@ -122,8 +124,15 @@ def zbuduj(prosba="", db=None):
         "z ostatnich tygodni i dostępności — bez skoków), rozkład intensywności, sesje kluczowe (konkretne, z biblioteki),"
         " ile siłowni i biegu tygodniowo (siłka góra = STAŁE WYMAGANIA ANTKA, w każdej fazie), rytm tygodni lżejszych, testy (np. FTP). Zasady indywidualne = wnioski z jego "
         "danych (np. słabszy sen w tygodniu szkolnym, reakcja HRV na ciężkie bloki)."
+        + (f"\nOBJĘTOŚĆ (decyzja Antka, wiążąca): w fazach budowy {ob[0]}–{ob[1]} h/tydz. razem z siłką; "
+           "niżej tylko tydzień lżejszy, taper, wyjazd/przerwa i regeneracja po starcie." if len(ob) == 2 else "")
         + (f"\nDODATKOWO: {prosba}" if prosba else "")])
     w = ai.zapytaj(prompt, SCHEMAT, effort="high", limit_s=600, ciezki=True)
+    if len(ob) == 2:                          # pilnuj widełek Antka (model lubi ciąć objętość „na wszelki wypadek”)
+        for f in w.get("fazy", []):
+            if not re.search(r"luz|taper|narty|narciar|regener|po wyścigu|przerw|start", f.get("nazwa") or "", re.I):
+                f["godziny_tyg_od"] = max(f.get("godziny_tyg_od") or 0, ob[0])
+                f["godziny_tyg_do"] = max(f.get("godziny_tyg_do") or 0, ob[1])
     w["_odcisk"] = odcisk_makro()
     w["_utworzono"] = baza.teraz()
     baza.ustaw_kv(db, "makrocykl", w)
