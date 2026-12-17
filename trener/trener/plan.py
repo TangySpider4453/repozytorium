@@ -96,6 +96,9 @@ def _styl(u):
     """jak ma wyglądać tydzień — twarde minima (sprawdza je też kontrola)"""
     mn = {**config.DOMYSLNE["minima"], **(u.get("minima") or {})}
     ob = u.get("objetosc_tyg") or []
+    rt = u.get("rower_tyg") or []
+    gm = u.get("gora_min_max") or []
+    nd = u.get("nogi_tyg_daty") or []
     return ("STYL TRENINGU (Antek, junior szosowy przed wyścigiem — to ma być TRENING, nie regeneracja):\n"
             f"- Każda jazda (poza opcjonalną, testem, rozruchem przed startem) min. {mn['rower_min']} min i ma cel. "
             "Żadnych „wypełniaczy” 25–35 min Z2.\n"
@@ -109,6 +112,12 @@ def _styl(u):
             "krótkie wejścia w Z5–Z6 są celem, nie zagrożeniem.\n"
             + (f"- Objętość w fazach budowy {ob[0]}–{ob[1]} h/tydz. (razem z siłką); tydzień lżejszy co 3–4 tyg. "
                "(ok. −30–40%, ale dalej z krótką intensywnością).\n" if len(ob) == 2 else "")
+            + (f"- ROWER {rt[0]}–{rt[1]} h/tydz. w fazach budowy (sam rower, bez siłki) — priorytet nad siłką; "
+               "wyścigi 100 km+, więc sobota w budowie 3:30–4:30 h.\n" if len(rt) == 2 else "")
+            + (f"- Siłka GÓRA krótko: {gm[0]}–{gm[1]} min (te same kluczowe ćwiczenia pod V-taper, mniej serii "
+               "akcesoriów) — żeby nie zabierała regeneracji rowerowi.\n" if len(gm) == 2 else "")
+            + "".join(f"- Od {d}: siłka NOGI {n}× w tygodniu (utrzymanie siły/mocy, świeże nogi na jakość).\n"
+                      for d, n in nd)
             + "- Gorszy sen/HRV/wysokie ostre obciążenie: zamień intensywność na Z2 albo skróć o ~20–30%, NIE wycinaj "
               "treningów do zera. Wolne/radykalne cięcie tylko przy chorobie, bólu albo kilku dniach z rzędu wyraźnie "
               "złych danych.\n"
@@ -401,6 +410,11 @@ def _minima(pelne, tren, faza, ftp, godz):
         if len(jak) < mn["jakosci_tyg"]:
             p.append(f"jakości na rowerze {len(jak)}×, a ma być min. {mn['jakosci_tyg']}× w tygodniu "
                      "(tempo/sweet spot/próg/VO2/zrywy)")
+        rt = u.get("rower_tyg") or []
+        h_rower = sum(budowa.czas_min(t) for t in rower) / 60
+        if len(rt) == 2 and h_rower < rt[0] * 0.9:
+            p.append(f"rower {h_rower:.1f} h w tygodniu, a ma być min. {rt[0]} h (sam rower) — wydłuż jazdy, "
+                     "zwłaszcza sobotę i pon/czw")
         ob = u.get("objetosc_tyg") or []
         dol = max(ob[0] if len(ob) == 2 else 0, (faza or {}).get("godziny_tyg_od") or 0)
         if dol and godz < dol * 0.9:
@@ -519,6 +533,10 @@ def _kontrola_tydzien(db, pelne, faza, ftp):
                 p.append("góra ma być jako Push, Pull i Full Upper — brakuje: " + ", ".join(brak))
     u = config.ustawienia()
     nogi_tyg = int(u.get("nogi_tyg") or 0)
+    pocz = min((t.get("dzien") for t in pelne if t.get("dzien")), default="")
+    for d, n in sorted(u.get("nogi_tyg_daty") or []):   # np. od marca nogi 1× (Antek 17.12)
+        if pocz and pocz >= d:
+            nogi_tyg = int(n)
     if nogi_tyg and len(dni) >= 6:
         dol = [t for t in tren if partia(t) == "nogi" and not t.get("opcjonalny")]
         if len(dol) < nogi_tyg:
@@ -553,6 +571,12 @@ def _kontrola_tydzien(db, pelne, faza, ftp):
     for t in silki:                              # „porządne” siłki: nie skracać do 30–40 min (decyzja Antka 18.11)
         lzej = any(x in ((t.get("tytul") or "") + " " + (t.get("opis") or "")).lower() for x in ("deload", "techniczn"))
         prog = round(min_s * 0.8) if lzej else min_s
+        gm = u.get("gora_min_max") or []
+        if len(gm) == 2 and partia(t) == "gora" and not t.get("opcjonalny"):
+            if not gm[0] <= budowa.czas_min(t) <= gm[1]:
+                p.append(f"{t['dzien']} {t['tytul']}: góra ~{budowa.czas_min(t)} min, a ma być {gm[0]}–{gm[1]} min "
+                         "(kluczowe ćwiczenia V-taper zostają, mniej serii akcesoriów)")
+            continue
         if prog and not t.get("opcjonalny") and budowa.czas_min(t) < prog:
             p.append(f"{t['dzien']} {t['tytul']}: siłka ~{budowa.czas_min(t)} min, a Antek chce pełnych treningów "
                      f"(min. {prog} min z rozgrzewką: więcej ćwiczeń/serii; lżej = wyższy RIR albo ciężar, nie 2 serie)")

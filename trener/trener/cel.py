@@ -48,9 +48,16 @@ def progi(db):
     """FTP, tętno progowe, strefy tętna — czytelnie dla Claude"""
     s = baza.kv(db, "strefy", {}) or {}
     w = []
-    ftp = (s.get("ftp") or {}).get("functionalThresholdPower")
-    if ftp:
-        w.append(f"FTP rower: {ftp} W (z Garmina, {str((s.get('ftp') or {}).get('calendarDate', ''))[:10]})")
+    ftp_g = (s.get("ftp") or {}).get("functionalThresholdPower")
+    r = config.ustawienia().get("ftp_reczne") or {}
+    if ftp(db) and ftp(db) == r.get("w"):
+        w.append(f"FTP rower: {r['w']} W (test {r.get('dzien')}: {r.get('zrodlo')}) — tego używaj"
+                 + (f"; Garmin podaje {ftp_g} W" if ftp_g else ""))
+    elif ftp_g:
+        w.append(f"FTP rower: {ftp_g} W (z Garmina, {str((s.get('ftp') or {}).get('calendarDate', ''))[:10]})")
+    from . import rampa
+    if rampa.tekst(db):
+        w.append(rampa.tekst(db))
     lt = (s.get("prog_mleczanowy") or {}).get("speed_and_heart_rate") or {}
     if lt.get("heartRateCycling") or lt.get("heartRate"):
         w.append(f"Tętno progowe: rower {lt.get('heartRateCycling')}, bieg {lt.get('heartRate')}"
@@ -63,7 +70,12 @@ def progi(db):
 
 
 def ftp(db):
-    return ((baza.kv(db, "strefy", {}) or {}).get("ftp") or {}).get("functionalThresholdPower")
+    """FTP do planu: z testu rampowego (`ftp_reczne`), gdy nowszy niż FTP z Garmina; inaczej Garmin"""
+    g = (baza.kv(db, "strefy", {}) or {}).get("ftp") or {}
+    r = config.ustawienia().get("ftp_reczne") or {}
+    if r.get("w") and (not g.get("functionalThresholdPower") or r.get("dzien", "") >= str(g.get("calendarDate", ""))[:10]):
+        return r["w"]
+    return g.get("functionalThresholdPower")
 
 
 def odcisk_celow():

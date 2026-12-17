@@ -30,6 +30,10 @@ DOMYSLNE = {
     "model": "claude-sonnet-5-5",        # w tle: analiza, ankieta, cel dnia… (26.11: bez Haiku)
     "model_ciezki": "claude-sonnet-5-5", # ciężkie: plan, cel, badania
     "minima": {"rower_min": 45, "sob_rower_min": 150, "ndz_rower_min": 60, "jakosci_tyg": 2},  # kontrola planu (Antek 16.12)
+    "rower_tyg": [],                # [od, do] h roweru/tydz. w fazach budowy (Antek 17.12: 10–12)
+    "gora_min_max": [],             # [min, max] min siłki góry (Antek 17.12: 45–55, krótko pod rower)
+    "nogi_tyg_daty": [],            # [[od dnia, ile nóg/tydz.]], np. [["2027-03-01", 1]] — nadpisuje nogi_tyg
+    "ftp_reczne": {},               # {"w", "dzien", "zrodlo"} z testu rampowego; nowsze niż Garmin → używane
     "objetosc_tyg": [],             # [od, do] h/tydz. w fazach budowy (pusto = makrocykl sam dobiera)
     "gora_tyg": 3, "nogi_tyg": 2, "dni_tylko_nogi": [], "dni_jedna_sesja": [], "weekend_dwie_max": 2, "silka_min_min": 55, "tetno_ciezkie": None,                  # siłka góra: tyle razy w tygodniu ZAWSZE (decyzja Antka 17.11, sprawdza kontrola planu)
     "wymagania": "Góra na siłowni 3× w tygodniu, niezmiennie, w każdej fazie i każdym tygodniu (w lżejszym tygodniu "

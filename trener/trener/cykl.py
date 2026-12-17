@@ -104,6 +104,17 @@ def cykl():
     g = polacz()
     odswiez_strefy(g, db)
     teraz = datetime.now()
+    # 0c) test rampowy: Wmax i FTP z okrążeń (przed analizą, żeby widziała nowe progi)
+    from . import rampa
+    for a in w["nowe_aktywnosci"]:
+        if rampa.jest_rampa(a, db):
+            try:
+                r = rampa.ocen(g, db, a)
+                if r:
+                    powiadom.powiadom("📈 Test rampowy", f"Wmax {r['wmax']} W → FTP ≈ {r['ftp']} W. Strefy mocy w planie "
+                                      "liczone od nowego FTP.", "/#plan", db)
+            except Exception:
+                log.exception("rampa")
     # 1) po treningu
     tr = analiza.nowe_treningi_do_analizy(db, w["nowe_aktywnosci"])
     if tr:
