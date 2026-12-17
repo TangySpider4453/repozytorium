@@ -1,5 +1,6 @@
-"""Cykl co 15 min (timer; `szybki` co minutę odpala go wcześniej, gdy w Garminie pojawi się nowy trening): sync → strefy (raz dziennie) → analiza po treningu → analiza poranna (gdy jest sen) →
-tygodniowa (poniedziałek) → uzupełnienie/korekta planu → wysłanie zmian na zegarek."""
+"""Cykl co 15 min (timer; `szybki` co minutę odpala go wcześniej, gdy w Garminie pojawi się nowy trening): zmiany z
+intervals.icu → sync Garmina (odczyt) → strefy (raz dziennie) → analiza po treningu → analiza poranna (gdy jest sen) →
+tygodniowa (poniedziałek) → uzupełnienie/korekta planu → plan do intervals.icu, siłka na Garmina."""
 import json
 import logging
 from datetime import date, datetime, timedelta
@@ -32,13 +33,9 @@ def przeplanuj(powod, prosba="", powiadamiaj=True, pytaj=False, szybko=False, dn
         return None
     t1 = time.monotonic()
     db = baza.polacz()
-    if config.ustawienia()["auto_zegarek"]:
-        try:
-            wyn["zegarek"] = zegarek.synchronizuj_plan(polacz(), db)
-            log.info("przeplanowanie: plan %.0f s, zegarek %.0f s (%d zmian)", t1 - t0, time.monotonic() - t1, len(wyn["zegarek"]))
-        except Exception as ex:
-            log.exception("zegarek")
-            wyn["zegarek"] = [f"błąd wysyłania: {ex}"]
+    from . import kalendarz                   # plan → intervals.icu (główny kalendarz) + siłka → Garmin
+    wyn["zegarek"] = kalendarz.po_zmianie(db)
+    log.info("przeplanowanie: plan %.0f s, intervals+siłka %.0f s (%d zmian)", t1 - t0, time.monotonic() - t1, len(wyn["zegarek"]))
     try:
         from . import dieta
         dieta.po_zmianie_planu()
@@ -55,8 +52,22 @@ def przeplanuj(powod, prosba="", powiadamiaj=True, pytaj=False, szybko=False, dn
 
 
 def szybki():
-    """co minutę (timer): tylko 5 ostatnich aktywności z Garmina; nowa → od razu pełny cykl (analiza + push)"""
+    """co minutę (timer): co 5 min zmiany z kalendarza intervals.icu (przeciągnięte kafelki itd.) → plan i siłka na
+    Garminie; 5 ostatnich aktywności z Garmina; nowa → od razu pełny cykl (analiza + push)"""
     db = baza.polacz()
+    if (baza.kv(db, "intervals_spr") or "") <= (datetime.now() - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%S"):
+        baza.ustaw_kv(db, "intervals_spr", datetime.now().strftime("%Y-%m-%dT%H:%M:%S"))
+        blok = _zablokuj("cykl")
+        if blok:
+            try:
+                from . import kalendarz
+                zm = kalendarz.synchronizuj(db)
+                if any(x.startswith(("dodane", "usunięte")) or "przeniesione" in x for x in zm):
+                    log.info("szybki: intervals %s", zm)
+            except Exception:
+                log.exception("intervals → plan")
+            finally:
+                blok.close()
     pauza = baza.kv(db, "szybki_pauza")
     if pauza and pauza > baza.teraz():
         return
@@ -92,6 +103,12 @@ def cykl():
             log.info("mywhoosh: %s", x)
     except Exception:
         log.exception("mywhoosh")
+    try:                                      # 0c) intervals.icu = główny kalendarz: zmiany Antka zrobione tam → plan
+        from . import kalendarz
+        for x in kalendarz.pobierz_zmiany(db):
+            log.info("intervals → plan: %s", x)
+    except Exception:
+        log.exception("intervals → plan")
     try:
         w = sync()
     except BrakLogowania as ex:
@@ -167,7 +184,7 @@ def cykl():
             przeplanuj(f"uzupełnienie planu ({len(braki)} dni bez treningu)")
         except Exception:
             log.exception("plan")
-    # 5) zaległe zmiany planu (np. błąd sieci)
+    # 5) zaległe zmiany planu (np. błąd sieci): siłka → Garmin
     if u["auto_zegarek"] and db.execute("SELECT 1 FROM plan WHERE stan IN ('nowy','do_usuniecia')").fetchone():
         zegarek.synchronizuj_plan(g, db)
     # 6) zrobione / minione treningi schodzą z zegarka (limit treningów na zegarku)
@@ -187,7 +204,7 @@ def cykl():
         rekordy.odswiez_garmin(g, db)
     except Exception:
         log.exception("rekordy Garmina")
-    # 8b) plan rowerowy → kalendarz intervals.icu → MyWhoosh
+    # 8b) cały plan → kalendarz intervals.icu (→ MyWhoosh, → Garmin: rower i bieg)
     try:
         from .mywhoosh import wyslij_plan
         for x in wyslij_plan():

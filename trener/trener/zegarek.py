@@ -1,4 +1,6 @@
-"""Zapis planu do Garmin Connect: tworzenie treningu + wpis w kalendarzu; usuwanie TYLKO treningów ze znacznikiem."""
+"""Wtyczka siłka → Garmin Connect: trening siłowy z ćwiczeniami (intervals.icu tego nie umie) + wpis w kalendarzu;
+usuwanie TYLKO treningów ze znacznikiem. Od 17.12 (intervals = główny kalendarz) Trener wysyła do Garmina WYŁĄCZNIE
+siłkę; rower i bieg idą na Garmina z intervals.icu („Upload planned workouts”)."""
 import json
 import logging
 from datetime import date
@@ -67,7 +69,8 @@ def wyslij(g, t, db=None):
 
 
 def synchronizuj_plan(g, db):
-    """stan planu → Garmin: 'nowy'/'zmieniony' wysyła, 'do_usuniecia' usuwa. -> lista opisów zmian"""
+    """stan planu → Garmin: siłka 'nowy' wysyła (starą definicję najpierw zdejmuje), 'do_usuniecia' usuwa;
+    reszta sportów zostaje tylko w planie/intervals ('w_apce'). -> lista opisów zmian"""
     zm = []
     for r in db.execute("SELECT * FROM plan WHERE stan IN ('do_usuniecia') ORDER BY dzien").fetchall():
         if usun(g, r["workout_id"]):
@@ -76,8 +79,10 @@ def synchronizuj_plan(g, db):
         db.commit()
     for r in db.execute("SELECT * FROM plan WHERE stan IN ('nowy') ORDER BY dzien").fetchall():
         t = dict(r)
-        if t["sport"] not in budowa.SPORT:            # odpoczynek / inne: tylko w apce
-            db.execute("UPDATE plan SET stan='w_apce' WHERE id=?", (r["id"],))
+        if r["workout_id"] and not usun(g, r["workout_id"]):
+            log.warning("stara definicja %s została w Garminie", r["workout_id"])
+        if t["sport"] != "silka":                     # rower/bieg → Garmin przez intervals; odpoczynek tylko w apce
+            db.execute("UPDATE plan SET stan='w_apce', workout_id=NULL, kalendarz_id=NULL WHERE id=?", (r["id"],))
             db.commit()
             continue
         t["kroki"] = json.loads(r["kroki"] or "[]")

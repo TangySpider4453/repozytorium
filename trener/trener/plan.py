@@ -178,7 +178,9 @@ def zaplanuj(powod="", prosba="", dni=None, pytaj=False, szybko=False):
             return None
     ist = _istniejace(db, od, do)
     ist_txt = "\n".join(json.dumps({"id": r["id"], "dzien": r["dzien"], "sport": r["sport"], "tytul": r["tytul"],
-                                    "opis": r["opis"], "kroki": json.loads(r["kroki"] or "[]")}, ensure_ascii=False)
+                                    "opis": r["opis"], "kroki": json.loads(r["kroki"] or "[]"),
+                                    **({"antek": r["zrodlo"]} if (r["zrodlo"] or "").startswith("intervals:") else {})},
+                                   ensure_ascii=False)
                         for r in ist) or "(brak)"
     m = cel.makrocykl(db)
     prompt = "\n\n".join(x for x in [
@@ -187,6 +189,9 @@ def zaplanuj(powod="", prosba="", dni=None, pytaj=False, szybko=False):
         _lista_cwiczen(not szybko or bool(NOWE_CW.search(prosba or ""))) if "silka" in u["sporty"] else "",
         tierlista.tekst_do_planu(u) if "silka" in u["sporty"] else "",
         f"OBECNY PLAN W ZAKRESIE {od}..{do}:\n{ist_txt}",
+        ("Treningi z polem \"antek\" Antek sam ustawił, przeniósł albo zmienił w kalendarzu intervals.icu — to jego "
+         "decyzja: zostaw je (zostaw_id) na tym dniu i w tej treści, a resztę tygodnia dopasuj do nich. Ruszasz je tylko, "
+         "gdy prośba wprost tego dotyczy." if "\"antek\"" in ist_txt else ""),
         _kalendarz(u, od, do),
         (f"PLAN RĘCZNY: dni do {reczny} są rozpisane ręcznie (zablokowane, nie planujesz ich). Planuj dalej w tym "
          "samym duchu i objętości." if reczny and reczny >= dzis.isoformat() and not szybko else ""),

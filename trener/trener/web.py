@@ -389,10 +389,9 @@ def api_akcja():
             from .plan import zdecyduj
             d = db()
             zm = zdecyduj(d, bool(b.get("zmien")), "przycisk w apce")
-            if zm and config.ustawienia()["auto_zegarek"]:
-                from . import zegarek
-                from .garmin import polacz
-                zegarek.synchronizuj_plan(polacz(), d)
+            if zm:
+                from . import kalendarz
+                kalendarz.po_zmianie(d)
             return zm or "bez zmian"
         return jsonify(zadanie("plan", decyzja))
     if r == "analiza":

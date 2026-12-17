@@ -8,10 +8,11 @@ kopia MyWhoosh w intervals.icu usuwana (Garmin i tak ją tam przyśle, więc zos
 w tym samym czasie (np. nagraną też na Edge), nic nie wrzuca, tylko usuwa kopię MyWhoosh. Stan w kv `mywhoosh`.
 
 W drugą stronę (`wyslij_plan`): cały plan Trenera (dziś + 28 dni) → kalendarz intervals.icu: rower jako WORKOUT z
-.zwo (intervals.icu sam wysyła go do MyWhoosh), bieg i siłka z rozpisanymi krokami/ćwiczeniami w opisie, wolne
-jako notatki, fazy makrocyklu, start docelowy i szkic tygodni za zakresem planu (external_id `trener-…`). Zmienione
-nadpisuje, usunięte z planu kasuje. W intervals.icu „Upload planned workouts” do Garmina ma być WYŁĄCZONE (Trener
-sam wysyła treningi na zegarek, inaczej byłyby dwa). Stan w kv `mywhoosh_plan`."""
+.zwo (intervals.icu sam wysyła go do MyWhoosh i Garmina), bieg z krokami w składni intervals, siłka z ćwiczeniami w
+opisie, wolne jako notatki, fazy makrocyklu, start docelowy i szkic tygodni za zakresem planu (external_id
+`trener-…`). Zmienione nadpisuje, usunięte z planu kasuje. Od 17.12 intervals.icu to GŁÓWNY kalendarz (zmiany
+zrobione tam wracają do Trenera: `kalendarz.py`), „Upload planned workouts” do Garmina WŁĄCZONE; Trener wysyła na
+Garmina już tylko siłkę (ćwiczenia, których intervals nie umie). Stan w kv `mywhoosh_plan`."""
 import base64
 import gzip
 import hashlib
@@ -212,43 +213,123 @@ def _notatki(db, ost_dzien, dzis, tyg=4):
     return ev
 
 
+def _h(x):
+    return hashlib.sha1(json.dumps(x, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
+
+
+def _lthr_maxhr():
+    """(lthr, max_hr) biegu z ustawień intervals.icu (raz dziennie w kv)"""
+    db = baza.polacz()
+    z = baza.kv(db, "intervals_tetno") or {}
+    if z.get("dzien") != date.today().isoformat():
+        try:
+            for s in (_zapytanie("GET", "/athlete/0") or {}).get("sportSettings") or []:
+                if "Run" in (s.get("types") or []):
+                    z = {"dzien": date.today().isoformat(), "lthr": s.get("lthr"), "max_hr": s.get("max_hr")}
+            baza.ustaw_kv(db, "intervals_tetno", z)
+        except Exception:
+            log.exception("intervals: tętno biegu")
+    return z.get("lthr"), z.get("max_hr")
+
+
+def _bieg_kroki(kroki, max_hr):
+    """kroki biegu → składnia treningu intervals.icu (z niej intervals robi kroki i wysyła je do Garmina)"""
+    lin = []
+    for k in kroki:
+        if k.get("rodzaj") == "powtorz":
+            lin += ["", f"{k.get('razy') or 1}x"] + _bieg_kroki(k.get("kroki") or [], max_hr) + [""]
+            continue
+        dl = f"{k['czas_min']:g}m" if k.get("czas_min") else (f"{k['dystans_km']:g}km" if k.get("dystans_km") else "1m")
+        c, od, do = k.get("cel"), k.get("od"), k.get("do")
+        cel = ""
+        if c == "strefa_tetna" and k.get("strefa"):
+            cel = f" Z{int(k['strefa'])} HR"
+        elif c == "tetno" and od and do and max_hr:
+            cel = f" {round(min(od, do) / max_hr * 100)}-{round(max(od, do) / max_hr * 100)}% HR"
+        elif c == "tempo" and od and do:
+            cel = " {}:{:02d}-{}:{:02d}/km Pace".format(*divmod(int(min(od, do)), 60), *divmod(int(max(od, do)), 60))
+        lin.append(f"- {dl}{cel}")
+    return lin
+
+
+def zdarzenie(t, ftp):
+    """wiersz planu (kroki jako lista) → zdarzenie kalendarza intervals.icu"""
+    ev = {"start_date_local": f"{t['dzien']}T00:00:00", "name": t["tytul"], "external_id": f"trener-{t['id']}"}
+    if t["sport"] == "odpoczynek":
+        ev.update(category="NOTE", name=f"😴 {t['tytul']}", description=(t.get("opis") or "").strip())
+    else:
+        ev.update(category="WORKOUT", type=TYP.get(t["sport"], "Other"), description=_opis(t),
+                  moving_time=int(budowa.czas_min(t) * 60))
+        if t["sport"] == "rower":
+            ev.update(filename=f"trener-{t['id']}.zwo", file_contents=zwo.buduj(t, ftp))
+        elif t["sport"] == "bieg":                    # kroki w składni intervals → Garmin dostaje bieg z celami tętna
+            o = "\n".join(x for x in (t.get("opis") or "").split("\n") if config.ZNACZNIK not in x).strip()
+            ev["description"] = (o + "\n\n" + "\n".join(_bieg_kroki(t["kroki"], _lthr_maxhr()[1]))).strip()
+    return ev
+
+
+def wzorzec(e, h=None):
+    """to, co intervals.icu ma w zdarzeniu (do wykrywania zmian zrobionych ręcznie w intervals)"""
+    return {"h": h, "id": e.get("id"), "d": (e.get("start_date_local") or "")[:10], "n": e.get("name") or "",
+            "o": _h(e.get("description") or ""), "w": _h((e.get("workout_doc") or {}).get("steps") or [])}
+
+
+def stan_planu(db):
+    """kv `mywhoosh_plan`: external_id -> {h: skrót wysłanej treści, id, d, n, o, w: jak to wygląda w intervals}"""
+    return {k: (v if isinstance(v, dict) else {"h": v}) for k, v in (baza.kv(db, "mywhoosh_plan", {}) or {}).items()}
+
+
+def ustaw_ftp(db):
+    """FTP roweru w intervals.icu = FTP Trenera (rampa / Garmin), żeby waty w treningach zgadzały się wszędzie"""
+    ftp = cel.ftp(db)
+    if not ftp:
+        return None
+    for s in (_zapytanie("GET", "/athlete/0") or {}).get("sportSettings") or []:
+        if "Ride" in (s.get("types") or []) and s.get("ftp") != ftp:
+            _zapytanie("PUT", f"/athlete/0/sport-settings/{s['id']}", cialo={"ftp": ftp})
+            return f"FTP w intervals.icu {s.get('ftp')} → {ftp} W"
+    return None
+
+
 def wyslij_plan(dni=28):
-    """cały plan Trenera → kalendarz intervals.icu: rower (.zwo → MyWhoosh), bieg, siłka z ćwiczeniami, wolne,
-    fazy makrocyklu, start i szkic tygodni za zakresem planu. Na Garmina wysyła sam Trener (w intervals
-    „Upload planned workouts to Garmin” wyłączone). -> lista zmian"""
+    """cały plan Trenera → kalendarz intervals.icu (główny kalendarz): rower (.zwo → MyWhoosh i Garmin), bieg (kroki
+    w składni intervals), siłka z ćwiczeniami w opisie, wolne, fazy makrocyklu, start i szkic tygodni. Rower i bieg
+    na Garmina wysyła intervals („Upload planned workouts” WŁĄCZONE); siłkę Trener (`zegarek`), bo intervals nie
+    umie ćwiczeń. -> lista zmian"""
     if not skonfigurowany():
         return []
     db = baza.polacz()
-    stan = baza.kv(db, "mywhoosh_plan", {})            # external_id -> skrót wysłanej treści
+    stan = stan_planu(db)
     dzis = date.today()
     rows = db.execute("SELECT * FROM plan WHERE dzien BETWEEN ? AND ? "
                       "AND stan NOT IN ('usuniety','do_usuniecia','zdjety') ORDER BY dzien, id",
                       (dzis.isoformat(), (dzis + timedelta(days=dni)).isoformat())).fetchall()
     ftp = cel.ftp(db)
+    wyn = []
+    try:
+        x = ustaw_ftp(db)
+        if x:
+            wyn.append(x)
+    except Exception:
+        log.exception("intervals: FTP")
     teraz, nowe, ost = {}, [], dzis
     for r in rows:
         t = dict(r)
         t["kroki"] = json.loads(t["kroki"] or "[]")
         ost = max(ost, date.fromisoformat(t["dzien"]))
-        ev = {"start_date_local": f"{t['dzien']}T00:00:00", "name": t["tytul"], "external_id": f"trener-{t['id']}"}
-        if t["sport"] == "odpoczynek":
-            ev.update(category="NOTE", name=f"😴 {t['tytul']}", description=(t.get("opis") or "").strip())
-        else:
-            ev.update(category="WORKOUT", type=TYP.get(t["sport"], "Other"), description=_opis(t),
-                      moving_time=int(budowa.czas_min(t) * 60))
-            if t["sport"] == "rower":
-                ev.update(filename=f"trener-{t['id']}.zwo", file_contents=zwo.buduj(t, ftp))
-        nowe.append(ev)
+        nowe.append(zdarzenie(t, ftp))
     nowe += _notatki(db, ost, dzis)
     wysl = []
     for ev in nowe:
-        skrot = hashlib.sha1(json.dumps(ev, sort_keys=True).encode()).hexdigest()[:16]
-        teraz[ev["external_id"]] = skrot
-        if stan.get(ev["external_id"]) != skrot:
+        skrot = _h(ev)
+        teraz[ev["external_id"]] = dict(stan.get(ev["external_id"]) or {}, h=skrot)
+        if (stan.get(ev["external_id"]) or {}).get("h") != skrot:
             wysl.append(ev)
-    wyn = []
     if wysl:
-        _zapytanie("POST", "/athlete/0/events/bulk?upsert=true", cialo=wysl)
+        odp = _zapytanie("POST", "/athlete/0/events/bulk?upsert=true", cialo=wysl)
+        for e in odp if isinstance(odp, list) else []:        # jak intervals to zapisał = punkt odniesienia
+            if e.get("external_id") in teraz:
+                teraz[e["external_id"]] = wzorzec(e, teraz[e["external_id"]]["h"])
         wyn += [f"+ {e['start_date_local'][:10]} {e['name']}" for e in wysl]
     # zniknęło z planu: treningi tylko przyszłe (przeszłe zostają jako historia), notatki zawsze
     do_usun = []

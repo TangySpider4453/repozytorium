@@ -324,12 +324,8 @@ def _odpowiedz(db, tresc, analiza_id, aktywnosc_id=None, omow=False):
         zm = zdecyduj(db, w["decyzja_propozycji"] == "zmien", tresc[:120])
         akcje.append("propozycja: " + ("zmienione" if w["decyzja_propozycji"] == "zmien" else "plan bez zmian"))
         if zm:
-            from . import zegarek
-            from .garmin import polacz
-            try:
-                zegarek.synchronizuj_plan(polacz(), db)
-            except Exception:
-                log.exception("zegarek po decyzji")
+            from . import kalendarz
+            kalendarz.po_zmianie(db)
     gotowy = config.ustawienia().get("start_gotowy")
     if not gotowy:                            # przed ankietą startową: rozmowa tak, planowanie nie
         w["zmienic_plan"] = False
