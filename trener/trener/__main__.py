@@ -1,4 +1,4 @@
-"""python -m trener <polecenie>: sync | historia | dzien RRRR-MM-DD | serwer | analiza [rano|tydzien] | plan | cykl | kod"""
+"""python -m trener <polecenie>: sync | historia | dzien RRRR-MM-DD | serwer | analiza [rano|tydzien] | plan | cykl | szybki | kod | token-zegarka | login | mywhoosh"""
 import json
 import logging
 import sys
@@ -20,6 +20,9 @@ def main():
     elif a[0] == "cykl":
         from .cykl import cykl
         cykl()
+    elif a[0] == "szybki":
+        from .cykl import szybki
+        szybki()
     elif a[0] == "analiza":
         from .analiza import analizuj
         print(analizuj(a[1] if len(a) > 1 else "rano", wymus=True))
@@ -29,6 +32,16 @@ def main():
     elif a[0] == "kod":
         from .web import nowy_kod
         print(nowy_kod())
+    elif a[0] == "token-zegarka":
+        from . import baza, silka_zegarek
+        print(silka_zegarek.nowy_token(baza.polacz()))
+    elif a[0] == "login":
+        from .garmin import zaloguj_interaktywnie
+        zaloguj_interaktywnie()
+    elif a[0] == "mywhoosh":
+        from .mywhoosh import przenies, wyslij_plan
+        print("\n".join(przenies()) or "nic nowego z MyWhoosh")
+        print("\n".join(wyslij_plan()) or "plan w intervals.icu aktualny")
     elif a[0] == "serwer":
         from .web import app
         app.run(host="127.0.0.1", port=8095, threaded=True)

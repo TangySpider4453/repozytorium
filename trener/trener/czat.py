@@ -2,32 +2,115 @@
 ustalenia, zmienić cele/dostępność/sprzęt, poprosić o dane z dowolnego okresu historii (jedna dodatkowa runda)."""
 import json
 import logging
+import threading
+from datetime import datetime, timedelta
 
-from . import ai, baza, cel, config, kontekst
+from . import ai, baza, cel, config, kontekst, przebieg, zestawienia
 
 log = logging.getLogger(__name__)
+
+METRYKI = {"hrv": "HRV", "sen_h": "sen", "sen_wynik": "wynik snu", "tetno_spocz": "tętno spocz.", "bb_rano": "Body Battery rano",
+           "gotowosc": "gotowość", "stres": "stres", "obc_ostre": "obciążenie ostre", "acwr": "stosunek obciążeń",
+           "kroki": "kroki", "vo2_rower": "VO2max rower", "sen_gleboki_h": "sen głęboki", "sen_tetno": "tętno w nocy",
+           "kcal_akt": "kcal aktywne"}
+
+ZAPYTANIE = {"type": "object", "properties": {
+        "parametr": {"type": "string", "description": "z listy PARAMETRY DO ZESTAWIEŃ albo surowy klucz Garmina"},
+        "sport": {"type": "string", "enum": list(zestawienia.SPORTY)},
+        "od": {"type": "string"}, "do": {"type": "string"},
+        "grupuj": {"type": "string", "enum": list(zestawienia.GRUPY)},
+        "funkcja": {"type": "string", "enum": list(zestawienia.FUNKCJE)},
+        "cwiczenie": {"type": "string", "description": "siłka: fragment nazwy ćwiczenia"},
+        "nazwa_zawiera": {"type": "string", "description": "tylko treningi z tym w nazwie (np. Push)"}},
+        "required": ["parametr"]}
 
 SCHEMAT = {"type": "object", "properties": {
     "odpowiedz": {"type": "string"},
     "potrzebne_dane": {"type": "object", "description": "gdy do odpowiedzi potrzebujesz szczegółów z historii",
                        "properties": {"od": {"type": "string"}, "do": {"type": "string"}}},
+    "przebieg_id": {"type": "integer", "description": "id aktywności, której przebiegu (sekunda po sekundzie) potrzebujesz,"
+                    " a nie ma go w kontekście — dostaniesz go w drugiej rundzie"},
+    "zestawienia": {"type": "array", "description": "zestawienia parametrów do policzenia z bazy (dostaniesz liczby w drugiej rundzie)",
+                    "items": ZAPYTANIE},
+    "wykresy": {"type": "array", "description": "0–3 wykresy pod odpowiedzią", "items": {"type": "object", "properties": {
+        "tytul": {"type": "string"},
+        "rodzaj": {"type": "string", "enum": ["trening", "dni", "zestawienie"]},
+        "zestawienie": ZAPYTANIE,
+        "postac": {"type": "string", "enum": ["linia", "slupki"], "description": "zestawienie: linia (zmiana w czasie) albo słupki (sumy, liczby)"},
+        "tabela": {"type": "boolean", "description": "zestawienie: tabela z wartościami pod wykresem"},
+        "aktywnosc_id": {"type": "integer"},
+        "kanaly": {"type": "array", "items": {"type": "string", "enum": ["tetno", "moc", "predkosc", "kadencja", "wysokosc"]}},
+        "od_s": {"type": "number"}, "do_s": {"type": "number"},
+        "metryki": {"type": "array", "items": {"type": "string", "enum": list(METRYKI)}},
+        "od": {"type": "string"}, "do": {"type": "string"},
+        "znaczniki": {"type": "array", "items": {"type": "object", "properties": {
+            "s": {"type": "number"}, "dzien": {"type": "string"}, "tekst": {"type": "string"}}, "required": ["tekst"]}},
+        "linie": {"type": "array", "items": {"type": "object", "properties": {
+            "kanal": {"type": "string"}, "wartosc": {"type": "number"}, "tekst": {"type": "string"}},
+            "required": ["kanal", "wartosc"]}}},
+        "required": ["rodzaj"]}},
     "zmienic_plan": {"type": "boolean"},
     "przebuduj_makrocykl": {"type": "boolean", "description": "nowy/zmieniony cel, termin zawodów albo duża zmiana sytuacji"},
     "prosba_do_planu": {"type": "string"},
+    "decyzja_propozycji": {"type": "string", "enum": ["zmien", "zostaw", "brak"],
+                           "description": "odpowiedź Antka na propozycję CZEKA NA DECYZJĘ (gdy jest w kontekście)"},
     "zapamietaj": {"type": "array", "items": {"type": "string"}, "description": "trwałe ustalenia (np. kontuzja, preferencje)"},
     "ustawienia": {"type": "object", "properties": {"cele": {"type": "string"}, "dostepnosc": {"type": "string"},
-                                                   "sprzet": {"type": "string"}}}},
+                                                   "sprzet": {"type": "string"},
+                                                   "gora_tyg": {"type": "integer"}, "nogi_tyg": {"type": "integer"},
+                                                   "dni_jedna_sesja": {"type": "array", "items": {"type": "integer"}},
+                                                   "dni_tylko_nogi": {"type": "array", "items": {"type": "integer"}},
+                                                   "wymagania_zmiana": {"type": "string"}}}},
     "required": ["odpowiedz", "zmienic_plan"]}
 
 INSTRUKCJA = """Rozmawiasz z Antkiem w apce Trener. Odpowiadaj konkretnie (zwykle do ~150 słów, dłużej gdy prosi o analizę).
+- CO JEST W PLANIE: mówiąc, co jest zaplanowane (np. „bieg jest w niedzielę”), opieraj się WYŁĄCZNIE na sekcji PLAN.
+  Wzór tygodnia, opisy faz i zasady to szablony — nie twierdź na ich podstawie, że coś jest w planie. Gdy Antek mówi,
+  że czegoś nie ma, sprawdź PLAN; jeśli ma rację, przyznaj to w jednym zdaniu i idź dalej.
+- ANTEK DECYDUJE O SWOIM CZASIE. Gdy mówi, że nie ma czasu, nie chce czegoś robić albo prosi o zamianę/przesunięcie —
+  nie odmawiaj i nie przekonuj, że „ma zrobić”. Zrób zmianę (zmienic_plan=true) albo, gdy prośba gryzie się z celami,
+  zaproponuj 1–2 konkretne układy tygodnia pod jego dostępność (np. „Full Upper przesuwam na sobotę”) i daj wybrać.
+  Koszt zmiany możesz podać w jednym krótkim zdaniu, bez wykładu. Stałe ustalenia (np. ile razy góra w tygodniu) to cele
+  tygodnia do ułożenia na nowo, nie powód do odmowy.
 - Gdy Antek prosi o zmianę treningów albo z rozmowy wynika, że plan trzeba zmienić: zmienic_plan=true i opisz zmianę
   w prosba_do_planu — apka sama przeplanuje i wyśle na zegarek (powiedz mu, że to się dzieje).
 - Gdy poda cele / kiedy może trenować / sprzęt — wpisz w ustawienia (pełny nowy tekst pola).
+- Gdy Antek ZMIENI STAŁE USTALENIA (ile razy góra/nogi w tygodniu, w które dni tylko jedna sesja albo tylko nogi, nowy wzór
+  tygodnia, podział sesji) i się na to zgodzicie — wpisz to w ustawienia: gora_tyg, nogi_tyg, dni_jedna_sesja,
+  dni_tylko_nogi (dni tygodnia 0=pon … 6=ndz, pełna nowa lista) i wymagania_zmiana (krótko, co się zmieniło: nazwy sesji,
+  wzór tygodnia). Kod sprawdza plan według tych liczb — bez tego każdy plan jest odrzucany i liczony drugi raz.
 - Jeśli w kontekście nie ma ANKIETY ANTKA: zachęć go do wypełnienia ankiety startowej w apce (karta „Zacznijmy”) —
   plan powstaje dopiero po niej.
 - Nowy cel / termin zawodów / duża zmiana (kontuzja, wyjazd na miesiąc) → przebuduj_makrocykl=true (periodyzacja od nowa).
 - Opieraj się na BAZIE WIEDZY; na pytanie „dlaczego tak” odpowiadaj zasadą i źródłem.
+- Gdy w kontekście jest CZEKA NA DECYZJĘ ANTKA, a Antek odpowiada (np. „słabo się czuję, zmień” / „czuję się
+  dobrze, zostaw”) → decyzja_propozycji = zmien / zostaw. Inaczej „brak”.
 - Trwałe fakty (kontuzja, nie lubi biegać, ma zawody 12.04) — zapamietaj.
+- WYKRESY: gdy coś łatwiej pokazać, niż opisać (albo Antek prosi), dodaj wykresy (max 3, zwykle 1):
+  • rodzaj "trening": aktywnosc_id, kanaly (tetno/moc/predkosc/kadencja/wysokosc; każdy kanał to osobny wykres
+    z tą samą osią czasu), opcjonalnie od_s/do_s (sekundy od startu — przybliż fragment, o którym mówisz),
+    znaczniki [{s, tekst}] w miejscach, o których piszesz (np. {s: 3422, tekst: "833 W"}), linie [{kanal, wartosc,
+    tekst}] np. górna granica Z2 mocy. Czas w PRZEBIEGU jest m:ss / h:mm:ss — przelicz na sekundy (57:02 → 3422).
+    PRZYBLIŻANIE: gdy mówisz o konkretnym momencie (strzał mocy, interwał, podjazd, skok tętna), ustaw od_s/do_s
+    tak, żeby ten fragment wypełniał wykres — zwykle 1–3 min przed i po (strzał 833 W @ 57:02 → od_s 3300, do_s 3540;
+    interwał 5 min → cały interwał + 2 min zapasu). Cały trening tylko, gdy chodzi o ogólny przebieg (dryf, strefy).
+    Możesz dać dwa wykresy: cały trening + przybliżenie. Znaczniki spoza zakresu nie będą widoczne. Antek może
+    w apce przełączyć na cały przebieg.
+  • rodzaj "dni": metryki (np. hrv, sen_h, tetno_spocz), od/do RRRR-MM-DD, znaczniki [{dzien, tekst}].
+  W tekście odwołuj się do wykresu („na wykresie widać…”). Nie wymyślaj aktywnosc_id — tylko id z kontekstu.
+- ZESTAWIENIA (masz pełne dane każdego treningu z całej historii): gdy Antek pyta, jak coś się zmieniało na
+  treningach (np. średnie tętno na rowerze, moc NP, ciężar w wyciskaniu, czas w strefie 2), o średnie/sumy z miesięcy,
+  tygodni albo lat, porównanie okresów, rekordy — NIE zgaduj z kontekstu. Pierwsza runda: podaj `zestawienia`
+  (parametr z listy PARAMETRY DO ZESTAWIEŃ, sport, od/do, grupuj: trening = każdy trening osobno, tydzien/miesiac/rok
+  = zgrupowane, funkcja: srednia/suma/max/min/liczba/mediana) i odpowiedz krótko „sprawdzam”. W drugiej rundzie
+  dostaniesz policzone liczby: skomentuj je jak trener (trend, najlepszy/najsłabszy okres, z czego to może wynikać,
+  co z tym zrobić) i dodaj wykres rodzaj "zestawienie" z TYM SAMYM zapytaniem (pole zestawienie), postac "linia"
+  dla zmian w czasie (średnie, moc, tętno), "slupki" dla sum i liczb (km, godziny, liczba treningów), tabela=true
+  gdy Antek prosi o liczby/średnie z okresów (np. 12 średnich miesięcznych) albo punktów jest ≤ 24. „Średnia z każdego
+  miesiąca” = grupuj miesiac, funkcja srednia, od = 12 miesięcy wstecz (pierwszy dzień miesiąca). Liczba treningów:
+  parametr czas_min, funkcja liczba. Wartości w tekście podawaj z jednostką; w tekście nie przepisuj całej tabeli.
+- Gdy pytanie dotyczy przebiegu treningu (tętno/moc w danym momencie, interwały, strzały mocy), a nie masz jego
+  PRZEBIEGU w kontekście — podaj przebieg_id (id aktywności), odpowiedz krótko „sprawdzam”; dostaniesz przebieg.
 - Gdy pyta o konkretny okres z historii, a nie masz szczegółów — podaj potrzebne_dane {od, do} (RRRR-MM-DD), a
   odpowiedz krótko „sprawdzam”; dostaniesz dane w drugiej rundzie."""
 
@@ -45,12 +128,152 @@ def _dane_okresu(db, od, do):
     return ("DNI:\n" + "\n".join(dni) + "\n\nAKTYWNOŚCI:\n" + "\n".join(json.dumps(a, ensure_ascii=False) for a in akt[:300]))
 
 
-def odpowiedz(tresc, analiza_id=None):
-    """zapisuje wiadomość Antka, pyta Claude, stosuje akcje; -> dict odpowiedzi"""
+OMOW = """TRYB „OMÓW TRENING”: Antek kliknął Omów przy treningu (OMAWIANY TRENING). Daj KRÓTKIE podsumowanie (do ~90 słów,
+3–5 punktów): co widać w danych — jak poszło względem planu/celu, przebieg tętna i mocy, coś ciekawego (strzały,
+dryf, strefy), jedna rada. Dołącz 1 wykres przebiegu z znacznikami najważniejszych miejsc. Nie zmieniaj planu, nie
+zadawaj listy pytań — Antek sam dopyta. Jeśli najciekawsza rzecz to krótki moment (np. strzał mocy), przybliż
+wykres na nią (od_s/do_s)."""
+
+
+def odpowiedz(tresc, analiza_id=None, aktywnosc_id=None, omow=False):
+    """zapisuje wiadomość Antka, pyta Claude, stosuje akcje; -> dict odpowiedzi.
+    Gdy skończył się limit Claude: pytanie czeka i trener odpowiada sam po odnowieniu (timer + cykl co 20 min)."""
     db = baza.polacz()
-    db.execute("INSERT INTO czat (kto, tresc, czas, analiza_id) VALUES ('ja',?,?,?)", (tresc, baza.teraz(), analiza_id))
+    db.execute("INSERT INTO czat (kto, tresc, czas, analiza_id, aktywnosc_id) VALUES ('ja',?,?,?,?)",
+               (tresc, baza.teraz(), analiza_id, aktywnosc_id))
     db.commit()
+    try:
+        return _odpowiedz(db, tresc, analiza_id, aktywnosc_id, omow)
+    except ai.BrakTokenow as ex:
+        return _odloz(db, tresc, analiza_id, ex.reset)
+
+
+def _odloz(db, tresc, analiza_id, reset):
+    stare = baza.kv(db, "czat_czeka")
+    if stare and stare.get("notka"):          # jedna notka „czekam” naraz
+        db.execute("DELETE FROM czat WHERE id=?", (stare["notka"],))
+    kiedy = f"ok. {reset:%H:%M}" if reset else "za chwilę"
+    notka = db.execute("INSERT INTO czat (kto, tresc, czas, akcje) VALUES ('trener',?,?,?)",
+                       (f"⏳ Skończył się limit Claude. Odpowiem sam, gdy się odnowi ({kiedy}), i dam znać powiadomieniem.",
+                        baza.teraz(), json.dumps(["czeka na limit"], ensure_ascii=False))).lastrowid
+    baza.ustaw_kv(db, "czat_czeka", {"tresc": tresc, "analiza_id": analiza_id, "notka": notka,
+                                     "reset": reset.isoformat(timespec="minutes") if reset else None})
+    db.commit()
+    log.warning("czat: brak limitu, odpowiem po %s", reset)
+    if reset:                                 # w usłudze webowej: spróbuj zaraz po odnowieniu (cykl co 20 min to zapas)
+        za = max(60, (reset - datetime.now()).total_seconds() + 90)
+        t = threading.Timer(za, dokoncz_czekajace)
+        t.daemon = True
+        t.start()
+    return {"odpowiedz": "⏳ czeka na limit", "zmienic_plan": False, "czeka": True}
+
+
+_blokada = threading.Lock()
+
+
+def dokoncz_czekajace():
+    """odpowiada na pytanie odłożone przez limit (wołane z timera i z cyklu); -> True gdy odpowiedział"""
+    if not _blokada.acquire(blocking=False):
+        return False
+    try:
+        db = baza.polacz()
+        r = db.execute("SELECT wartosc FROM kv WHERE klucz='czat_czeka'").fetchone()
+        c = json.loads(r[0]) if r else None
+        if not c:
+            return False
+        if c.get("reset") and datetime.now() < datetime.fromisoformat(c["reset"]) + timedelta(minutes=1):
+            return False
+        # zajęcie zadania atomowo (timer w usłudze webowej i cykl to dwa procesy)
+        if db.execute("DELETE FROM kv WHERE klucz='czat_czeka' AND wartosc=?", (r[0],)).rowcount == 0:
+            return False
+        if c.get("notka"):
+            db.execute("DELETE FROM czat WHERE id=?", (c["notka"],))
+        db.commit()
+        try:
+            w = _odpowiedz(db, c["tresc"], c.get("analiza_id"))
+        except ai.BrakTokenow as ex:
+            _odloz(db, c["tresc"], c.get("analiza_id"), ex.reset)
+            return False
+        except Exception:
+            if c.get("proby", 0) < 3:         # inny błąd: spróbuje cykl (max 3 razy)
+                baza.ustaw_kv(db, "czat_czeka", {**c, "notka": None, "reset": None, "proby": c.get("proby", 0) + 1})
+            raise
+        from . import powiadom
+        powiadom.powiadom("💬 Trener odpowiedział", w["odpowiedz"][:180], "/#czat", db)
+        return True
+    finally:
+        _blokada.release()
+
+
+def _omawiany(db, aktywnosc_id):
+    """trening z przycisku Omów albo z niedawnej rozmowy (ostatnie 10 wiadomości, max 12 h)"""
+    if aktywnosc_id:
+        return aktywnosc_id
+    od = (datetime.now() - timedelta(hours=12)).strftime("%Y-%m-%dT%H:%M:%S")
+    for r in db.execute("SELECT aktywnosc_id, czas FROM czat ORDER BY id DESC LIMIT 10"):
+        if r[0] and r[1] >= od:
+            return r[0]
+    return None
+
+
+def _trening_tekst(db, aid):
+    r = db.execute("SELECT dane, szczegoly, typ FROM aktywnosci WHERE id=?", (aid,)).fetchone()
+    if not r:
+        return None
+    s = kontekst.dane.streszczenie_aktywnosci(baza.rozpakuj(r[0]))
+    if r[2] == "strength_training" and r[1]:
+        s["cwiczenia"] = kontekst.cwiczenia_silki(baza.rozpakuj(r[1]))
+    try:
+        p = przebieg.dla_ai(przebieg.pobierz(db, aid))
+    except Exception as ex:
+        log.exception("przebieg %s", aid)
+        p = f"przebieg niedostępny ({type(ex).__name__})"
+    return f"(id {aid}, {kontekst.slownie(s.get('start', '')[:10])}) " + json.dumps(s, ensure_ascii=False) + "\n" + p
+
+
+def _wykresy(db, w):
+    """zostaw tylko poprawne wykresy (istniejące aktywności, znane kanały/metryki)"""
+    wyn = []
+    for x in (w.get("wykresy") or [])[:3]:
+        if x.get("rodzaj") == "trening":
+            if not x.get("aktywnosc_id") or not db.execute("SELECT 1 FROM aktywnosci WHERE id=?", (x["aktywnosc_id"],)).fetchone():
+                continue
+            x["kanaly"] = [k for k in x.get("kanaly") or ["tetno"] if k in przebieg.NAZWY] or ["tetno"]
+            od, do = x.get("od_s"), x.get("do_s")
+            od = max(0, od) if isinstance(od, (int, float)) else None
+            do = do if isinstance(do, (int, float)) and do > 0 else None
+            if od is not None and do is not None and do - od < 30:      # za wąsko → co najmniej 30 s wokół środka
+                sr = (od + do) / 2
+                od, do = max(0, sr - 15), sr + 15
+            x["od_s"], x["do_s"] = od, do
+        elif x.get("rodzaj") == "zestawienie":
+            z = x.get("zestawienie") or {}
+            if not z.get("parametr"):
+                continue
+            zw = zestawienia.policz(db, z)
+            if zw.get("blad"):
+                continue
+            x["dane"] = zestawienia.do_apki(zw)
+            x["postac"] = x.get("postac") if x.get("postac") in ("linia", "slupki") else (
+                "slupki" if zw["funkcja"] in ("suma", "liczba") and zw["grupuj"] != "trening" else "linia")
+            x["tabela"] = bool(x.get("tabela")) or len(zw["wiersze"]) <= 13 and zw["grupuj"] != "trening"
+        elif x.get("rodzaj") == "dni":
+            x["metryki"] = [k for k in x.get("metryki") or [] if k in METRYKI]
+            if not x["metryki"]:
+                continue
+        else:
+            continue
+        wyn.append(x)
+    return wyn
+
+
+def _odpowiedz(db, tresc, analiza_id, aktywnosc_id=None, omow=False):
     cz = ["BAZA WIEDZY:\n" + cel.wiedza(config.ustawienia()["sporty"]), kontekst.pelny(db)]
+    aid = _omawiany(db, aktywnosc_id)
+    if aid:
+        t = _trening_tekst(db, aid)
+        if t:
+            cz.append("OMAWIANY TRENING " + t)
     if analiza_id:
         r = db.execute("SELECT * FROM analizy WHERE id=?", (analiza_id,)).fetchone()
         if r:
@@ -58,21 +281,55 @@ def odpowiedz(tresc, analiza_id=None):
     ostatnie = db.execute("SELECT rodzaj, dzien, tytul FROM analizy ORDER BY id DESC LIMIT 5").fetchall()
     if ostatnie:
         cz.append("OSTATNIE ANALIZY: " + "; ".join(f"{r[1]} {r[0]}: {r[2]}" for r in ostatnie))
-    cz += [INSTRUKCJA, "ROZMOWA:\n" + historia_czatu(db)]
+    try:
+        cz.append(zestawienia.katalog(db))
+    except Exception:
+        log.exception("katalog zestawień")
+    cz += [INSTRUKCJA] + ([OMOW] if omow else []) + ["ROZMOWA:\n" + historia_czatu(db)]
     prompt = "\n\n".join(cz)
-    w = ai.zapytaj(prompt, SCHEMAT, effort="medium")
+    w = ai.zapytaj(prompt, SCHEMAT, effort="medium", czat=True)
     pd = w.get("potrzebne_dane") or {}
+    dod = ""
     if pd.get("od") and pd.get("do"):
-        w = ai.zapytaj(prompt + f"\n\nDANE Z OKRESU {pd['od']}..{pd['do']}:\n" + _dane_okresu(db, pd["od"], pd["do"])
-                       + "\n\nTeraz odpowiedz pełnie (bez potrzebne_dane).", SCHEMAT, effort="medium")
+        dod += f"\n\nDANE Z OKRESU {pd['od']}..{pd['do']}:\n" + _dane_okresu(db, pd["od"], pd["do"])
+    if w.get("przebieg_id") and w["przebieg_id"] != aid:
+        t = _trening_tekst(db, w["przebieg_id"])
+        dod += f"\n\nTRENING {t}" if t else f"\n\n(brak aktywności o id {w['przebieg_id']})"
+        aid = w["przebieg_id"] if t else aid
+    for z in (w.get("zestawienia") or [])[:6]:
+        try:
+            dod += "\n\nZESTAWIENIE " + json.dumps(z, ensure_ascii=False) + ":\n" + zestawienia.dla_ai(zestawienia.policz(db, z))
+        except Exception as ex:
+            log.exception("zestawienie %s", z)
+            dod += f"\n\nZESTAWIENIE {z}: błąd ({type(ex).__name__})"
+    if dod:
+        w = ai.zapytaj(prompt + dod + "\n\nTeraz odpowiedz pełnie (bez potrzebne_dane, przebieg_id i zestawienia).", SCHEMAT, effort="medium", czat=True)
+    wykresy = _wykresy(db, w)
     akcje = []
     if w.get("ustawienia"):
-        config.zapisz_ustawienia({k: v for k, v in w["ustawienia"].items() if v})
-        akcje.append("ustawienia: " + ", ".join(k for k, v in w["ustawienia"].items() if v))
+        ust = {k: v for k, v in w["ustawienia"].items() if v not in (None, "") and k != "wymagania_zmiana"}
+        ust = {k: v for k, v in ust.items() if k not in ("dni_jedna_sesja", "dni_tylko_nogi") or all(0 <= d <= 6 for d in v)}
+        if w["ustawienia"].get("wymagania_zmiana"):   # nowsze ustalenie dopisane do stałych wymagań, z pierwszeństwem
+            ust["wymagania"] = (config.ustawienia().get("wymagania") or "") + \
+                f"\n\nZMIANA {datetime.now().date().isoformat()} (ma pierwszeństwo przed wcześniejszymi ustaleniami): {w['ustawienia']['wymagania_zmiana']}"
+        if ust:
+            config.zapisz_ustawienia(ust)
+            akcje.append("ustawienia: " + ", ".join(ust))
     if w.get("zapamietaj"):
         p = baza.kv(db, "pamiec_trenera", [])
         baza.ustaw_kv(db, "pamiec_trenera", (p + [f"{baza.teraz()[:10]}: {x}" for x in w["zapamietaj"]])[-60:])
         akcje.append("zapamiętane: " + "; ".join(w["zapamietaj"]))
+    if w.get("decyzja_propozycji") in ("zmien", "zostaw"):
+        from .plan import zdecyduj
+        zm = zdecyduj(db, w["decyzja_propozycji"] == "zmien", tresc[:120])
+        akcje.append("propozycja: " + ("zmienione" if w["decyzja_propozycji"] == "zmien" else "plan bez zmian"))
+        if zm:
+            from . import zegarek
+            from .garmin import polacz
+            try:
+                zegarek.synchronizuj_plan(polacz(), db)
+            except Exception:
+                log.exception("zegarek po decyzji")
     gotowy = config.ustawienia().get("start_gotowy")
     if not gotowy:                            # przed ankietą startową: rozmowa tak, planowanie nie
         w["zmienic_plan"] = False
@@ -81,8 +338,9 @@ def odpowiedz(tresc, analiza_id=None):
         akcje.append("nowa periodyzacja")
     if w.get("zmienic_plan") or nowy_makro:
         akcje.append("przeplanowanie")
-    db.execute("INSERT INTO czat (kto, tresc, czas, analiza_id, akcje) VALUES ('trener',?,?,?,?)",
-               (w["odpowiedz"], baza.teraz(), analiza_id, json.dumps(akcje, ensure_ascii=False)))
+    db.execute("INSERT INTO czat (kto, tresc, czas, analiza_id, akcje, wykresy, aktywnosc_id) VALUES ('trener',?,?,?,?,?,?)",
+               (w["odpowiedz"], baza.teraz(), analiza_id, json.dumps(akcje, ensure_ascii=False),
+                json.dumps(wykresy, ensure_ascii=False) if wykresy else None, aid))
     db.commit()
     if nowy_makro:
         m = cel.zbuduj(w.get("prosba_do_planu") or tresc, db)
@@ -93,7 +351,7 @@ def odpowiedz(tresc, analiza_id=None):
         db.commit()
     if w.get("zmienic_plan") or nowy_makro:
         from .cykl import przeplanuj
-        wyn = przeplanuj("prośba w czacie", w.get("prosba_do_planu") or tresc, powiadamiaj=False)
+        wyn = przeplanuj("prośba w czacie", w.get("prosba_do_planu") or tresc, powiadamiaj=False, szybko=True)
         if wyn:
             db.execute("INSERT INTO czat (kto, tresc, czas, akcje) VALUES ('trener',?,?,?)",
                        ("📅 Plan zmieniony. " + wyn["komentarz"] + "\n" + "\n".join(wyn["zmiany"]), baza.teraz(), "[]"))

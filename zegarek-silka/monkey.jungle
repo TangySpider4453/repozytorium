@@ -1,0 +1,4 @@
+project.manifest = manifest.xml
+# demo/ = pusty Konfig (F5 w VS Code, symulator: plan demo, nic nie idzie do Trenera).
+# zbuduj.ps1 podmienia demo/ na bin/konfig/ z adresem i tokenem spoza repo.
+base.sourcePath = source;demo

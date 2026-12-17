@@ -288,12 +288,15 @@ function wykresSlupki(tytul, serie, jedn, zak, sr){
   const wsz = serie.flatMap(s => s.sl);
   if(!wsz.length){ box.append(el("p", {class:"muted small", text:"Brak pomiarów."})); return box; }
   let x0, x1;
-  if(zak){ x0 = zak.x0; x1 = zak.x1 + DZIEN; } else { x0 = Math.min(...wsz.map(k => k.od)); x1 = Math.max(...wsz.map(k => k.dalej)); }
+  if(zak && zak.calosc){ x0 = okres(zak.x0, sr)[0]; x1 = okres(zak.x1, sr)[1]; }     // całość: wspólna oś dla wszystkich wykresów
+  else if(zak){ x0 = zak.x0; x1 = zak.x1 + DZIEN; } else { x0 = Math.min(...wsz.map(k => k.od)); x1 = Math.max(...wsz.map(k => k.dalej)); }
   // całe okresy: słupek jest, gdy jego środek mieści się w oknie, a oś obejmuje pełne okresy (bez uciętych słupków)
   serie.forEach(s => s.sl = s.sl.filter(k => (k.od + k.dalej) / 2 >= x0 && (k.od + k.dalej) / 2 < x1));
   const all = serie.flatMap(s => s.sl);
-  if(all.length){ x0 = Math.min(...all.map(k => k.od)); x1 = Math.max(...all.map(k => k.dalej)); }
+  if(all.length && !(zak && zak.calosc)){ x0 = Math.min(...all.map(k => k.od)); x1 = Math.max(...all.map(k => k.dalej)); }
   if(!all.length){ box.append(el("p", {class:"muted small", text:"Brak pomiarów w tym okresie. Przesuń suwak albo wybierz dłuższy zakres."})); return box; }
+  // każdy okres osi ma swoje miejsce (okres bez pomiarów zostaje pusty)
+  const sloty = []; for(let t = x0; t < x1;){ const [od, dalej] = okres(t, sr); sloty.push([od, dalej]); t = dalej; }
   const W = Math.max(300, Math.round(($("wykresy").clientWidth || 600) - 34)), H = 190, L = 40, R = 14, T = 18, B = 24;
   const ys = all.map(k => k.v);
   let y0 = Math.min(...ys), y1 = Math.max(...ys); const pad_ = Math.max((y1 - y0) * 0.25, 0.5); y0 = Math.max(0, y0 - pad_ * 2); y1 += pad_;
@@ -317,12 +320,13 @@ function wykresSlupki(tytul, serie, jedn, zak, sr){
     if(w >= 30){ const t = S("text", {x:(x + w / 2).toFixed(1), y:(y - 4).toFixed(1), "text-anchor":"middle", "font-size":11, fill:"var(--ink)", "font-weight":700}); t.textContent = pl(k.v); g.append(t); }
   }));
   const wrap = el("div", {class:"chartwrap"}, svg), tip = el("div", {class:"tip", hidden:""}); wrap.append(tip);
-  const okresy = [...new Map(all.map(k => [k.od, k])).values()].sort((a, b) => a.od - b.od);
+  const okresy = sloty.map(([od, dalej]) => ({od, dalej}));
   const pokaz = ev => {
     const r = svg.getBoundingClientRect(), t = x0 + ((ev.clientX - r.left) / r.width * W - L) / (W - L - R) * (x1 - x0);
     const k = okresy.find(q => t >= q.od && t < q.dalej); if(!k){ tip.hidden = true; return; }
     tip.hidden = false; tip.innerHTML = ""; tip.append(el("b", {text:nazwaOkresu(k.od, k.dalej, sr)}));
-    serie.forEach(s => { const q = s.sl.find(z => z.od === k.od); if(q) tip.append(el("div", {}, el("span", {style:`display:inline-block;width:10px;height:10px;background:${s.kolor};margin-right:6px;vertical-align:middle;border-radius:2px`}),
+    serie.forEach(s => { const q = s.sl.find(z => z.od === k.od); if(!q) tip.append(el("div", {class:"muted"}, `${s.nazwa}: brak pomiarów`));
+      else tip.append(el("div", {}, el("span", {style:`display:inline-block;width:10px;height:10px;background:${s.kolor};margin-right:6px;vertical-align:middle;border-radius:2px`}),
       `${s.nazwa}: ${pl(q.v)}${jedn} (${q.n} ${q.n === 1 ? "pomiar" : q.n % 10 >= 2 && q.n % 10 <= 4 && (q.n % 100 < 10 || q.n % 100 >= 20) ? "pomiary" : "pomiarów"})`)); });
     const px = (X(k.od) + X(k.dalej)) / 2 / W * r.width; tip.style.left = Math.min(Math.max(px - 80, 0), r.width - 180) + "px"; tip.style.top = "-6px";
   };
@@ -366,12 +370,13 @@ function rysujWykresy(){
   const sr = mozliwe.includes(WYK.sr) ? WYK.sr : "zywo";
   const srChips = el("div", {class:"chips"}, ...mozliwe.map(k => el("button", {"aria-pressed":String(sr === k), text:k === "zywo" ? "Na żywo (każdy pomiar)" : SREDNIE[k],
     onclick:() => { WYK.sr = k; zapiszWYK(); rysujWykresy(); }})));
-  const W_ = (t, se, j) => sr === "zywo" ? wykres(t, se, j, zak) : wykresSlupki(t, se, j, zak, sr);
+  const W_ = (t, se, j) => sr === "zywo" ? wykres(t, se, j, zak) : wykresSlupki(t, se, j, zak || {x0:dmin, x1:dmax, calosc:true}, sr);
   const wnetrze = el("div");
   const rysujSame = () => { wnetrze.replaceChildren(
     W_("Masa ciała (kg)", [{nazwa:"masa", kolor:s1, pkt:ser("masa")}], " kg"),
-    kg ? W_("Skład ciała (kg)", [{nazwa:"tłuszcz", kolor:s1, pkt:ser("fatKg")}, {nazwa:"mięśnie", kolor:s2, pkt:ser("muscleKg")}], " kg")
-       : W_("Skład ciała (%)", [{nazwa:"tłuszcz", kolor:s1, pkt:ser("fat")}, {nazwa:"mięśnie", kolor:s2, pkt:ser("muscle")}], "%")); };
+    // tłuszcz i mięśnie osobno: każdy ma własną skalę, więc zmiany są widoczne (na wspólnej osi 7–46% byłyby płaskie)
+    W_(`Tłuszcz (${kg ? "kg" : "%"})`, [{nazwa:"tłuszcz", kolor:s1, pkt:ser(kg ? "fatKg" : "fat")}], kg ? " kg" : "%"),
+    W_(`Mięśnie (${kg ? "kg" : "%"})`, [{nazwa:"mięśnie", kolor:s2, pkt:ser(kg ? "muscleKg" : "muscle")}], kg ? " kg" : "%")); };
   // skład ciała: procent z wagi albo przeliczona masa tłuszczu i mięśni (kg); zapamiętywane w tej przeglądarce
   const skladChips = el("div", {class:"chips"}, ...[["proc", "% (z wagi)"], ["kg", "kg (masa składnika)"]].map(([k, n]) =>
     el("button", {"aria-pressed":String(WYK.sklad === k || (k === "proc" && WYK.sklad !== "kg")), text:n, onclick:() => { WYK.sklad = k; zapiszWYK(); rysujWykresy(); }})));
@@ -380,7 +385,7 @@ function rysujWykresy(){
     el("div", {class:"f", style:"margin-bottom:8px"}, "Pokaż", srChips),
     el("div", {class:"f", style:"margin-bottom:8px"}, "Skład ciała w", skladChips), wnetrze);
   rysujSame();
-  // suwak od dołu: przesuwa okno w czasie co godzinę (płynnie), wspólny dla obu wykresów
+  // suwak od dołu: przesuwa okno w czasie co godzinę (płynnie), wspólny dla wszystkich trzech wykresów
   if(okno){
     const opisZak = () => `${krotko(iso(new Date(zak.x0)))} – ${krotko(iso(new Date(zak.x1)))}`;
     const sw = el("input", {type:"range", min:0, max:Math.max(1, Math.round((dmax - kmin) / GODZ)), step:1, value:Math.round((zak.x1 - kmin) / GODZ), "aria-label":"Przesuń zakres wykresu"});

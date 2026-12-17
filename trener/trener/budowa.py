@@ -57,6 +57,9 @@ def dopasuj(nazwa, garmin=""):
     return None, None
 
 
+PRZERWA_W_SERII = 10                                  # s, między ćwiczeniami superserii/obwodu
+
+
 class Budowniczy:
     def __init__(self, sport):
         self.sport = sport
@@ -126,10 +129,10 @@ class Budowniczy:
         kat, cw = dopasuj(k.get("nazwa"), k.get("garmin", ""))
         na_czas = bool(k.get("czas_s"))
         opis = ", ".join(x for x in (
-            None if kat else k.get("nazwa"), f"{k['kg']:g} kg" if k.get("kg") else None, k.get("opis")) if x)
+            k.get("nazwa"), f"{k['kg']:g} kg" if k.get("kg") else None, k.get("opis")) if x)
         kroki = [self.krok("interval", "time" if na_czas else "reps", k["czas_s"] if na_czas else (k.get("powt") or 10),
                            opis=opis, category=kat, exerciseName=cw,
-                           weightValue=float(k["kg"]) * 1000 if k.get("kg") else None,
+                           weightValue=float(k["kg"]) if k.get("kg") else None,  # w jednostce weightUnit (kg), nie w gramach
                            weightUnit=dict(KG) if k.get("kg") else None)]
         if k.get("przerwa_s"):
             kroki.append(self.krok("rest", "time", k["przerwa_s"]))
@@ -154,8 +157,10 @@ class Budowniczy:
             przyg = self.krok("rest", "lap.button", opis="Przygotuj: " + " + ".join(
                 f"{x.get('nazwa')} {self._ile(dict(x, serie=None))}" for x in cw if x.get("rodzaj") == "cwiczenie")
                 + f" ({k.get('razy') or 1} rundy)")
+            # ćwiczenie bez przerwy dostaje 10 s: bez kroku przerwy w Garminie nie da się poprawić ciężaru/ćwiczenia
             return [przyg, self.petla(int(k.get("razy") or 1), lambda: [
-                s for x in cw for s in (self._seria(x) if x.get("rodzaj") == "cwiczenie" else [self.wytrzymalosc(x)])])]
+                s for x in cw for s in (self._seria(x if x.get("przerwa_s") else dict(x, przerwa_s=PRZERWA_W_SERII))
+                                        if x.get("rodzaj") == "cwiczenie" else [self.wytrzymalosc(x)])])]
         return [self.wytrzymalosc(k)]
 
 
