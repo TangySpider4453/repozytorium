@@ -40,7 +40,9 @@ def analizuj(rodzaj="rano", wymus=False, aktywnosci=None, db=None):
         return None
     zasady = "\n\n".join((cel.WIEDZA / f).read_text(encoding="utf-8") for f in ("01_zasady_ogolne.md", "05_regeneracja.md"))
     prompt = ("BAZA WIEDZY (oceniaj wg tych zasad):\n" + zasady + "\n\n" + kontekst.pelny(db) + "\n\nZADANIE: " + ZADANIA[rodzaj]
-              + " Oceń też, czy realizacja zgadza się z bieżącą fazą makrocyklu.")
+              + " Wzorcem jest ZAPLANOWANY trening z sekcji PLAN (co miało być tego dnia) — oceniaj wykonanie względem "
+              "niego; faza makrocyklu to tylko tło. Ton: trener juniora w mocnym bloku (patrz STYL TRENINGU i JEDEN "
+              "TRENER), bez straszenia obciążeniem.")
     if aktywnosci:
         prompt += "\n\nTRENING(I) DO ANALIZY:\n" + "\n".join(json.dumps(a, ensure_ascii=False) for a in aktywnosci)
     w = ai.zapytaj(prompt, SCHEMAT, effort="medium")

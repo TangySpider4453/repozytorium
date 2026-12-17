@@ -182,7 +182,6 @@ def zaplanuj(powod="", prosba="", dni=None, pytaj=False, szybko=False):
         (f"PLAN RĘCZNY: dni do {reczny} są rozpisane ręcznie (zablokowane, nie planujesz ich). Planuj dalej w tym "
          "samym duchu i objętości." if reczny and reczny >= dzis.isoformat() and not szybko else ""),
         ZASADY,
-        _styl(u),
         f"ZADANIE: ułóż plan na dni {od} .. {do} (sporty: {', '.join(u['sporty'])}). Powód: {powod or 'aktualizacja'}."
         + (f"\nPROŚBA ANTKA: {prosba}" if prosba else "")
         + ("\nDziś już był trening — dzisiejszego dnia nie planuj." if od != dzis.isoformat() else "")

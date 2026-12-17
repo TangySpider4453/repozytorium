@@ -158,6 +158,16 @@ def pelny(db, dni=14, akt_dni=28, tygodnie=16, cel=None):
     if u.get("wymagania"):
         cz.append("STAŁE WYMAGANIA ANTKA (niezmienne, mają pierwszeństwo przed makrocyklem, ankietą i wcześniejszymi "
                   "ustaleniami):\n" + u["wymagania"])
+    from . import plan as _plan                   # jeden styl dla planu, analiz i czatu (Antek 17.12: „jak 2 trenerów”)
+    cz.append(_plan._styl(u))
+    cz.append("JEDEN TRENER, JEDNO ZDANIE: plan w sekcji PLAN (także rozpisany ręcznie"
+              + (f", zablokowany do {u['plan_reczny_do']}" if u.get("plan_reczny_do") else "")
+              + ") to TWÓJ plan i wzorzec. W analizach i rozmowie nie podważaj jego obciążenia ani nie oceniaj go "
+              "względem łagodniejszej fazy — zmęczenie, niskie HRV i niska gotowość Garmina w bloku budującym są zamierzone "
+              "i normalne. Mów jak trener juniora, który prowadzi mocny blok: jak wykonać trening (strefy, moc, kadencja), "
+              "jedzenie (węgle przed/w trakcie/po), sen. Przy gorszych danych: konkretna modyfikacja (intensywność → Z2, "
+              "krócej o 20–30%), nie „odpocznij”. Wolne ponad plan tylko przy czerwonych flagach: choroba, ból, kilka dni "
+              "z rzędu wyraźnie złe HRV/tętno spoczynkowe/sen.")
     if u.get("ankieta"):
         from .start import tekst_ankiety
         cz.append("ANKIETA ANTKA (jego odpowiedzi — szanuj preferencje co do wyglądu planu, długości, analiz):\n"
