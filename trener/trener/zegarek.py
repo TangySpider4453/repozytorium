@@ -46,11 +46,12 @@ def urzadzenie_rower(g, db):
 
 def wyslij(g, t, db=None):
     """t = wiersz planu (dict z kroki jako lista) → (workout_id, kalendarz_id).
-    Rower: tylko na licznik (wysłanie na urządzenie, bez kalendarza → zegarek go nie dostaje), kalendarz_id = None.
-    Reszta: wpis w kalendarzu Garmin Connect (idzie na zegarek)."""
+    Rower: wysłanie na licznik + wpis w kalendarzu (ustawienie `rower_kalendarz`, domyślnie tak; bez niego tylko
+    licznik, kalendarz_id = None). Reszta: wpis w kalendarzu Garmin Connect (idzie na zegarek)."""
     w = budowa.buduj(t)
     edge = urzadzenie_rower(g, db) if (db is not None and t.get("sport") == "rower") else None
-    if edge:                                          # bez daty w kalendarzu → data na początku nazwy
+    kal = not edge or config.ustawienia().get("rower_kalendarz", True)   # Antek 17.12: rower też w kalendarzu
+    if edge and not kal:                              # bez daty w kalendarzu → data na początku nazwy
         w["workoutName"] = f"{t['dzien'][8:10]}.{t['dzien'][5:7]} {w['workoutName']}"[:48]
     r = wywolaj(g.upload_workout, w)
     wid = (r or {}).get("workoutId")
@@ -58,7 +59,8 @@ def wyslij(g, t, db=None):
         raise RuntimeError(f"Garmin nie zwrócił workoutId: {str(r)[:200]}")
     if edge:
         wywolaj(g.push_workout_to_device, wid, edge)
-        return wid, None
+        if not kal:
+            return wid, None
     s = wywolaj(g.schedule_workout, wid, t["dzien"])
     kid = (s or {}).get("workoutScheduleId") or (s or {}).get("id")
     return wid, kid
