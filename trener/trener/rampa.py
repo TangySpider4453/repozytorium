@@ -1,6 +1,7 @@
-"""Test rampowy jak na badaniach wydolnościowych: stopnie 3 min, +25 W, do odmowy (Antek 17.12).
-Po jeździe z „RAMPA” w nazwie czyta okrążenia z Garmina (każdy stopień treningu = okrążenie), liczy Wmax
-(ostatni pełny stopień + ułamek niedokończonego), FTP ≈ 80% Wmax i tętno na każdym stopniu (do progów LT1/LT2).
+"""Test rampowy DOKŁADNIE jak na badaniach wydolnościowych 10.07.2026 (odtworzone z nagrania zegarka: rozgrzewka
+~5 min ~70 W, potem stopnie 2 min, +30 W od 75 W; wtedy ostatni pełny stopień 315 W, odmowa na początku 345 W,
+HRmax 209). Po jeździe z „RAMPA” czyta okrążenia z Garmina (każdy stopień treningu = okrążenie), liczy Wmax
+(ostatni pełny stopień + ułamek niedokończonego), FTP ≈ 75% Wmax (krótkie stopnie) i tętno na stopniach (LT1/LT2).
 Wynik: kv `rampa`, ustawienie `ftp_reczne` (nadpisuje FTP z Garmina w planie i strefach mocy)."""
 import json
 import logging
@@ -10,14 +11,22 @@ from .garmin import api
 
 log = logging.getLogger(__name__)
 
-START, KROK, STOPIEN_S, WSP_FTP = 100, 25, 180, 0.80
+START, KROK, STOPIEN_S, WSP_FTP = 75, 30, 120, 0.75
+BADANIA = {"dzien": "2026-07-10", "ostatni_pelny": 315, "wmax": 316, "hr_max": 209}
 
 
 def kroki_testu():
-    """kroki do planu: stopnie 100 → 400 W (dłużej nikt nie pojedzie; kończy się odmową)"""
-    st = [{"rodzaj": "praca", "czas_min": 3, "cel": "moc", "od": w - 5, "do": w + 5,
-           "opis": f"RAMPA {w} W — kadencja 85–95; gdy nie utrzymasz, wciśnij LAP (koniec testu)"}
-          for w in range(START, 401, KROK)]
+    """kroki do planu: rozgrzewka jak na badaniach, potem stopnie 75 → 435 W (kończy się odmową)"""
+    st = [{"rodzaj": "rozgrzewka", "czas_min": 5, "cel": "moc", "od": 65, "do": 75, "opis": "jak na badaniach: ~70 W"}]
+    for w in range(START, 436, KROK):
+        if w == BADANIA["ostatni_pelny"]:
+            o = f"RAMPA {w} W — tu na badaniach 10.07 był OSTATNI pełny stopień"
+        elif w == BADANIA["ostatni_pelny"] + KROK:
+            o = f"RAMPA {w} W — tu na badaniach odpadłeś; dociągnij = rekord"
+        else:
+            o = f"RAMPA {w} W — kadencja jak na badaniach (~90–100)"
+        st.append({"rodzaj": "praca", "czas_min": STOPIEN_S / 60, "cel": "moc", "od": w - 5, "do": w + 5,
+                   "opis": o + "; gdy nie utrzymasz — LAP aż do „Luz po teście”"})
     return st
 
 
@@ -61,7 +70,7 @@ def ocen(g, db, a):
     ost = pelne[-1]
     po = stopnie[stopnie.index(ost) + 1:] if ost in stopnie else []
     ulamek = (po[0]["s"] / STOPIEN_S) if po and po[0]["s"] < STOPIEN_S - 10 else 0   # LAP przy odmowie
-    cel_ost = round(ost["moc"] / KROK) * KROK       # moc docelowa stopnia (trenażer w ERG trzyma ją ±kilka W)
+    cel_ost = START + round((ost["moc"] - START) / KROK) * KROK   # moc docelowa stopnia (ERG trzyma ją ±kilka W)
     wmax = round(cel_ost + ulamek * KROK)
     ftp = round(wmax * WSP_FTP)
     w = {"aktywnosc": aid, "dzien": (a.get("startTimeLocal") or "")[:10], "wmax": wmax, "ftp": ftp,
@@ -69,7 +78,7 @@ def ocen(g, db, a):
     baza.ustaw_kv(db, "rampa", w)
     p = config.DANE / "ustawienia.json"
     u = json.loads(p.read_text(encoding="utf-8"))
-    u["ftp_reczne"] = {"w": ftp, "dzien": w["dzien"], "zrodlo": f"rampa 3 min: Wmax {wmax} W × {WSP_FTP}"}
+    u["ftp_reczne"] = {"w": ftp, "dzien": w["dzien"], "zrodlo": f"rampa 2 min/+30 W: Wmax {wmax} W × {WSP_FTP}"}
     p.write_text(json.dumps(u, ensure_ascii=False, indent=2), encoding="utf-8")
     log.info("rampa: Wmax %d W, FTP %d W", wmax, ftp)
     return w
@@ -80,6 +89,9 @@ def tekst(db):
     if not w:
         return ""
     st = "; ".join(f"{s['moc']} W/{s['s']} s/HR {s.get('hr')}" for s in w["stopnie"])
-    return (f"TEST RAMPOWY {w['dzien']}: Wmax {w['wmax']} W, FTP ≈ {w['ftp']} W (80% Wmax), HRmax {w.get('hr_max')}. "
+    b = BADANIA
+    return (f"TEST RAMPOWY {w['dzien']} (protokół z badań: 2 min, +30 W od 75 W): Wmax {w['wmax']} W, FTP ≈ {w['ftp']} W "
+            f"({WSP_FTP:.0%} Wmax), HRmax {w.get('hr_max')}. Badania {b['dzien']}: ostatni pełny {b['ostatni_pelny']} W, "
+            f"Wmax ≈ {b['wmax']} W, HRmax {b['hr_max']} — porównaj. "
             f"Stopnie (moc/czas/śr. tętno): {st}. Z tętna na stopniach wyznacz LT1 (koniec liniowego wzrostu, ~Z2/Z3) "
             "i LT2 (przegięcie, ~FTP) i podaj strefy tętna i mocy.")
