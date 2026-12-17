@@ -264,6 +264,7 @@ def po_zmianie(db=None, g=None):
                 from .garmin import polacz
                 g = polacz()
             wyn += zegarek.synchronizuj_plan(g, db)
+            wyn += [f"pusta siłka z intervals usunięta: {x}" for x in zegarek.usun_kopie_intervals(g, db)]
         except Exception as ex:
             log.exception("siłka → Garmin")
             wyn.append(f"siłka → Garmin: błąd {ex}")

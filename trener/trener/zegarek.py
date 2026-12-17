@@ -100,6 +100,31 @@ def synchronizuj_plan(g, db):
 
 
 
+def usun_kopie_intervals(g, db):
+    """intervals.icu wysyła do Garmina też siłkę — pustą (sam opis, bez ćwiczeń) obok naszej z ćwiczeniami.
+    Kopia od intervals (consumerName „Intervals.icu Training”, siłka) jest usuwana; nasza zostaje. -> lista nazw"""
+    lista = wywolaj(g.get_workouts, 0, 500) or []
+    sprawdzone = set(baza.kv(db, "garmin_nie_intervals") or [])     # siłki już obejrzane, które nie są od intervals
+    wyn = []
+    for w in lista:
+        wid = w.get("workoutId")
+        if (w.get("sportType") or {}).get("sportTypeKey") != "strength_training" or wid in sprawdzone:
+            continue
+        kto = w.get("consumerName")
+        if kto is None:
+            pelny = api(g, "GET", f"/workout-service/workout/{wid}") or {}
+            kto = pelny.get("consumerName") or ""
+        if "intervals" in kto.lower():
+            api(g, "DELETE", f"/workout-service/workout/{wid}")
+            wyn.append(w.get("workoutName"))
+        else:
+            sprawdzone.add(wid)
+    baza.ustaw_kv(db, "garmin_nie_intervals", sorted(sprawdzone)[-1000:])
+    if wyn:
+        log.info("usunięte puste siłki od intervals: %s", wyn)
+    return wyn
+
+
 def sprzataj(g, db):
     """Treningi apki schodzą z Garmina 2 dni po swoim dniu (zegarek ma limit treningów: „przekroczono limit…”);
     w apce zostają jako 'zdjety'. Do tego pilnuje, żeby każdy zaplanowany trening był w Garmin Connect — zniknięty
@@ -108,6 +133,10 @@ def sprzataj(g, db):
     dzis = date.today()
     granica = (dzis - timedelta(days=2)).isoformat()
     zm = []
+    try:
+        zm += [f"pusta kopia siłki z intervals usunięta: {x}" for x in usun_kopie_intervals(g, db)]
+    except Exception:
+        log.exception("kopie siłki z intervals")
     for r in db.execute("SELECT * FROM plan WHERE stan='na_zegarku' AND workout_id IS NOT NULL AND dzien<=? ORDER BY dzien",
                         (granica,)).fetchall():
         try:
