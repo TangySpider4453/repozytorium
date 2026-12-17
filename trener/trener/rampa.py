@@ -1,6 +1,6 @@
-"""Test rampowy DOKŁADNIE jak na badaniach wydolnościowych 10.07.2026 (odtworzone z nagrania zegarka: rozgrzewka
-~5 min ~70 W, potem stopnie 2 min, +30 W od 75 W; wtedy ostatni pełny stopień 315 W, odmowa na początku 345 W,
-HRmax 209). Po jeździe z „RAMPA” czyta okrążenia z Garmina (każdy stopień treningu = okrążenie), liczy Wmax
+"""Test rampowy DOKŁADNIE jak na badaniach wydolnościowych (protokół z PDF laboratorium: „80-30” = start 80 W,
++30 W co 2 min; czas stopni potwierdzony nagraniem zegarka). Wyniki badań (ostatni pełny stopień, Wmax, progi)
+są tylko w ustawieniach na Pi (`badania`), nie w repo. Po jeździe z „RAMPA” czyta okrążenia z Garmina (każdy stopień treningu = okrążenie), liczy Wmax
 (ostatni pełny stopień + ułamek niedokończonego), FTP ≈ 75% Wmax (krótkie stopnie) i tętno na stopniach (LT1/LT2).
 Wynik: kv `rampa`, ustawienie `ftp_reczne` (nadpisuje FTP z Garmina w planie i strefach mocy)."""
 import json
@@ -11,17 +11,22 @@ from .garmin import api
 
 log = logging.getLogger(__name__)
 
-START, KROK, STOPIEN_S, WSP_FTP = 75, 30, 120, 0.75
-BADANIA = {"dzien": "2026-07-10", "ostatni_pelny": 315, "wmax": 316, "hr_max": 209}
+START, KROK, STOPIEN_S, WSP_FTP = 80, 30, 120, 0.75
+
+
+def badania():
+    """wyniki ostatnich badań z ustawień: dzien, ostatni_pelny, wmax, hr_max, vt1/vt2 {w, hr}"""
+    return config.ustawienia().get("badania") or {}
 
 
 def kroki_testu():
-    """kroki do planu: rozgrzewka jak na badaniach, potem stopnie 75 → 435 W (kończy się odmową)"""
+    """kroki do planu: rozgrzewka jak na badaniach, potem stopnie 80 → 440 W (kończy się odmową)"""
+    b = badania()
     st = [{"rodzaj": "rozgrzewka", "czas_min": 5, "cel": "moc", "od": 65, "do": 75, "opis": "jak na badaniach: ~70 W"}]
-    for w in range(START, 436, KROK):
-        if w == BADANIA["ostatni_pelny"]:
-            o = f"RAMPA {w} W — tu na badaniach 10.07 był OSTATNI pełny stopień"
-        elif w == BADANIA["ostatni_pelny"] + KROK:
+    for w in range(START, 441, KROK):
+        if w == b.get("ostatni_pelny"):
+            o = f"RAMPA {w} W — tu na badaniach {b.get('dzien', '')} był OSTATNI pełny stopień"
+        elif b.get("ostatni_pelny") and w == b["ostatni_pelny"] + KROK:
             o = f"RAMPA {w} W — tu na badaniach odpadłeś; dociągnij = rekord"
         else:
             o = f"RAMPA {w} W — kadencja jak na badaniach (~90–100)"
@@ -51,7 +56,7 @@ def ocen(g, db, a):
     except Exception:
         log.exception("rampa: okrążenia %s", aid)
         return None
-    stopnie = []                                   # okrążenia wyglądające na stopnie testu (~3 min, moc rośnie)
+    stopnie = []                                   # okrążenia wyglądające na stopnie testu (~2 min, moc rośnie)
     for o in okr:
         p, d = o.get("averagePower") or 0, o.get("duration") or 0
         if p >= START - 20 and 20 <= d <= STOPIEN_S + 15:
@@ -89,9 +94,10 @@ def tekst(db):
     if not w:
         return ""
     st = "; ".join(f"{s['moc']} W/{s['s']} s/HR {s.get('hr')}" for s in w["stopnie"])
-    b = BADANIA
-    return (f"TEST RAMPOWY {w['dzien']} (protokół z badań: 2 min, +30 W od 75 W): Wmax {w['wmax']} W, FTP ≈ {w['ftp']} W "
-            f"({WSP_FTP:.0%} Wmax), HRmax {w.get('hr_max')}. Badania {b['dzien']}: ostatni pełny {b['ostatni_pelny']} W, "
-            f"Wmax ≈ {b['wmax']} W, HRmax {b['hr_max']} — porównaj. "
+    b = badania()
+    bt = (f"Badania {b.get('dzien')} (laboratorium, ten sam protokół): ostatni pełny {b.get('ostatni_pelny')} W, "
+          f"Wmax {b.get('wmax')} W, HRmax {b.get('hr_max')}, VT1 {b.get('vt1')}, VT2 {b.get('vt2')} — porównaj. ") if b else ""
+    return (f"TEST RAMPOWY {w['dzien']} (protokół z badań: 2 min, +30 W od 80 W): Wmax {w['wmax']} W, FTP ≈ {w['ftp']} W "
+            f"({WSP_FTP:.0%} Wmax), HRmax {w.get('hr_max')}. " + bt +
             f"Stopnie (moc/czas/śr. tętno): {st}. Z tętna na stopniach wyznacz LT1 (koniec liniowego wzrostu, ~Z2/Z3) "
             "i LT2 (przegięcie, ~FTP) i podaj strefy tętna i mocy.")
