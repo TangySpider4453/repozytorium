@@ -47,6 +47,7 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - Pomysły: plan vs wykonanie w analizach, power curve, FTP z testu, pływanie.
 
 ## Dziennik (najnowsze na górze; starsze: `archiwum/sesje-*.md`)
+- 2026-12-18: Na prośbę Antka RAMPA na sob 19.12, long ride 3:00 Z2 na ndz 20.12 — zamienione przez przesunięcie zdarzeń w intervals (pierwszy prawdziwy test `kalendarz.synchronizuj`: plan, Garmin (przez intervals) i pusta siłka z intervals usunięta — OK). Góra B 18.12 zrobiona w całości (73 min).
 - 2026-12-17 (4): **intervals.icu = główny kalendarz planu (dwustronnie).** Nowy `kalendarz.py`: `pobierz_zmiany` (intervals → plan:
   przeciągnięty kafelek = zmiana dnia, nazwa, opis, kroki z edytora intervals (`workout_doc`) albo z linii „• …” siłki,
   usunięcie, nowy trening Antka → wiersz planu `zrodlo` „intervals: Antek …”, oryginał w intervals zastąpiony przez
