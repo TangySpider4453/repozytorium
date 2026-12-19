@@ -1,0 +1,6 @@
+# zbudowane pliki i klucz dewelopera nigdy do repo
+bin/
+*.der
+*.pem
+*.prg
+*.iq

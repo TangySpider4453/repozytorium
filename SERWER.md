@@ -78,6 +78,12 @@ DSM 7, **172.23.0.28** (szczegóły niżej).
   ciasteczko; w menu portalu link „Wyloguj” pojawia się tylko z sieci domowej (`/api/dostep`).
 - `portal-haslo` (`/usr/local/bin`, repo `pi/portal-haslo`) zmienia hasło i podbija `wersja` (wylogowuje wszystkie
   urządzenia). Hasła nie ma w repozytorium.
+- **Z internetu przez Funnel (od 2026-11-22):** `sudo tailscale funnel --bg --https=8443 http://127.0.0.1:80` (ten
+  sam adres ts.net co Trener, port 8443; wyłączenie `sudo tailscale funnel --https=8443 off`). Funnel łączy się z
+  127.0.0.1, więc `przez_tailscale()` zwraca False przy nagłówku `Tailscale-Funnel-Request` (`z_funnela()`), a IP do
+  blokady i dziennika bierze z `X-Forwarded-For` (`klient_ip()`). Terminal i VNC dalej tylko Tailscale.
+  Zalogowany = `portal_sesja` albo ważne ciasteczko Trenera `trener_klucz` (odczyt `~/trener/dane/trener.db`, tylko
+  do odczytu). `/trener` przekierowuje do apki (port 443). Hasło to samo co w Trenerze.
 - Ciasteczko jest przypisane do adresu: `172.23.0.20` (eth0) i `172.23.0.24` (wlan0) to osobne logowania; używaj `.20`.
   `/terminal` z sieci domowej pokazuje tylko informację (terminal na porcie 7681 słucha wyłącznie na Tailscale).
   Panel Minecraft `pi-dashboard` (8090) był i jest dostępny w sieci domowej bez hasła (osobna usługa).
@@ -186,7 +192,9 @@ DSM 7, **172.23.0.28** (szczegóły niżej).
 - `pi/bot/klaud.py`: Claude Code w trybie `--input-format/--output-format stream-json` startuje raz i dostaje kolejne
   wiadomości (bez ok. 6 s startu przy każdej). Procesy: „szybki” = `claude-haiku-5-5 --effort low`, „madry” =
   `claude-sonnet-5-5 --effort medium`; osobne dla bota i usługi telefonu (`USLUGA`), rozgrzewane przy starcie
-  (`rozgrzej`), razem ok. 0,9 GB RAM. Pomiar 2026-10-23: proste pytanie 0,9–2,3 s (Haiku), awaria/naprawa 6–8 s (Sonnet z
+  (`rozgrzej`), razem ok. 0,9 GB RAM. Od 2026-11-26 telefon ma trzeci proces „rozmowa” = `claude-sonnet-5-5
+  --effort low` (kanał `telefon` zawsze tam, bez przekazywania Haiku → Sonnet; Sonnet low ≈ 0,7 s API jak Haiku,
+  a dokładniejszy), rozgrzewany też przy odebraniu (`rozgrzej_rozmowe`: sesja po godzinie ciszy zamykana od razu). Pomiar 2026-10-23: proste pytanie 0,9–2,3 s (Haiku), awaria/naprawa 6–8 s (Sonnet z
   narzędziami); wcześniej 7–9 s na każde.
 - Wybór (`wybierz_model`): Sonnet dla plików, tekstów > 220 znaków i słów typu napraw / nie działa / awaria / NAS /
   dysk / kod / strona / nauka / dlaczego (`TRUDNE_RE`), reszta Haiku; Haiku sam oddaje trudne `[[TRUDNE]]` (wtedy to samo
@@ -254,7 +262,9 @@ DSM 7, **172.23.0.28** (szczegóły niżej).
   `SIP_HASLO`, `SIP_DOMENA`, `SIP_WLASCICIEL`). Przyjmuje połączenia tylko od właściciela (inne odrzuca i zgłasza).
   Dzwoni sam: zlecenia `~/bot/telefon/kolejka/*.json` (bot: 📞 Zadzwoń, 🔴 bez „👀 Widzę” przez 10 min, zadanie
   z `dzwon: true`), wyniki `~/bot/telefon/wyniki/*.json` → wiadomość w Telegramie (nieodebrane, zapis rozmowy).
-  Rozmowa: nagrywanie (AudioMediaRecorder) → wykrycie końca wypowiedzi (energia, 0,9 s ciszy) → whisper → Claude
+  Rozmowa: nagrywanie (AudioMediaRecorder) → wykrycie końca wypowiedzi (energia, `PAUZA_KONIEC` = 1,1 s
+  ciszy; było 3 s; cisza = poniżej progu tła albo 12% głośności mowy, żeby szum łącza nie przedłużał; w dzienniku
+  „czas odpowiedzi: cisza / whisper / claude, razem od końca mowy”) → whisper → Claude
   (`claude_odpowiedz(kanal="telefon")`, ta sama sesja co czat) → Piper → odtworzenie. Pożegnanie albo 90 s ciszy = koniec.
   **Czat Linphone**: `onInstantMessage` (text/plain albo message/cpim; imdn/iscomposing pomijane), tylko od właściciela
   (`od_wlasciciela`: porównanie nazwy użytkownika SIP), obcy → wiadomość w Telegramie. Komendy jak w bocie (stan,
@@ -530,7 +540,12 @@ DSM 7, **172.23.0.28** (szczegóły niżej).
 - Wyjątek w logowaniu wejść (zgoda Antka 2026-10-28): port 7000 i porty >= 32768 nie są logowane jako SERWEREK-SKAN
   (granie AirPlay z iPhone'a otwiera kilka portów naraz). Nazwa głośnika: „Antek Pokój rpi”.
 
-## Treningi siłowe RestOrTrain → Garmin (od 2026-11-05, w budowie)
+## Treningi siłowe RestOrTrain → Garmin (2026-11-05 – 2026-11-18, USUNIĘTE)
+- **Usunięte 2026-11-18** (zastąpił je Trener): 8 treningów z jego znacznikiem skasowane z Garmina (oryginały RestOrTrain
+  i treningi Trenera nietknięte), jednostki `rtg-garmin*` i `~/restortrain-garmin` usunięte. Archiwum bez tokenu i venv:
+  `~/kopie/restortrain-garmin-20261118.tar.gz`; kod też w historii gita (`pi/restortrain-garmin/`). Token Garmina
+  przeniesiony do `~/trener/dane/garmin_tokens/`. Portal: `/api/garmin` i `/api/garmin/silownia` zwracają puste listy,
+  strona Siłownia i moduł `garmin` na Automatycznych są martwe (do sprzątnięcia przy restarcie portalu). Niżej opis historyczny.
 - Projekt `~/restortrain-garmin/` (osobne repo git na Pi, kopia w `pi/restortrain-garmin/`), venv `.venv`, biblioteka
   `garminconnect` 0.3.20 (własne logowanie mobilne z MFA; `garth` porzucony). Spec: tryby `parse`, `login`,
   `pobierz-wzorce`, `sync [--dry-run]`, `status` (`./rtg.sh …`). Token: `tokens/garmin_tokens.json` (700/600, poza gitem).
@@ -572,7 +587,7 @@ DSM 7, **172.23.0.28** (szczegóły niżej).
   sposób „brak” (krok bez ćwiczenia Garmin, polska nazwa w opisie, bez Claude i powiadomień). Prostowanie nóg:
   `CRUNCH/WEIGHTED_LEG_EXTENSIONS` (z obciążeniem, mięśnie QUADS; od 2026-11-06), uginanie `LEG_CURL/WEIGHTED_LEG_CURL`.
 - **Ciężar z planu** (2026-11-05): „— 17,5 kg na hantel”, „20-22,5 kg” (zakres = średnia, np. 21,25) → `weightValue`
-  w gramach + `weightUnit` kilogram (jak w garminconnect), też w seriach rozgrzewkowych; „zapisz kg” / „masa ciała” = bez
+  w kg (wprost w jednostce `weightUnit` kilogram; od 2026-11-24, wcześniej ×1000 → „15 000 kg”), też w seriach rozgrzewkowych; „zapisz kg” / „masa ciała” = bez
   ciężaru. Serie wstępne: nazwa ćwiczenia ucinana przed dopiskiem („, 12,5 kg …”), żeby trafiała w ćwiczenie.
 - **Wskazówki** (2026-11-05): komentarz kroku i krok „Przygotuj” zawierają dopiski z planu (ciężar, „ławka 30°” także
   z nazwy ćwiczenia, zapas powtórzeń itd.); przy rundach wskazówki każdego ćwiczenia; przygotowanie serii rozgrzewkowych
@@ -638,8 +653,12 @@ DSM 7, **172.23.0.28** (szczegóły niżej).
 
 ## Trener — własny RestOrTrain (od 2026-11-17)
 - Projekt `~/trener/` (kopia w repo `trener/`, opis w `trener/README.md`). Webapka PWA przez `tailscale serve` (HTTPS,
-  tylko tailnet) → Flask 127.0.0.1:8095 (`trener-web`); `trener-cykl.timer` co 20 min: sync Garmin → strefy → analiza
+  tylko tailnet) → Flask 127.0.0.1:8095 (`trener-web`); `trener-cykl.timer` co 15 min (a `trener-szybki.timer` co minutę sprawdza 5 ostatnich aktywności; nowa → od razu cykl, blokada `cykl.lock`): sync Garmin → strefy → analiza
   po treningu / poranna / tygodniowa (Claude) → uzupełnienie planu → treningi na zegarek automatycznie.
+- Ekran treningu `#trening/<id>` (statystyki, strefy, przebieg z `GET /api/aktywnosc/<id>/przebieg?od&do&n`, okrążenia)
+  i `#zaplanowany/<id>` (`GET /api/plan/<id>`). Przebieg pobierany z Garmina przy pierwszym otwarciu (`przebieg.py`,
+  tabela `przebiegi`). Czat: `POST /api/czat` przyjmuje `aktywnosc_id` i `omow`; odpowiedź może mieć `wykresy`
+  (trening: kanały, `od_s`/`do_s`, znaczniki, linie; dni: metryki, od/do), zapisane w kolumnie `czat.wykresy`.
 - Decyzje Antka 17.11: Claude analizuje i planuje (zniesione „Claude nie dotyka Garmina” dla tej apki), push + Linphone,
   apka zastępuje RestOrTrain, zapis na zegarek automatyczny z powiadomieniem. Usuwa tylko treningi ze znacznikiem
   `auto: trener`.
@@ -651,34 +670,80 @@ DSM 7, **172.23.0.28** (szczegóły niżej).
   ocena bazy vs cel + 2–5 tematów → `~/trener/dane/wiedza_cel/`, sprawdzanie linków; ankieta → badania → makrocykl → plan
   trwa ok. 10–15 min.
 - Historia od 24.06.2021 (pierwsza aktywność): ~1900 aktywności + każdy dzień (sen, HRV, podsumowanie, gotowość,
-  status). Stary most `restortrain-garmin` działa do przełączenia (potem wyłączyć `rtg-garmin.timer`).
+  status). Stary most `restortrain-garmin` usunięty 18.11; token Garmina w `~/trener/dane/garmin_tokens/` (logowanie:
+  `python -m trener login`, tylko Antek w terminalu).
+- Jedzenie i Waga (17.11): `trener/dieta.py`. Dziennik kalorii (tabele `produkty`, `jedzenie` w `trener.db`), kody
+  kreskowe skanuje ZXing w przeglądarce (`static/zxing.min.js`, działa w Safari). Produkty pobiera z Open Food Facts:
+  kod przez `api/v2/product`, a wyszukiwanie przez `search.openfoodfacts.org` (stare `cgi/search.pl` daje 503).
+  Pobrane produkty zostają w cache. Nieznany kod otwiera ręczny formularz i zostaje zapamiętany. Cel kcal/makro na
+  dzień: najpierw wzór (`wzor`: wydatek = średnie spoczynkowe z Garmina (BMR, 28 dni) + mediana ruchu w ciągu dnia poza
+  treningami + treningi aktywne: zrobione z Garmina (kcal − bmrCalories), niezrobione z `szacunek.py`; Cunningham tylko
+  gdy brak danych; deficyt ≤ 500 kcal i ≤ 20%, EA ≥ 35 kcal/kg
+  FFM, białko ~2 g/kg), potem Haiku z wiedzą `07_odzywianie.md`, przycinany do progów, w kv `makro_cel_<dzień>`.
+  Liczy się sam przy pierwszym otwarciu dnia; „Przelicz” liczy od nowa. Ekran Waga to dane Progresu z portalu przez
+  proxy `/api/waga*` (wpisy, zdjęcia, pliki); film i porównania zostają na portalu.
+- Zdjęcia w Jedzeniu (17.11): `ai.zapytaj(pliki={...})` zapisuje plik w pustym katalogu i włącza tylko narzędzie Read.
+  „Zdjęcie tabelki” (`/api/dieta/etykieta`, Haiku) wypełnia formularz wartościami na 100 g. „Zdjęcie posiłku”
+  (`/api/dieta/posilek`, zdjęcie i/lub opis, Sonnet) zwraca składniki z gramami i makro, a w komentarzu pisze, co z opisu
+  nie zgadza się ze zdjęciem; lista jest do poprawienia przed „Dodaj wszystko”. „Popraw” (`POST /api/produkt/<kod>`)
+  zmienia wartości produktu na 100 g i przelicza jego wpisy. Zdjęcia nie są zapisywane (tylko w katalogu tymczasowym).
+- Ilości i nieznane kody (19.11): `produkty.masa_g` to całe opakowanie (z OFF `product_quantity` w g/ml, z tabelki
+  albo wpisane). Produkty z bazy dostają `czesto_g`, czyli najczęstszą ilość z `jedzenie` (przy remisie ostatnią). Arkusz
+  „Ile gramów” podpowiada ją od razu, a chipy to: zwykle, całe, porcja, 50–250. Nieznany kod, albo kod znany OFF bez
+  wartości (`dieta.BrakMakro`: 404 z `nazwa`, `marka`, `masa_g`), otwiera formularz z przyciskiem „📷 Zeskanuj
+  tabelkę”, który od razu włącza aparat (`capture`). Ręcznie można wpisać wartości „na 100 g” albo „na całe
+  opakowanie” (apka przelicza na 100 g z masy). Auto-aktualizacja czeka, gdy otwarty jest arkusz.
+- Cel jedzenia a Garmin (17.11): cykl co 15 min woła `dieta.aktualizuj`. Gdy dziś przyjdzie nowy trening, trener liczy
+  cel od nowa. Co godzinę porównuje aktywne kcal z Garmina ze średnim ruchem dnia + zrobionymi treningami. Nadwyżkę
+  ≥ 100 kcal dolicza do celu (do węgli, kv `ruch_ekstra`), tylko w górę.
+- Szacunek zaplanowanego treningu (19.11): `trener/szacunek.py`, `szac` w `/api/plan` i `/api/plan/<id>`: min, ~kcal
+  (jak pokaże Garmin, z BMR) i `kcal_akt`, ♥ śr./max, moc śr./NP, TSS, km, tempo. Kalibracja z 120 dni (cache 1 h):
+  tętno vs %FTP i vs % tempa progowego (regresja), siłka: mediana kcal/min i tętna. Rower: kJ ≈ kcal aktywne.
+- Pełne statystyki zrobionego treningu (19.11): `dane.statystyki_pelne` → `wiecej` w `/api/aktywnosc/<id>` (grupy,
+  `krzywa_mocy` z `maxAvgPower_*`, `strefy_mocy` z `powerTimeInZone_*`); bez pól z imieniem i zdjęciem profilu.
+  Przebieg na ekranie treningu: przybliżanie dwoma palcami albo przyciski − + ‹ › „cały” (min. 30 s, dociąga
+  dokładniejszy wycinek `?od&do`), celownik zsynchronizowany na wszystkich kanałach (`syncKanaly`).
+- Tierlista ćwiczeń siłowych (19.11): `trener/tierlista.py`, ustawienia `tierlista` (S/A/B/C/X, X = wykluczone) i
+  `zasady_silka`, edycja w Ustawieniach (pole na tier, jedno ćwiczenie na linię). Plan dostaje ją w prompcie, kontrola
+  planu odrzuca ćwiczenia z X. Po zsynchronizowanej siłce (`cykl.py`) push „Oceń nowe ćwiczenia” dla ćwiczeń z planu
+  tego dnia spoza listy (każde raz, kv `tier_zgloszone`); karta z S/A/B/C/✕/pomiń na Dziś (`do_oceny` w `/api/dzis`,
+  `POST /api/tierlista`). „Pomiń” → kv `tier_pominiete`. Dopasowanie nazw: aliasy z `cwiczenia_antka.json` + słowa po kolei.
+- Pamięć i animacje apki (19.11): `api()` trzyma odpowiedzi GET w pamięci (`PAMIEC`). Zakładka pokazuje je od razu,
+  a w tle pobiera świeże i po cichu przerysowuje ekran. `wczytajZGory()` pobiera po starcie wszystko, czego używają zakładki:
+  stała lista plus trasy zapisane w localStorage `trasyApi`. POST oznacza pamięć jako nieaktualną. „Ładuję…” pojawia się tylko,
+  gdy danych nie ma w pamięci i sieć odpowiada dłużej niż 450 ms. Przejścia robi `pokazZPrzejsciem`: stary ekran przenosi się
+  do `.duch`, a potem: zakładka → zakładka to karuzela w stronę klikniętej zakładki; otwarcie szczegółów (`DETALE`) rośnie
+  z klikniętej karty (clip-path); powrót kurczy się do tej karty. Na szczegółach w nagłówku jest ‹ (`#btn-wstecz`).
+  Zębatka przełącza Ustawienia; źródło mniejsze niż 80 px (ikona) animuje się skalą z/do punktu zamiast wycinka.
+  W Ustawieniach nie ma ‹ (zamyka je zębatka), zostaje logo. Szkło nagłówka siedzi w `header::before`, nie na samym
+  `header`, bo iOS rozmywał tytuł i ikony.
+  Duże zapytania (dni, agregaty) wczytują się z góry na końcu: serwer obsługuje zapytania po kolei.
+  Podzakładki (`.podzak`, np. Podsumowanie | Treningi) stoją w miejscu, przesuwa się tylko treść pod nimi. Każdy przełącznik
+  `.zakladki` ma przesuwaną pigułkę (`plynPigulke`); zmiana zakresu (30 dni / 90 dni / rok / wszystko) w Dane robi
+  `pokazZakres`: stara treść pod przełącznikiem odjeżdża i znika, nowa wjeżdża z kierunku zmiany. Pole czatu `.pisz`
+  przenosi się do body i wypływa jak kropla z ikony Czat w menu (`kropla`), a po wyjściu z czatu wraca do niej.
+- Sprzątanie zegarka (21.11): `zegarek.sprzataj` (koniec `cykl`, co ~15 min) usuwa z Garmina treningi apki (znacznik)
+  2 dni po ich dniu; w planie stan `zdjety`. Pilnuje też, żeby zaplanowane treningi (`na_zegarku`, od dziś) były w
+  Garmin Connect: brakujące wracają do `nowy` i idą ponownie. Powód: limit treningów na zegarku. Stare treningi spoza
+  apki usunięte 21.11 za zgodą Antka (kopia JSON: `~/trener/kopie/garmin-stare-treningi-20261121.json`, tylko Pi).
+  53 z nich należą do planu Garmin Coach (API: „Deleting workout with ATP plan id is not possible”) — znikną dopiero po
+  zakończeniu tego planu w Garmin Connect.
+- Odświeżanie na żywo (21.11): `GET /api/wersja` → `{czat: max id, dane: odcisk, trwa: zadania w toku}` (odcisk = plan
+  od dziś−14, max id aktywności i analiz, jedzenie, kv bez `postep`/`historia_postep`/`parowanie`/`adres_apki`; ~20 ms).
+  `sprawdzDane()` w app.js pyta co 60 s, co 3 s gdy trwa zadanie, i po powrocie do apki. Zmiana odcisku → pamięć
+  brudna, widoczna zakładka przerysowuje się po cichu. Zmiana `czat` → `dociagnijCzat()` dopisuje nowe wiadomości bez
+  przerysowania (tekst w polu zostaje). Czat: `sledzCzat(zid)` pokazuje odpowiedź, gdy tylko jest w bazie, a dymek
+  „Trener układa plan i wysyła na zegarek” wisi do końca zadania (też po zmianie zakładki; zid w sessionStorage).
+  Przeplanowanie z czatu: `przeplanuj(..., szybko=True)` → effort medium i „zmień tylko to, czego dotyczy prośba,
+  resztę zostaw_id” (wcześniej high, 60–130 s).
 
-## Zdrowie serwera (od 2026-10-22)
-- **Dioda** na każdej stronie HTML portalu i `/strony/*`: `app.py` dokleja `<script src="/strony/zdrowie/dioda.js">`
-  przed `</body>` (`wstaw_diode` w `after_request`). Zielona = OK, żółta = do sprawdzenia albo zakończony problem
-  czekający na „Przejrzane”, czerwona = aktywny problem krytyczny. Liczba = aktywne + do przejrzenia.
-- **Strona**: `/strony/zdrowie/` (repo `zdrowie/`): teraz, do przejrzenia, pomiary, historia, dziennik.
-- **Monitor** (wątek w `app.py`, co 60 s, `zdrowie_problemy` + `zdrowie_krok`): temperatura (70/80 °C), napięcie
-  i throttling (`vcgencmd get_throttled`; „wystąpiło od uruchomienia” zapisywane raz na boot), dysk `/` i
-  `/boot/firmware` (80/90 %), RAM (85/95 %), swap (80/95 %), CPU średnio ≥ 85 % przez 10 min (żółta) / ≥ 95 % przez
-  30 min (czerwona), usługi krytyczne (`powernukkitx`, `playit`, `tailscaled`, `home-portal`) i zwykłe (`pi-dashboard`,
-  `home-terminal`, `smbd`, `nmbd`, `wayvnc`, `ollama`), zadania (`mc-autoupdate`: wynik ostatniego przebiegu),
-  `systemctl --failed`, potrzeba restartu. Problem startuje po 2 kolejnych wykryciach, kończy się po 2 kolejnych brakach.
-- **Dane**: `~/portal/dane/zdrowie/incydenty.json` (problemy z `od`, `do`, `poziom` = najgorszy, `teraz`, `przejrzane`),
-  `dziennik.log` (każda zmiana), `boot.json`. API: `GET /api/zdrowie[?historia=1]`, `POST /api/zdrowie/przejrzane
-  {id | wszystkie:true}`, `GET /api/zdrowie/dziennik`.
-- **Progi i listy usług** można zmienić w `~/portal/config.json` → `"zdrowie": {"temp": [70, 80], "uslugi": [...]}`
-  (restart portalu niepotrzebny; czytane przy każdym pomiarze). Nowa usługa (np. kopia zapasowa) = dopisać do
-  `uslugi`/`uslugi_kryt` albo `zadania` (dla usług uruchamianych timerem). NAS i kopia systemu: sekcja NAS wyżej.
-
-## Dziennik
-- **2026-10-22**: Monitor zdrowia, dioda na wszystkich stronach, strona „Zdrowie serwera”, link w menu portalu.
-  Backup `app.py.bak_2026-10-22_zdrowie`. Pierwszy pomiar: wszystko OK (46,7 °C, throttled 0x0, 10 usług aktywnych).
-
-## Most kopii zapasowych łazika (od 2026-11-01)
-- Pi 5 i Zero 2W łazika co 7 dni (zaległe od razu) wysyłają kopię systemu przez SSH w sieci domowej
-  (`tonyg@172.23.0.20`) na NAS: `/mnt/nas/Raspberry/Kopie-lazika/<pi>/` (3 ostatnie, `.tar.zst` + `.sha256`).
-- Jedyne zmiany na tym Pi: `/usr/local/sbin/lazik-kopia-odbierz`, folder na NAS i linie z
-  `command="/usr/local/sbin/lazik-kopia-odbierz <pi>",restrict` w `~/.ssh/authorized_keys` (klucz każdego Pi może tylko
-  zapisać kopię do swojego folderu). Żadna usługa ani timer nie doszły. Log: `/mnt/nas/Raspberry/Logi/kopie-lazika.log`.
-- Szczegóły i przywracanie: `lazik/LAZIK.md`, sekcja „Kopie zapasowe na NAS”; skrypty w `lazik/kopie/`.
+## Prezenty: apka dla dziewczyny (od 2026-11-26)
+- Kod: `prezenty/` w repo, na Pi `~/prezenty` (venv `.venv`, Flask + waitress na `127.0.0.1:8097`), usługa `prezenty.service`.
+- Adres: osobny Funnel na porcie **10000** (`https://<host-pi>:10000`). Stare Funnele 443 (Trener) i 8443 zostają.
+  Wyłączenie: `sudo tailscale funnel --https=10000 off`.
+- Dostęp: link `/?k=KLUCZ` (ona), `/admin?a=KLUCZ_ADMINA` (Antek) ustawia ciasteczko. Klucze i VAPID w
+  `~/prezenty/dane/klucze.json` (600). **Treść prezentów, klucze i pliki tylko na Pi** (`dane/`), nigdy w repo.
+- Kalendarz adwentowy: 24 okienka (`dane/prezenty.json`), kolejność kafelków: dziś → wkrótce → minione.
+  Przyszłe okienka serwer ukrywa. Push codziennie 1–24.12 o `godzina_push` (domyślnie 08:00) + plakietka na ikonie
+  (= liczba nieotwartych). Panel `/admin`: edycja dni, upload plików, test push, podgląd dowolnego dnia (`?dzien=`).
+- Restart po zmianie kodu: `sudo systemctl restart prezenty` (bezpieczny, nic innego nie rusza).

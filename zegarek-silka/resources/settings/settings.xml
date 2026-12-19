@@ -1,0 +1,10 @@
+<resources>
+    <settings>
+        <setting propertyKey="@Properties.url" title="@Strings.UstawUrl" prompt="@Strings.UstawUrlPodpowiedz">
+            <settingConfig type="alphaNumeric"/>
+        </setting>
+        <setting propertyKey="@Properties.token" title="@Strings.UstawToken">
+            <settingConfig type="password"/>
+        </setting>
+    </settings>
+</resources>

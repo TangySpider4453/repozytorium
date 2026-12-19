@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#140c22">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Panel">
+<title>Prezenty · admin</title>
+<link rel="manifest" href="/manifest.webmanifest?panel=1">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<link rel="icon" href="/static/ikona-192.png">
+<style>
+  :root { --tlo:#140c22; --karta:#1f1430; --linia:rgba(255,255,255,.12); --krem:#f7efe4; --krem2:rgba(247,239,228,.65); --zloto:#e9c47d; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--tlo); color:var(--krem); font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:980px; margin:0 auto; padding:0 16px 90px; }
+  h1 { font-family:ui-serif,Georgia,serif; font-weight:600; font-size:30px; margin:0 0 4px; }
+  h2 { font-size:13px; letter-spacing:.14em; text-transform:uppercase; color:var(--zloto); margin:28px 0 10px; }
+  .pod { color:var(--krem2); margin:0 0 18px; }
+  .karta { background:var(--karta); border:1px solid var(--linia); border-radius:16px; padding:16px; }
+  .wiersz { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  label { display:block; font-size:12px; color:var(--krem2); margin:10px 0 4px; }
+  input, textarea, select { width:100%; background:rgba(255,255,255,.06); color:var(--krem); border:1px solid var(--linia);
+    border-radius:10px; padding:10px 12px; font:inherit; }
+  textarea { min-height:84px; resize:vertical; }
+  button, .btn { background:linear-gradient(180deg,#f3d595,#c9954a); color:#2a1606; border:0; border-radius:999px; padding:10px 16px;
+    font:600 14px/1 inherit; font-family:inherit; cursor:pointer; text-decoration:none; display:inline-block; }
+  button:disabled { opacity:.55; cursor:default; }
+  button.drugi, .btn.drugi { background:rgba(255,255,255,.1); color:var(--krem); }
+  .dni { display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); }
+  .dzien h3 { margin:0; font-family:ui-serif,Georgia,serif; font-size:22px; display:flex; justify-content:space-between; align-items:center; }
+  .dzien h3 small { font:12px -apple-system,sans-serif; color:var(--krem2); }
+  .dwa { display:grid; grid-template-columns:70px 1fr; gap:8px; }
+  .link { word-break:break-all; font-family:ui-monospace,monospace; font-size:13px; background:rgba(255,255,255,.06); padding:10px; border-radius:10px; }
+  .wynik-ja { color:#9fd8b0 !important; } .wynik-ona { color:#ff9fd0 !important; font-weight:600; }
+  .ok { color:#9fd8b0; } .zle { color:#ff9a9a; }
+  #pasek { position:fixed; left:0; right:0; bottom:0; padding:12px 16px calc(env(safe-area-inset-bottom) + 12px); background:rgba(20,12,34,.92);
+    backdrop-filter:blur(10px); border-top:1px solid var(--linia); display:flex; gap:10px; justify-content:center; align-items:center; }
+  .otw { border-top:1px solid var(--linia); }
+  .otw:first-child { border-top:0; }
+  .otw summary { display:flex; gap:12px; align-items:baseline; padding:10px 0; cursor:pointer; list-style:none; }
+  .otw summary::-webkit-details-marker { display:none; }
+  .otw summary::after { content:"▾"; margin-left:auto; color:var(--krem2); transition:transform .2s; }
+  .otw[open] summary::after { transform:rotate(180deg); }
+  .otw-dz { min-width:58px; font-family:ui-serif,Georgia,serif; font-size:18px; }
+  .otw summary .pod { margin:0; font-size:13px; }
+  .otw ol { list-style:none; margin:0 0 10px; padding:0; columns:2 180px; font-size:14px; font-variant-numeric:tabular-nums; }
+  .otw li { padding:3px 0; color:var(--krem); }
+  .otw li { display:flex; align-items:center; gap:4px; break-inside:avoid; }
+  .usun { margin-left:auto; width:28px; height:28px; padding:0; border-radius:50%; background:rgba(255,120,120,.12); color:#ff9a9a; font-size:13px; }
+  .otw li span { color:var(--krem2); display:inline-block; min-width:26px; }
+  .tab { width:100%; border-collapse:collapse; font-size:14px; }
+  .tab th { text-align:left; font-weight:500; font-size:12px; color:var(--krem2); padding:4px 8px 6px 0; }
+  .tab td { padding:7px 8px 7px 0; border-top:1px solid var(--linia); font-variant-numeric:tabular-nums; }
+  html { scroll-behavior:smooth; }
+  h2 { scroll-margin-top:70px; }
+  #nawig { position:sticky; top:0; z-index:5; margin:0 -16px; padding:calc(env(safe-area-inset-top) + 8px) 16px 8px;
+    background:rgba(20,12,34,.92); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); border-bottom:1px solid var(--linia);
+    display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; }
+  #nawig::-webkit-scrollbar { display:none; }
+  #nawig a { flex:none; color:var(--krem); text-decoration:none; background:rgba(255,255,255,.08); border-radius:999px; padding:8px 13px; font-size:14px; }
+  .staty { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px; }
+  .stat { background:rgba(255,255,255,.05); border-radius:12px; padding:10px; text-align:center; }
+  .stat b { display:block; font-family:ui-serif,Georgia,serif; font-size:24px; color:var(--zloto); font-variant-numeric:tabular-nums; }
+  .stat span { font-size:12px; color:var(--krem2); }
+  .duzy { width:100%; padding:14px 16px; font-size:16px; }
+  .stat { cursor:pointer; transition:transform .15s; } .stat:active { transform:scale(.96); }
+  #szczegoly { position:fixed; inset:0; z-index:20; background:var(--tlo); overflow-y:auto; -webkit-overflow-scrolling:touch;
+    padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 30px); animation:wjazd .35s cubic-bezier(.2,.8,.2,1); }
+  #szczegoly.ukryte { display:none; }
+  @keyframes wjazd { from { transform:translateY(40px); opacity:0; } }
+  .sz-glowa { display:flex; align-items:center; justify-content:space-between; max-width:720px; margin:0 auto 6px; }
+  .sz-glowa h1 { font-size:26px; margin:0; }
+  .sz-tresc { max-width:720px; margin:0 auto; }
+  .x { width:38px; height:38px; padding:0; border-radius:50%; font-size:18px; }
+  .wykres { position:relative; }
+  .wykres svg { width:100%; height:auto; display:block; overflow:visible; }
+  .wykres .slupek { fill:var(--zloto); transition:opacity .15s; }
+  .wykres.aktywny .slupek { opacity:.45; } .wykres.aktywny .slupek.wyb { opacity:1; }
+  .dymek { position:absolute; top:0; transform:translate(-50%,-100%); background:#2c1e40; border:1px solid var(--linia); color:var(--krem);
+    padding:6px 10px; border-radius:10px; font-size:13px; white-space:nowrap; pointer-events:none; box-shadow:0 6px 20px rgba(0,0,0,.35); }
+  .dymek.ukryte { display:none; }
+  .ranking { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .ranking h3 { font-size:12px; color:var(--krem2); font-weight:500; margin:0 0 6px; text-transform:uppercase; letter-spacing:.1em; }
+  .ranking ol { margin:0; padding:0; list-style:none; font-size:14px; }
+  .ranking li { display:flex; gap:8px; padding:6px 0; border-top:1px solid var(--linia); }
+  .ranking li b { margin-left:auto; font-variant-numeric:tabular-nums; }
+  .pory { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:12px; }
+  .pory .stat { cursor:default; padding:8px 4px; } .pory .stat b { font-size:20px; }
+  .miniinfo { color:var(--krem2); font-size:13px; margin:10px 0 0; }
+  .miniinfo b { color:var(--krem); }
+  .miniatura { max-width:100%; max-height:120px; border-radius:8px; margin-top:6px; display:block; }
+</style>
+</head>
+<body>
+<main>
+  <nav id="nawig"><a href="#otwarcia">👀 Otwarcia</a><a href="#powiadomienia">🔔 Powiadomienia</a><a href="#okienka">🎁 Okienka</a><a href="#link-h">🔗 Link i podgląd</a><a href="#ustawienia">⚙️ Ustawienia</a></nav>
+  <h1 style="margin-top:18px">Prezenty · panel</h1>
+  <p class="pod">Tylko dla Ciebie. Zmiany zapisuje przycisk <b>Zapisz</b> na dole.</p>
+  <div class="wiersz" style="margin:-6px 0 4px">
+    <a class="btn" href="/?ona=1#adwent">👀 Jak u niej</a>
+    <a class="btn drugi" href="/?test=1#adwent">🧪 Test: wszystko odblokowane</a>
+  </div>
+  <p class="pod" style="font-size:13px;margin:8px 0 0">Oba podglądy nie liczą się do jej statystyk i mają przycisk <b>Pomiń ⏭</b> przy grze. „Jak u niej”: prawdziwy czas, kłódki na przyszłych dniach. „Test”: każdy dzień otwarty i za każdym razem jak nowy.</p>
+
+  <h2 id="otwarcia">Jej otwarcia</h2>
+  <div class="karta">
+    <div class="staty" id="staty"></div>
+    <button class="drugi duzy" id="pokaz-szcz" type="button" style="margin-bottom:10px">📊 Szczegóły i wykresy</button>
+    <div id="otwarcia-lista"></div>
+    <p class="pod" style="margin:10px 0 0;font-size:13px">Każde otwarcie zapisuje się z godziną: stuknij dzień, żeby zobaczyć wszystkie. Odświeża się samo. <span id="odswiezono"></span></p>
+  </div>
+
+  <h2 id="powiadomienia">Powiadomienia</h2>
+  <div class="karta">
+    <button class="duzy" id="wlacz-push" type="button">🔔 Włącz powiadomienia na tym telefonie</button>
+    <p id="push-ja" class="pod" style="margin:10px 0"></p>
+    <p id="push" class="pod" style="margin:0 0 10px"></p>
+    <div class="wiersz">
+      <button class="drugi" id="test-ja">Test push do mnie</button>
+      <button class="drugi" id="test-ona">Test push do niej</button>
+      <button class="drugi" id="reset">Wyczyść „otwarte”</button>
+    </div>
+    <p id="wynik" class="pod" style="margin:10px 0 0"></p>
+  </div>
+
+  <h2 id="okienka">Okienka</h2>
+  <div class="dni" id="dni"></div>
+
+  <h2 id="link-h">Link dla niej i podgląd</h2>
+  <div class="karta">
+    <div class="link" id="link"></div>
+    <p class="pod" style="margin:10px 0 0">Wyślij jej ten link. Otwiera apkę bez logowania; z niego dodaje apkę do ekranu początkowego.</p>
+    <div class="wiersz" style="margin-top:10px"><button class="drugi" id="kopiuj">Kopiuj link</button>
+      <a class="btn" href="/?ona=1">👀 Zobacz jak u niej</a></div>
+    <div class="wiersz" style="margin-top:10px">
+      <input id="podglad-dzien" type="date" style="width:170px">
+      <button class="drugi" id="podglad">Podgląd tego dnia</button>
+      <button class="drugi" id="podglad-ona">…jak u niej</button>
+    </div>
+    <p class="pod" style="margin:10px 0 0">„Zobacz jak u niej”: dokładnie jej widok (przyszłe okienka zamknięte). Twoje kliknięcia nie liczą się jako jej otwarcia.</p>
+  </div>
+
+  <h2 id="ustawienia">Ustawienia</h2>
+  <div class="karta">
+    <div class="wiersz">
+      <div style="flex:1;min-width:180px"><label>Tytuł apki</label><input id="tytul"></div>
+      <div style="flex:1;min-width:180px"><label>Imię (w powitaniu)</label><input id="imie" placeholder="np. Kochanie"></div>
+      <div style="width:110px"><label>Rok</label><input id="rok" type="number"></div>
+      <div style="width:130px"><label>Godzina push</label><input id="godzina" type="time"></div>
+    </div>
+  </div>
+
+</main>
+<section id="szczegoly" class="ukryte" aria-label="Statystyki otwarć">
+  <div class="sz-glowa"><h1>Statystyki otwarć</h1><button class="drugi x" id="zamknij-szcz" type="button" aria-label="Zamknij">✕</button></div>
+  <div class="sz-tresc" id="sz-tresc"></div>
+</section>
+<div id="pasek"><span id="zapisano" class="pod" style="margin:0"></span><button id="zapisz">Zapisz</button></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+let D = null;
+const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const dzienTyg = iso => ["nd", "pn", "wt", "śr", "cz", "pt", "sb"][new Date(iso).getDay()];
+const czas = iso => { const d = new Date(iso); return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, "0")} ${d.toLocaleTimeString("pl", { hour: "2-digit", minute: "2-digit" })}`; };
+
+async function wczytaj() {
+  D = await (await fetch("/api/admin/dane", { cache: "no-store" })).json();
+  const p = D.prezenty, a = p.adwent;
+  $("#link").textContent = D.link;
+  $("#tytul").value = p.tytul || ""; $("#imie").value = p.imie || "";
+  $("#rok").value = a.rok; $("#godzina").value = a.godzina_push || "08:00";
+  $("#podglad-dzien").value = `${a.rok}-12-01`;
+  rysujOtwarcia();
+  $("#dni").innerHTML = Array.from({ length: 24 }, (_, i) => {
+    const n = i + 1, d = a.dni[n] || {};
+    const ile = (D.otwarcia[n] || []).length;
+    const otw = D.otwarte[n] ? `otwarte ${czas(D.otwarte[n])}${ile > 1 ? ` · ${ile}×` : ""}` : "";
+    const plik = String(d.plik || "").split("|").filter(Boolean).map(f => /\.(jpe?g|png|webp|gif)$/i.test(f) ? `<img class="miniatura" src="/pliki/${encodeURIComponent(f)}">` : `<small>${esc(f)}</small>`).join("");
+    return `<div class="karta dzien" data-n="${n}">
+      <h3>${n} grudnia <small>${otw}</small></h3>
+      <div class="dwa"><div><label>Emoji</label><input data-p="emoji" value="${esc(d.emoji)}"></div>
+        <div><label>Tytuł</label><input data-p="tytul" value="${esc(d.tytul)}"></div></div>
+      <label>Treść</label><textarea data-p="tekst">${esc(d.tekst)}</textarea>
+      <div class="dwa" style="grid-template-columns:1fr"><div><label>Ciekawostka: nagłówek (rozwijana, z ☝️)</label><input data-p="ciekawostka_tytul" value="${esc(d.ciekawostka_tytul)}" placeholder="Ciekawostka"></div></div>
+      <label>Ciekawostka: treść (puste = brak)</label><textarea data-p="ciekawostka" style="min-height:60px">${esc(d.ciekawostka)}</textarea>
+      ${d.gra === "ludzik" ? `<label>Co mówi prezent-ludzik (dymek przy kwiatach)</label><input data-p="ludzik_mowi" value="${esc(d.ludzik_mowi)}">` : ""}
+      <label>🎙️ Głosówka</label>
+      ${d.glosowka ? `<audio controls preload="none" src="/pliki/${encodeURIComponent(d.glosowka)}" style="width:100%;margin:2px 0 6px"></audio>` : ""}
+      <div class="wiersz"><button class="drugi" type="button" data-nagraj>🎙️ ${d.glosowka ? "Nagraj od nowa" : "Nagraj"}</button>
+        <label class="btn drugi" style="margin:0">📁 Wgraj plik<input type="file" data-glos accept="audio/*,.m4a,.mp3,.wav,.ogg,.opus,.aac,.caf" hidden></label>
+        ${d.glosowka ? `<button class="drugi" type="button" data-usun-glos>Usuń</button>` : ""}</div>
+      <input type="hidden" data-p="glosowka" value="${esc(d.glosowka)}"><input type="hidden" data-p="glosowka_s" value="${esc(d.glosowka_s)}"><input type="hidden" data-p="glosowka_fala" value="${esc(d.glosowka_fala)}">
+      <label>🎵 Muzyka (odtwarzacz pod tekstem)</label>
+      ${d.muzyka ? `<audio controls preload="none" src="/pliki/${encodeURIComponent(d.muzyka)}" style="width:100%;margin:2px 0 6px"></audio>` : ""}
+      <input data-p="muzyka_tytul" value="${esc(d.muzyka_tytul)}" placeholder="Tytuł utworu, np. Snowman">
+      <div class="wiersz"><label class="btn drugi" style="margin:0">📁 ${d.muzyka ? "Podmień utwór" : "Wgraj utwór"}<input type="file" data-muz accept="audio/*,.m4a,.mp3,.wav,.ogg,.opus,.aac,.flac" hidden></label>
+        ${d.muzyka ? `<button class="drugi" type="button" data-usun-muz>Usuń</button>` : ""}</div>
+      <input type="hidden" data-p="muzyka" value="${esc(d.muzyka)}"><input type="hidden" data-p="muzyka_s" value="${esc(d.muzyka_s)}">
+      <label>Przejście przed prezentem</label><select data-p="intro">${[["", "brak"], ["67", "🤲 six seven (6 → 7)"]].map(([v, t]) => `<option value="${v}"${(d.intro || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select>
+      <label>🎲 Zabawa w okienku</label><select data-p="zabawa">${[["", "brak"], ["balwan", "⛄ ulep bałwana"], ["memory", "🃏 memory (pary)"], ["kakao", "☕ nalej kakao"], ["gwiazdy", "✨ połącz gwiazdy (serce)"], ["choinka", "🎄 ubierz choinkę"], ["sweterek", "🎨 pokoloruj sweterek"], ["puzzle", "🧩 puzzle ze zdjęcia"], ["pierniczki", "🍪 upiecz pierniczki"], ["sloik", "🫙 słoik z karteczkami"], ["kula", "🔮 kula śnieżna"], ["kolo", "🎡 koło randek"], ["skarpety", "🧦 skarpety na kominku"], ["quiz", "❓ quiz"], ["dzwonki", "🔔 zagraj na dzwonkach"], ["oplatek", "🤍 opłatek z życzeniami"]].map(([v, t]) => `<option value="${v}"${(d.zabawa || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select>
+      <label>🎲 Zabawa: napis po skończeniu (1. linia pogrubiona)</label><textarea data-p="zabawa_napis" style="min-height:60px">${esc(d.zabawa_napis)}</textarea>
+      <label>🃏 Memory: pary, każda w nowej linii „emoji opis” (max 8)</label><textarea data-p="zabawa_pary" style="min-height:60px">${esc(d.zabawa_pary)}</textarea>
+      <label>🎲 Zabawa: lista, każda pozycja w nowej linii (słoik/opłatek: tekst; skarpety/koło: „emoji tekst”; quiz: „pytanie|odp|odp|odp|nr dobrej albo *|komentarz”)</label><textarea data-p="zabawa_lista" style="min-height:60px">${esc(d.zabawa_lista)}</textarea>
+      <label>🧩 Puzzle: nazwa zdjęcia z wgranych plików</label><input data-p="zabawa_obraz" value="${esc(d.zabawa_obraz)}">
+      <label>💌 List w kopercie: treść (puste = brak)</label><textarea data-p="list" style="min-height:120px">${esc(d.list)}</textarea>
+      <label>💌 List: podpis</label><input data-p="list_podpis" value="${esc(d.list_podpis)}" placeholder="Twój Antek ❤️">
+      <label>🥠 Ciasteczka z wróżbą: każda wróżba w nowej linii (puste = brak)</label><textarea data-p="wrozby" style="min-height:80px">${esc(d.wrozby)}</textarea>
+      <label>📏 Miłosometr: wynik (puste = brak, np. 67)</label><input data-p="milosometr" value="${esc(d.milosometr)}" inputmode="numeric" placeholder="67">
+      <label>🪙 Zdrapka: nagłówek</label><input data-p="zdrapka_tytul" value="${esc(d.zdrapka_tytul)}" placeholder="Zdrapka od Mikołaja">
+      <label>🪙 Zdrapka: co jest pod złotem (puste = brak zdrapki)</label><textarea data-p="zdrapka" style="min-height:60px">${esc(d.zdrapka)}</textarea>
+      <label>Zdjęcia i filmy</label><select data-p="media_pod">${[["", "nad tekstem"], ["1", "pod tekstem"]].map(([v, t]) => `<option value="${v}"${(d.media_pod || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select>
+      <label>Motyw okienka</label><select data-p="motyw">${[["", "zwykły"], ["piwonie", "🌸 piwonie"], ["snieg", "❄️ śnieg"], ["mikolajki", "🎅 mikołajki"]].map(([v, t]) => `<option value="${v}"${(d.motyw || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select>
+      <label>Link (opcjonalnie: Spotify, YouTube, bilet…)</label><input data-p="link" value="${esc(d.link)}" placeholder="https://">
+      <label>Napis na przycisku linku</label><input data-p="link_tekst" value="${esc(d.link_tekst)}" placeholder="Otwórz">
+      <label>Treść powiadomienia (zapowiedź)</label><input data-p="zapowiedz" value="${esc(d.zapowiedz)}" placeholder="Zajrzyj, co dziś na Ciebie czeka 💝">
+      <label>Zdjęcia / wideo / dźwięk (kilka = galeria)</label>
+      <div class="wiersz"><input type="file" data-plik multiple accept="image/*,video/*,audio/*" style="flex:1">
+        ${d.plik ? `<button class="drugi" data-usun type="button">Usuń wszystkie</button>` : ""}</div>
+      <input type="hidden" data-p="plik" value="${esc(d.plik)}">${plik}
+    </div>`;
+  }).join("");
+}
+
+function rysujOtwarcia() {
+  const a = D.prezenty.adwent, o = D.otwarcia || {};
+  const ona = D.push.filter(x => !x.admin).length, ja = D.push.filter(x => x.admin).length;
+  $("#push").innerHTML = `Urządzenia z powiadomieniami: <b>${ona}</b> jej, <b>${ja}</b> Twoich.` +
+    (ona ? "" : " Ona jeszcze nie włączyła powiadomień.");
+  // ile dni już odblokowanych (czas Warszawy z serwera)
+  const dzis = String(D.teraz || "").slice(0, 10), start = `${a.rok}-12-01`;
+  const odbl = dzis < start ? 0 : Math.min(24, Math.floor((Date.parse(dzis) - Date.parse(start)) / 864e5) + 1);
+  const wszystkie = Object.values(o).flat().sort();
+  const ost = wszystkie[wszystkie.length - 1];
+  const ostDz = ost ? Object.keys(o).find(n => o[n].includes(ost)) : null;
+  $("#staty").innerHTML = `<div class="stat"><b>${Object.keys(o).length}/${odbl}</b><span>dni otworzone</span></div>
+    <div class="stat"><b>${wszystkie.length}</b><span>otwarć razem</span></div>
+    <div class="stat"><b>${ost ? new Date(ost).toLocaleTimeString("pl", { hour: "2-digit", minute: "2-digit" }) : "–"}</b><span>${ost ? `ostatnio · ${czas(ost).split(" ")[0]} · dz. ${ostDz}` : "ostatnio"}</span></div>`;
+  const otwarte = new Set([...document.querySelectorAll(".otw[open]")].map(x => x.dataset.n));
+  const wpisy = Object.entries(o).sort((x, y) => y[0] - x[0]);
+  $("#otwarcia-lista").innerHTML = wpisy.length ? wpisy.map(([n, l], i) => `<details class="otw" data-n="${n}" ${otwarte.has(n) || (!otwarte.size && i === 0) ? "open" : ""}>
+      <summary><span class="otw-dz">${n} ${esc((a.dni[n] || {}).emoji || "")}</span><b>${l.length}×</b><span class="pod">ostatnio ${czas(l[l.length - 1])}</span></summary>
+      <ol>${l.map((t, i) => `<li><span>${i + 1}.</span> ${dzienTyg(t)} ${czas(t)}<button class="usun" type="button" data-nr="${n}" data-czas="${esc(t)}" title="To byłem ja: usuń">✕</button></li>`).reverse().join("")}</ol></details>`).join("")
+    : `<p class="pod" style="margin:0">Jeszcze nic nie otworzyła.</p>`;
+  $("#odswiezono").textContent = `(stan z ${new Date().toLocaleTimeString("pl", { hour: "2-digit", minute: "2-digit" })})`;
+}
+
+// tylko otwarcia i licznik urządzeń: nie rusza formularzy, więc niezapisane zmiany zostają
+async function odswiezOtwarcia() {
+  try {
+    const n = await (await fetch("/api/admin/dane", { cache: "no-store" })).json();
+    Object.assign(D, { otwarcia: n.otwarcia, otwarte: n.otwarte, push: n.push, teraz: n.teraz });
+    rysujOtwarcia();
+    if (!$("#szczegoly").classList.contains("ukryte") && !document.querySelector(".wykres.aktywny")) rysujSzczegoly();
+  } catch (_) {}
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && D) odswiezOtwarcia(); });
+setInterval(() => { if (!document.hidden && D) odswiezOtwarcia(); }, 30000);
+
+
+// ---- szczegóły: wykresy otwarć
+const odm = n => n === 1 ? "otwarcie" : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? "otwarcia" : "otwarć";
+function slupki(dane, { co = 1, wys = 170 } = {}) {
+  const W = 360, H = wys, pl = 24, pb = 22, pt = 18, n = dane.length;
+  const max = Math.max(1, ...dane.map(d => d.w));
+  const krok = max <= 5 ? 1 : max <= 10 ? 2 : Math.ceil(max / 5);
+  const gora = Math.ceil(max / krok) * krok;
+  const y = v => pt + (H - pt - pb) * (1 - v / gora);
+  const bw = (W - pl) / n, w = Math.max(3, Math.min(24, bw * .64));
+  let s = "";
+  for (let v = 0; v <= gora; v += krok)
+    s += `<line x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,${v ? .07 : .2})"/>` +
+      `<text x="${pl - 6}" y="${y(v) + 3.5}" text-anchor="end" font-size="10" fill="rgba(247,239,228,.55)">${v}</text>`;
+  const imax = dane.findIndex(d => d.w === max && d.w > 0);
+  dane.forEach((d, i) => {
+    const x = pl + i * bw + (bw - w) / 2, h = y(0) - y(d.w), r = Math.min(4, w / 2, h);
+    if (d.w > 0) s += `<path class="slupek" data-i="${i}" d="M${x},${y(0)}V${y(d.w) + r}Q${x},${y(d.w)} ${x + r},${y(d.w)}H${x + w - r}Q${x + w},${y(d.w)} ${x + w},${y(d.w) + r}V${y(0)}Z"/>`;
+    if (i === imax) s += `<text x="${x + w / 2}" y="${y(d.w) - 5}" text-anchor="middle" font-size="11" font-weight="600" fill="#f7efe4">${d.w}</text>`;
+    if (i % co === 0) s += `<text x="${pl + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle" font-size="10" fill="rgba(247,239,228,.55)">${d.e}</text>`;
+    s += `<rect data-i="${i}" x="${pl + i * bw}" y="0" width="${bw}" height="${H}" fill="transparent"/>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" role="img">${s}</svg><div class="dymek ukryte"></div>`;
+}
+function podepnij(el, dane) {
+  const dym = el.querySelector(".dymek"), svg = el.querySelector("svg");
+  const pokaz = i => {
+    const d = dane[i], r = el.querySelector(`rect[data-i="${i}"]`);
+    el.classList.add("aktywny");
+    el.querySelectorAll(".slupek").forEach(p => p.classList.toggle("wyb", p.dataset.i == i));
+    dym.innerHTML = d.tip; dym.classList.remove("ukryte");
+    const sk = svg.clientWidth / 360, x = (+r.getAttribute("x") + +r.getAttribute("width") / 2) * sk;
+    dym.style.left = Math.min(Math.max(x, 70), el.clientWidth - 70) + "px";
+    const p = el.querySelector(`.slupek[data-i="${i}"]`);
+    dym.style.top = ((p ? p.getBBox().y : 150) * sk - 6) + "px";
+  };
+  const ukryj = () => { el.classList.remove("aktywny"); dym.classList.add("ukryte"); };
+  el.querySelectorAll("rect[data-i]").forEach(r => {
+    r.addEventListener("pointerenter", () => pokaz(r.dataset.i));
+    r.addEventListener("click", e => { e.stopPropagation(); pokaz(r.dataset.i); });
+  });
+  el.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") ukryj(); });
+  document.addEventListener("click", e => { if (!el.contains(e.target)) ukryj(); });
+}
+function rysujSzczegoly() {
+  const a = D.prezenty.adwent, o = D.otwarcia || {};
+  const dzis = String(D.teraz || "").slice(0, 10), start = `${a.rok}-12-01`;
+  const odbl = dzis < start ? 0 : Math.min(24, Math.floor((Date.parse(dzis) - Date.parse(start)) / 864e5) + 1);
+  const wsz = Object.values(o).flat();
+  const nazwa = n => `${n} gru ${esc((a.dni[n] || {}).emoji || "")}`;
+  // 1) każdy dzień
+  const dni = Array.from({ length: Math.max(odbl, 1) }, (_, i) => {
+    const n = i + 1, w = (o[n] || []).length, d = a.dni[n] || {};
+    return { e: n, w, n, tip: `<b>${nazwa(n)}</b> · ${w} ${odm(w)}${d.tytul ? `<br><span style="color:var(--krem2)">${esc(d.tytul)}</span>` : ""}` };
+  });
+  // 2) godziny
+  const godz = Array.from({ length: 24 }, (_, h) => ({ e: h, w: 0 }));
+  wsz.forEach(t => godz[new Date(t).getHours()].w++);
+  godz.forEach((g, h) => g.tip = `<b>${h}:00–${h}:59</b> · ${g.w} ${odm(g.w)}`);
+  const pory = [["🌙 noc", 0, 6], ["☀️ rano", 6, 12], ["🌤 popołudnie", 12, 18], ["🌆 wieczór", 18, 24]]
+    .map(([t, od, d]) => [t, godz.slice(od, d).reduce((s, g) => s + g.w, 0)]);
+  const szczyt = godz.reduce((m, g) => g.w > m.w ? g : m, godz[0]);
+  // najszybsze otwarcie po odblokowaniu: pierwsze otwarcie dnia, które było jeszcze tego samego dnia
+  const lok = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const szybkie = Object.entries(o).map(([n, l]) => [n, new Date(l[0])])
+    .filter(([n, d]) => lok(d) === `${a.rok}-12-${String(n).padStart(2, "0")}`)
+    .sort((x, y) => (x[1].getHours() * 60 + x[1].getMinutes()) - (y[1].getHours() * 60 + y[1].getMinutes()))[0];
+  const najw = Object.entries(o).sort((x, y) => y[1].length - x[1].length || x[0] - y[0]);
+  const nieotw = dni.filter(d => !d.w).map(d => d.n);
+  const pozycja = ([n, l]) => `<li><span>${nazwa(n)}</span><b>${l.length}×</b></li>`;
+  const ile = najw.length;
+  $("#sz-tresc").innerHTML = `
+    <div class="staty" style="margin-top:12px"><div class="stat"><b>${ile}/${odbl}</b><span>dni otworzone</span></div>
+      <div class="stat"><b>${wsz.length}</b><span>otwarć razem</span></div>
+      <div class="stat"><b>${ile ? (wsz.length / ile).toFixed(1).replace(".", ",") : "–"}</b><span>średnio na dzień</span></div></div>
+    <h2>Ile razy każdy dzień</h2>
+    <div class="karta"><div class="wykres" id="w-dni">${slupki(dni, { co: dni.length > 12 ? 2 : 1 })}</div>
+      <p class="miniinfo">Stuknij słupek, żeby zobaczyć dzień.${nieotw.length ? ` Jeszcze nie otworzone: <b>${nieotw.join(", ")}</b>.` : ""}</p></div>
+    <h2>Które najbardziej, które najmniej</h2>
+    <div class="karta">${ile ? `<div class="ranking">
+      <div><h3>💗 Najczęściej</h3><ol>${najw.slice(0, 3).map(pozycja).join("")}</ol></div>
+      <div><h3>Najrzadziej</h3><ol>${ile > 1 ? najw.slice(-3).reverse().map(pozycja).join("") : `<li><span class="pod" style="margin:0">jeszcze za mało dni</span></li>`}</ol></div></div>`
+      : `<p class="pod" style="margin:0">Jeszcze nic nie otworzyła.</p>`}</div>
+    <h2>O której otwiera</h2>
+    <div class="karta"><div class="wykres" id="w-godz">${slupki(godz, { co: 3 })}</div>
+      <div class="pory">${pory.map(([t, w]) => `<div class="stat"><b>${w}</b><span>${t}</span></div>`).join("")}</div>
+      <p class="miniinfo">${wsz.length ? `Najczęściej około <b>${szczyt.e}:00</b>.` : ""}${szybkie ? ` Najszybciej po odblokowaniu: <b>${nazwa(szybkie[0])} o ${szybkie[1].toLocaleTimeString("pl", { hour: "2-digit", minute: "2-digit" })}</b>.` : ""}</p></div>`;
+  podepnij($("#w-dni"), dni);
+  podepnij($("#w-godz"), godz);
+}
+const otworzSzcz = () => { rysujSzczegoly(); $("#szczegoly").classList.remove("ukryte"); $("#szczegoly").scrollTop = 0; document.body.style.overflow = "hidden"; };
+const zamknijSzcz = () => { $("#szczegoly").classList.add("ukryte"); document.body.style.overflow = ""; };
+$("#pokaz-szcz").onclick = otworzSzcz;
+$("#otwarcia-lista").addEventListener("click", async e => {
+  const b = e.target.closest(".usun");
+  if (!b) return;
+  if (!confirm(`Usunąć otwarcie ${czas(b.dataset.czas)} (dzień ${b.dataset.nr})? Użyj, jeśli to byłeś Ty.`)) return;
+  const r = await fetch("/api/admin/otwarcie/usun", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nr: b.dataset.nr, czas: b.dataset.czas }) });
+  if (!r.ok) alert("Nie udało się usunąć.");
+  await odswiezOtwarcia();
+});
+$("#staty").onclick = otworzSzcz;
+$("#zamknij-szcz").onclick = zamknijSzcz;
+document.addEventListener("keydown", e => { if (e.key === "Escape") zamknijSzcz(); });
+
+// ---- powiadomienia na tym urządzeniu
+const pushMozliwy = () => "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
+const apka = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+async function stanPush() {
+  const b = $("#wlacz-push"), info = $("#push-ja");
+  if (!pushMozliwy()) {
+    b.disabled = true; b.textContent = "🔕 Tu nie da się włączyć";
+    info.innerHTML = apka() ? "Ta przeglądarka nie obsługuje powiadomień."
+      : "Na iPhonie powiadomienia działają tylko w apce z ekranu początkowego: w Safari otwórz link admina → Udostępnij → <b>Add to Home Screen</b>, potem włącz je tutaj.";
+    return;
+  }
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  if (Notification.permission === "granted" && sub) {
+    b.textContent = "✓ Powiadomienia włączone na tym telefonie"; b.classList.add("drugi");
+    info.textContent = "Dostaniesz powiadomienie, gdy ona otworzy okienko. Stuknięcie w nie otwiera tę listę.";
+  } else if (Notification.permission === "denied") {
+    b.disabled = true; b.textContent = "🔕 Powiadomienia zablokowane";
+    info.innerHTML = "Włącz je w Ustawieniach telefonu: <b>Settings → Notifications → Panel</b>.";
+  } else info.textContent = "";
+}
+$("#wlacz-push").onclick = async () => {
+  const b = $("#wlacz-push");
+  try {
+    if ((await Notification.requestPermission()) !== "granted") return stanPush();
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      const k = D.vapid.replace(/-/g, "+").replace(/_/g, "/");
+      const klucz = Uint8Array.from(atob(k + "=".repeat((4 - k.length % 4) % 4)), c => c.charCodeAt(0));
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: klucz });
+    }
+    const r = await fetch("/api/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sub) });
+    if (!r.ok) throw new Error("serwer " + r.status);
+    await odswiezOtwarcia(); await stanPush();
+  } catch (e) { $("#push-ja").innerHTML = `<span class="zle">Nie udało się: ${esc(e.message || e)}</span>`; b.disabled = false; }
+};
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
+
+function zbierz() {
+  const p = D.prezenty;
+  p.tytul = $("#tytul").value.trim(); p.imie = $("#imie").value.trim();
+  p.adwent.rok = +$("#rok").value; p.adwent.godzina_push = $("#godzina").value || "08:00";
+  document.querySelectorAll(".dzien").forEach(k => {
+    const d = p.adwent.dni[k.dataset.n] = p.adwent.dni[k.dataset.n] || {};
+    k.querySelectorAll("[data-p]").forEach(i => { d[i.dataset.p] = i.value.trim(); });
+  });
+  return p;
+}
+
+async function zapisz() {
+  const r = await fetch("/api/admin/dane", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(zbierz()) });
+  $("#zapisano").innerHTML = r.ok ? `<span class="ok">Zapisano ${new Date().toLocaleTimeString("pl")}</span>` : `<span class="zle">Błąd zapisu</span>`;
+}
+
+$("#dni").addEventListener("change", async e => {
+  if (!e.target.matches("[data-plik]") || !e.target.files[0]) return;
+  const k = e.target.closest(".dzien"), pole = k.querySelector('[data-p="plik"]');
+  for (const plik of e.target.files) {          // kolejne pliki dopisuje do okienka (galeria)
+    const f = new FormData(); f.append("plik", plik);
+    $("#zapisano").textContent = `Wysyłam ${plik.name}…`;
+    const r = await fetch("/api/admin/plik", { method: "POST", body: f });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { $("#zapisano").innerHTML = `<span class="zle">${esc(j.blad || "błąd")}</span>`; return; }
+    pole.value = [...pole.value.split("|").filter(Boolean), j.plik].join("|");
+  }
+  await zapisz(); await wczytaj();
+});
+$("#dni").addEventListener("click", async e => {
+  if (!e.target.matches("[data-usun]")) return;
+  e.target.closest(".dzien").querySelector('[data-p="plik"]').value = "";
+  await zapisz(); await wczytaj();
+});
+// ---- głosówki: nagrywanie w panelu albo wgranie pliku (serwer robi z tego m4a)
+async function wyslijGlos(karta, blob, nazwa) {
+  const f = new FormData(); f.append("plik", blob, nazwa);
+  $("#zapisano").textContent = "Wysyłam głosówkę…";
+  const r = await fetch("/api/admin/glosowka", { method: "POST", body: f });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { $("#zapisano").innerHTML = `<span class="zle">${esc(j.blad || "błąd głosówki")}</span>`; return; }
+  karta.querySelector('[data-p="glosowka"]').value = j.plik;
+  karta.querySelector('[data-p="glosowka_s"]').value = j.sek;
+  karta.querySelector('[data-p="glosowka_fala"]').value = j.fala;
+  await zapisz(); await wczytaj();
+  $("#zapisano").innerHTML = `<span class="ok">Głosówka zapisana (${j.sek} s)</span>`;
+}
+let nagr = null;
+$("#dni").addEventListener("click", async e => {
+  const b = e.target.closest("[data-nagraj], [data-usun-glos]");
+  if (!b) return;
+  const karta = b.closest(".dzien");
+  if (b.matches("[data-usun-glos]")) {
+    if (!confirm("Usunąć głosówkę z tego dnia?")) return;
+    ["glosowka", "glosowka_s", "glosowka_fala"].forEach(p => karta.querySelector(`[data-p="${p}"]`).value = "");
+    await zapisz(); return wczytaj();
+  }
+  if (nagr) { nagr.rec.stop(); return; }
+  try {
+    const str = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const typ = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
+    const rec = new MediaRecorder(str, typ ? { mimeType: typ } : {});
+    const kawalki = [], start = Date.now();
+    nagr = { rec };
+    rec.ondataavailable = ev => ev.data.size && kawalki.push(ev.data);
+    const zegar = setInterval(() => { b.textContent = `⏹ Zatrzymaj (${Math.floor((Date.now() - start) / 1000)} s)`; }, 250);
+    b.classList.remove("drugi"); b.textContent = "⏹ Zatrzymaj (0 s)";
+    rec.onstop = async () => {
+      clearInterval(zegar); str.getTracks().forEach(t => t.stop()); nagr = null;
+      const blob = new Blob(kawalki, { type: rec.mimeType || "audio/webm" });
+      await wyslijGlos(karta, blob, /mp4/.test(blob.type) ? "nagranie.m4a" : "nagranie.webm");
+    };
+    rec.start(500);
+  } catch (err) { alert("Nie mogę włączyć mikrofonu: " + (err.message || err)); nagr = null; }
+});
+$("#dni").addEventListener("change", e => {
+  if (!e.target.matches("[data-glos]") || !e.target.files[0]) return;
+  wyslijGlos(e.target.closest(".dzien"), e.target.files[0], e.target.files[0].name);
+});
+$("#dni").addEventListener("change", async e => {
+  if (!e.target.matches("[data-muz]") || !e.target.files[0]) return;
+  const karta = e.target.closest(".dzien"), f = new FormData(); f.append("plik", e.target.files[0]);
+  $("#zapisano").textContent = "Wysyłam utwór… (chwilę potrwa)";
+  const r = await fetch("/api/admin/glosowka?muzyka=1", { method: "POST", body: f });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { $("#zapisano").innerHTML = `<span class="zle">${esc(j.blad || "błąd wysyłania")}</span>`; return; }
+  karta.querySelector('[data-p="muzyka"]').value = j.plik;
+  karta.querySelector('[data-p="muzyka_s"]').value = j.sek;
+  const t = karta.querySelector('[data-p="muzyka_tytul"]');
+  if (!t.value.trim()) t.value = e.target.files[0].name.replace(/\.[^.]+$/, "");
+  await zapisz(); await wczytaj();
+  $("#zapisano").innerHTML = `<span class="ok">Utwór zapisany (${Math.round(j.sek)} s)</span>`;
+});
+$("#dni").addEventListener("click", async e => {
+  const b = e.target.closest("[data-usun-muz]");
+  if (!b || !confirm("Usunąć muzykę z tego dnia?")) return;
+  const karta = b.closest(".dzien");
+  ["muzyka", "muzyka_s"].forEach(p => karta.querySelector(`[data-p="${p}"]`).value = "");
+  await zapisz(); wczytaj();
+});
+$("#zapisz").onclick = zapisz;
+$("#kopiuj").onclick = () => navigator.clipboard.writeText(D.link).then(() => { $("#kopiuj").textContent = "Skopiowano ✓"; });
+let odliczanie = null;
+async function test(tylkoJa) {
+  if (odliczanie) return;
+  if (!tylkoJa && !confirm("Wysłać jej testowe powiadomienie (za 3 sekundy)?")) return;
+  const w = $("#wynik"), b = $(tylkoJa ? "#test-ja" : "#test-ona"), napis = b.textContent;
+  w.className = "pod " + (tylkoJa ? "wynik-ja" : "wynik-ona");
+  document.querySelectorAll("#test-ja, #test-ona").forEach(x => x.disabled = true);
+  for (let s = 3; s > 0; s--) {
+    b.textContent = `Wysyłam za ${s}…`;
+    w.textContent = tylkoJa ? `Zablokuj teraz telefon: powiadomienie do Ciebie za ${s} s.` : `Powiadomienie do niej za ${s} s.`;
+    await new Promise(r => { odliczanie = setTimeout(r, 1000); });
+  }
+  odliczanie = null;
+  b.textContent = napis;
+  document.querySelectorAll("#test-ja, #test-ona").forEach(x => x.disabled = false);
+  try {
+    const r = await fetch("/api/admin/test", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tylko_ja: tylkoJa, tytul: tylkoJa ? "Test 🎁" : "Coś się szykuje 🎁", tresc: tylkoJa ? "Powiadomienia działają." : "Zajrzyj do apki 💝" }) });
+    const j = await r.json();
+    const kto = tylkoJa ? "Test do Ciebie" : "💗 Powiadomienie do NIEJ";
+    w.textContent = `${kto}: wysłano na ${j.wyslane} ${j.wyslane === 1 ? "urządzenie" : "urządzeń"}` +
+      (j.bledy ? `, ${j.bledy} nie doszło` : "") + ` (${new Date().toLocaleTimeString("pl", { hour: "2-digit", minute: "2-digit" })}).`;
+    if (!j.wyslane) w.className = "pod zle";
+  } catch (e) { w.className = "pod zle"; w.textContent = "Błąd wysyłania: " + (e.message || e); }
+}
+$("#test-ja").onclick = () => test(true);
+$("#test-ona").onclick = () => test(false);
+$("#podglad-ona").onclick = () => window.open("/?ona=1&dzien=" + $("#podglad-dzien").value + "#adwent", "_blank");
+$("#podglad").onclick = () => window.open("/?dzien=" + $("#podglad-dzien").value + "#adwent", "_blank");
+$("#reset").onclick = async () => {
+  if (!confirm("Wyczyścić informację, które okienka są otwarte i ile razy (np. po testach)?")) return;
+  await fetch("/api/admin/reset", { method: "POST" }); await wczytaj();
+};
+wczytaj().then(() => { stanPush(); if (location.hash) document.querySelector(location.hash)?.scrollIntoView(); });
+</script>
+</body>
+</html>

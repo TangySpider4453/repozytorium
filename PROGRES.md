@@ -3,6 +3,9 @@
 Podstrona portalu na Raspberry Pi: **http://100.108.241.58/strony/progres/** (kafelek „Progres sylwetki” na stronie
 głównej i link „Progres” w menu portalu). Uruchomiona 2026-10-21.
 
+Te same dane (pomiary i zdjęcia) są też w apce Trener: kafelek i ekran **Waga** (od 2026-11-17), przez proxy
+`/api/waga*`. Film i porównania są tylko tu.
+
 ## Co robi
 - **Dodaj:** data (domyślnie dzisiaj, można wybrać wcześniejszą), masa [kg], tłuszcz [%], mięśnie [%], notatka;
   zdjęcia z typem: `przod`, `bok`, `biceps` (przód z napięciem bicepsa), `tyl`, `tylbiceps` (plecy z bicepsem), `inne`. Przy starszych zdjęciach strona
@@ -37,6 +40,8 @@ głównej i link „Progres” w menu portalu). Uruchomiona 2026-10-21.
   ≥ 21 dni), z miesiąca (≥ 60 dni), z roku (Całość albo ≥ 730 dni) = `WYK.sr` (`zywo`/`tydzien`/`miesiac`/`rok`,
   localStorage). `wykresSlupki` w `app.js`: średnia ze wszystkich pomiarów okresu, słupek, gdy środek okresu jest
   w oknie, oś obejmuje pełne okresy (miesiąc = 4–5 słupków tygodniowych), dymek z liczbą pomiarów.
+  Przy „Całość” (od 2026-11-22) oba wykresy mają wspólną oś od pierwszego do ostatniego pomiaru i każdy okres ma
+  miejsce; okres bez pomiarów zostaje pusty (dymek „brak pomiarów”). Szacunków nie pokazujemy (decyzja Antka).
 - **Film:** typ zdjęcia, zakres dat, odstęp `FM.krok`: „co ileś dni” (`FM.co`; plan co N dni od początku zakresu,
   z okna ±N/2 wokół planu zdjęcie najbliższe planowi) albo „co miesiąc” (ten sam dzień miesiąca co początek zakresu,
   31 → ostatni dzień krótszego miesiąca; zdjęcie najbliższe planowi, ale tylko z tego miesiąca; miesiąc bez zdjęć
@@ -116,3 +121,19 @@ Pozostałe `/api/*` mają limit 64 KB (hook `limit_malych_zapytan`).
 - **2026-10-23**: Tryb „Same ręce”: kadr centruje i przybliża ręce (barki, łokcie, nadgarstki), suwak „Przybliżenie” = ile kadru zajmują ręce (osobne ustawienia `celSr`/`celYr`). `app.js?v=13`.
 - **2026-10-23 (2)**: Kadr na ręce działa dla każdego zdjęcia biceps / tył+biceps (wcześniej tylko z przełącznikiem „same ręce”, który zostaje dla sposobu dopasowania). `app.js?v=14`.
 - **2026-10-26**: Wykresy: wybór „na żywo” albo średnie z tygodnia / miesiąca / roku w słupkach. `app.js?v=15`.
+
+### 2026-11-22: Liquid Glass i zakładka w Trenerze
+- Wygląd jak Trener: ciemne tło z ruchomymi plamami, szklane karty i okna, pływająca kapsułka zakładek, szklane przyciski
+  i pola, czcionki systemowe (bez Google Fonts). Styl to blok „Liquid Glass” na końcu `<style>` w `index.html`.
+- Trener ma na dolnym pasku zakładkę **Progres** (`#progres`, dawny ekran Waga): wpis wagi i składu, wykres, link do tej strony
+  (zdjęcia, Film, porównania).
+- Zakładka Progres w Trenerze ma podzakładki **Pomiary** i **Zdjęcia**. W „Nowy pomiar” dodaje się kilka zdjęć naraz (każde z wyborem
+  strony; zapisują się z datą pomiaru, można zapisać same zdjęcia). „Zdjęcia” grupują je po dniu pomiaru (masa i skład w nagłówku,
+  „+ zdjęcie” dokłada do danego dnia). Sylwetkę na zdjęciach z Trenera rozpoznaje potem strona portalu.
+- Podgląd zdjęcia w Trenerze: dotknięcie otwiera pełny ekran; dwa palce przybliżają (do 6×), jeden przesuwa, podwójne stuknięcie 2,5× / z powrotem, stuknięcie w tło zamyka.
+- Wykresy masy i składu w Trenerze: przełącznik **Każdy pomiar / Średnia tyg. / Średnia mies.** (tydzień od poniedziałku; kg składników uśredniane z każdego pomiaru; pod wykresem zmiana vs poprzedni okres).
+- Wykres **Skład ciała** w Trenerze ma dwie osie: tłuszcz po lewej, mięśnie po prawej, każda seria na całą wysokość (wspólna siatka, nazwy osi z kropką koloru nad wykresem).
+- Portal, Historia: trzy osobne wykresy (**Masa**, **Tłuszcz**, **Mięśnie**), każdy z własną skalą; zakres, suwak i „Pokaż” (średnie) działają na wszystkie trzy.
+- Wykresy w Trenerze (Każdy pomiar): linia ciągła = każdy pomiar, przerywana = średnia 7 dni, także dla tłuszczu i mięśni; dymek i legenda pokazują styl linii, kropka średniej jest pusta w środku.
+- Wykresy masy i składu w Trenerze mają wspólną oś dat (te same daty od–do); gdzie brak pomiaru tłuszczu/mięśni, wykres jest pusty.
+- Trener, Progres: przełącznik **Średnia 7 dni** (Wł./Wył., widoczny przy „Każdy pomiar”) i **Skład** (Razem = jeden wykres z dwiema osiami, Osobno = osobne wykresy Tłuszcz i Mięśnie); wybór zapamiętuje telefon.
