@@ -2277,11 +2277,12 @@ function sprawdzDane() {
       if (ODCISK && w.czat !== ODCISK.czat) { const c = PAMIEC.get("czat"); if (c) c.brudne = true; dociagnijCzat(); }
       ODCISK = w;
     }
-    sprTimer = setTimeout(sprawdzDane, czatZadanie || (w && w.trwa) ? 3000 : 60000);
+    if (!document.hidden)                   // w tle nic nie tyka (iOS i tak liczy apkę w Czasie przed ekranem)
+      sprTimer = setTimeout(sprawdzDane, czatZadanie || (w && w.trwa) ? 3000 : 60000);
   })().finally(() => { sprTrwa = null; });
   return sprTrwa;
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden) sprawdzDane(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) clearTimeout(sprTimer); else sprawdzDane(); });
 setTimeout(sprawdzDane, 1500);
 // ‹ w nagłówku na ekranach szczegółów: wraca tam, skąd przyszedłeś (z animacją zmniejszania)
 $("#btn-wstecz").onclick = () => {
@@ -2311,7 +2312,11 @@ async function sprawdzWersje() {
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) sprawdzWersje(); });
 window.addEventListener("pageshow", sprawdzWersje);
-setInterval(sprawdzWersje, 60000);
+let wersjaT = setInterval(sprawdzWersje, 60000);   // tylko gdy apka jest na ekranie
+document.addEventListener("visibilitychange", () => {
+  clearInterval(wersjaT);
+  if (!document.hidden) wersjaT = setInterval(sprawdzWersje, 60000);
+});
 $("#btn-ust").onclick = () => location.hash.startsWith("#ustawienia") ? $("#btn-wstecz").onclick() : pokazUstawienia();  // drugi klik zamyka
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
 function zerujPlakietke() {   // apka otwarta = powiadomienia widziane: zero na ikonie i w liczniku service workera
