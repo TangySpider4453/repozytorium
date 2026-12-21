@@ -4,7 +4,7 @@ import json
 import logging
 from datetime import date, timedelta
 
-from . import ai, baza, cel, kontekst, powiadom
+from . import ai, baza, cel, kontekst, powiadom, zdrowie
 
 log = logging.getLogger(__name__)
 
@@ -45,6 +45,18 @@ def analizuj(rodzaj="rano", wymus=False, aktywnosci=None, db=None):
               "TRENER), bez straszenia obciążeniem.")
     if aktywnosci:
         prompt += "\n\nTRENING(I) DO ANALIZY:\n" + "\n".join(json.dumps(a, ensure_ascii=False) for a in aktywnosci)
+    try:                                          # pełne archiwum zdrowia: noc godzina po godzinie, tydzień na tle miesiąca
+        d = date.fromisoformat(dzis)
+        dni = lambda n: (d - timedelta(days=n)).isoformat()
+        if rodzaj == "rano":
+            zdrowie.odswiez(db, dzis)
+            prompt += "\n\nDZISIEJSZA NOC, PEŁNE DANE (wybierz z nich tylko to, co ważne):\n" + zdrowie.dni_tekst(
+                db, [{"dzien": dzis, "od_h": -3, "do_h": 10}])
+        elif rodzaj == "tydzien":
+            prompt += "\n\n" + zdrowie.porownaj_tekst(db, [{"nazwa": "ten tydzień", "od": dni(6), "do": dzis},
+                                                          {"nazwa": "poprzednie 4 tygodnie", "od": dni(34), "do": dni(7)}])
+    except Exception:
+        log.exception("pełne dane zdrowia do analizy")
     w = ai.zapytaj(prompt, SCHEMAT, effort="medium")
     cur = db.execute("INSERT INTO analizy (rodzaj, dzien, utworzono, tytul, tresc, dane) VALUES (?,?,?,?,?,?)",
                      (rodzaj, dzis, baza.teraz(), w["tytul"], w["tresc"], json.dumps(w, ensure_ascii=False)))

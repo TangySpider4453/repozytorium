@@ -1,4 +1,4 @@
-"""python -m trener <polecenie>: sync | historia | dzien RRRR-MM-DD | serwer | analiza [rano|tydzien] | plan | cykl | szybki | kod | token-zegarka | login | mywhoosh"""
+"""python -m trener <polecenie>: sync | historia | zdrowie | zdrowie-historia | dzien RRRR-MM-DD | serwer | analiza [rano|tydzien] | plan | cykl | szybki | kod | token-zegarka | login | mywhoosh"""
 import json
 import logging
 import sys
@@ -14,6 +14,13 @@ def main():
     elif a[0] == "historia":
         from .sync import historia
         historia(a[1] if len(a) > 1 else None)
+    elif a[0] == "zdrowie":                    # co godzinę (timer): świeże dane, potem zaległa historia do 45 min
+        from . import zdrowie
+        zdrowie.godzina()
+        zdrowie.historia(limit_s=2700)
+    elif a[0] == "zdrowie-historia":
+        from .zdrowie import historia as h
+        h()
     elif a[0] == "dzien":
         from . import baza
         print(json.dumps(baza.dzien(baza.polacz(), a[1]), ensure_ascii=False, indent=1))

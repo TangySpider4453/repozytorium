@@ -7,7 +7,7 @@ import re
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 
-from . import archiwum, baza
+from . import archiwum, baza, zdrowie
 from .kontekst import kategoria
 
 # parametr → (etykieta, jednostka, liczba miejsc, funkcja(j) -> wartość albo None)
@@ -68,6 +68,17 @@ DNI = {"hrv": ("HRV", "ms", 0), "sen_h": ("sen", "h", 2), "sen_wynik": ("wynik s
        "obc_ostre": ("obciążenie ostre", "", 0), "acwr": ("stosunek obciążeń", "", 2), "kroki_dzien": ("kroki (dzień)", "", 0),
        "vo2_rower": ("VO2max rower", "", 0), "sen_gleboki_h": ("sen głęboki", "h", 2), "sen_tetno": ("tętno w nocy", "bpm", 0),
        "kcal_akt": ("kcal aktywne", "kcal", 0), "waga": ("waga", "kg", 1)}
+# czytelne nazwy na najważniejsze klucze pełnego archiwum zdrowia (zdrowie.py); każdy inny klucz („typ.pole”) też działa
+ZDROWIE = {"ftp": ("FTP rower", "W", 0, "ftp_rower.value"), "ftp_bieg": ("moc progowa biegu", "W", 0, "ftp_bieg.value"),
+           "w_na_kg": ("moc progowa na kg", "W/kg", 2, "w_na_kg.value"), "tetno_progowe": ("tętno progowe", "bpm", 0, "prog.heart_rate.value"),
+           "spo2": ("saturacja", "%", 0, "sum.averageSpo2"), "spo2_min": ("najniższa saturacja", "%", 0, "sum.lowestSpo2"),
+           "oddech_noc": ("oddech w nocy", "odd./min", 1, "doba.oddech_noc_sr"), "tetno_noc_min": ("najniższe tętno w nocy", "bpm", 0, "doba.tetno_noc_min"),
+           "tetno_dzien_sr": ("tętno w ciągu dnia", "bpm", 0, "doba.tetno_dzien_sr"), "tetno_dnia_max": ("max tętno dnia", "bpm", 0, "sum.maxHeartRate"),
+           "stres_noc": ("stres w nocy", "", 0, "doba.stres_noc_sr"), "hrv_max": ("najwyższe HRV (5 min)", "ms", 0, "hrv.lastNight5MinHigh"),
+           "kcal_razem": ("kalorie razem", "kcal", 0, "sum.totalKilocalories"), "kcal_spocz": ("kalorie spoczynkowe", "kcal", 0, "sum.bmrKilocalories"),
+           "wytrzymalosc": ("Endurance Score", "", 0, "wytrzymalosc.groupAverage"), "podjazdy": ("Hill Score", "", 0, "podjazdy.overallScore"),
+           "zasniecie": ("zaśnięcie (godz. od północy)", "h", 2, "doba.zasniecie_h"), "pobudka": ("pobudka", "h", 2, "doba.pobudka_h"),
+           "sen_rem_s": ("sen REM", "s", 0, "sen.remSleepSeconds")}
 SPORTY = ("rower", "bieg", "silka", "inne", "wszystkie")
 GRUPY = ("trening", "dzien", "tydzien", "miesiac", "rok")
 FUNKCJE = ("srednia", "suma", "max", "min", "liczba", "mediana")
@@ -164,6 +175,8 @@ def opis_parametru(par, cwiczenie=None):
         e = f"{e}: {cwiczenie}" if cwiczenie else e
     elif par in DNI:
         e, j, dz = DNI[par]
+    elif par in ZDROWIE:
+        e, j, dz, _ = ZDROWIE[par]
     else:
         e, j, dz = par, "", 1
     return e, j, dz
@@ -189,6 +202,14 @@ def policz(db, z):
             v = d.get(klucz)
             if isinstance(v, (int, float)):
                 punkty.append((d["dzien"], v, None, ""))
+        if grupuj == "trening":
+            grupuj = "dzien"
+    elif par in ZDROWIE or zdrowie.jest_klucz(par):   # pełne archiwum zdrowia
+        klucz = ZDROWIE[par][3] if par in ZDROWIE else par
+        for d, p in zdrowie.zakres(db, od, do):
+            v = p.get(klucz)
+            if isinstance(v, (int, float)):
+                punkty.append((d, v, None, ""))
         if grupuj == "trening":
             grupuj = "dzien"
     else:
@@ -285,7 +306,8 @@ def katalog(db):
          "• z treningów: " + ", ".join(f"{k} ({v[0]}{', ' + v[1] if v[1] else ''})" for k, v in PARAMETRY.items()) + "\n"
          "• siłka z serii (podaj cwiczenie = fragment nazwy z listy niżej; objetosc_kg bez ćwiczenia = cały trening): "
          + ", ".join(f"{k} ({v[0]})" for k, v in SILKA.items()) + "\n"
-         "• z dni (zdrowie): " + ", ".join(f"{k} ({v[0]})" for k, v in DNI.items()) + "\n"
+         "• z dni (zdrowie): " + ", ".join(f"{k} ({v[0]})" for k, v in DNI.items()) + ", "
+         + ", ".join(f"{k} ({v[0]})" for k, v in ZDROWIE.items()) + " oraz każdy klucz z KLUCZY ZDROWIA\n"
          "• dowolny surowy klucz Garmina z podsumowania treningu (np. " + ", ".join(surowe) + ")\n"
          "• ćwiczenia siłowe w historii: " + ", ".join(k for k, _ in cw.most_common(40) if k))
     _KATALOG.update(t=time.time(), tekst=t)

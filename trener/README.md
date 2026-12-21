@@ -27,7 +27,7 @@ siłownia dla kolarza, bieg, HRV/sen, młody sportowiec — z linkami do badań)
 - `trener-web.service` (Flask) i `trener-cykl.timer` (co 15 min), `trener-szybki.timer` (co minutę; nowy trening → cykl), oba z `EnvironmentFile=/etc/serwerek-bot/claude.env`.
 - Na zewnątrz tylko w tailnecie: `sudo tailscale serve --bg --https=443 http://127.0.0.1:8095` (certyfikat Let's Encrypt
   od Tailscale). Adres apki: `https://<nazwa Pi w tailnecie>/` (zapisany też w bazie, `kv.adres_apki`; nie w repo).
-- Ręcznie: `.venv/bin/python -m trener sync | historia | dzien RRRR-MM-DD | cykl | analiza rano | plan "prośba"`.
+- Ręcznie: `.venv/bin/python -m trener sync | historia | zdrowie | zdrowie-historia | dzien RRRR-MM-DD | cykl | analiza rano | plan "prośba"`.
   Polecenia z Claude potrzebują tokenu: `sudo systemd-run --uid=tonyg -p EnvironmentFile=/etc/serwerek-bot/claude.env
   -E HOME=/home/tonyg --wait --pipe ...`.
 - Token Garmina w `dane/garmin_tokens/` (700/600, poza gitem; nowe logowanie: Antek w terminalu `python -m trener login`) (logowanie z blokadą `dane/garmin.lock`).
@@ -56,6 +56,11 @@ Safari → adres apki → Share → **Add to Home Screen** → otwórz z ekranu 
 ## Dane (`dane/`, poza gitem)
 `trener.db` (surowe odpowiedzi skompresowane zlib, aktywności, dni, analizy, plan, czat, push), `ustawienia.json`,
 `vapid.json`.
+
+### Pełne archiwum zdrowia (`zdrowie.py`)
+Każda dana Garmina z każdego dnia: `surowe` (pełne odpowiedzi) → `dni_pelne` (płasko `typ.pole` + statystyki doby) →
+czat (`dane_dni`, `porownaj_okresy`, `stan_biezacy`, zestawienia po dowolnym kluczu, wykres „doba”). Co godzinę
+`trener-zdrowie.timer`: ostatnie dni, bieżący miesiąc, stan bieżący, NAS, potem zaległa historia (wznawialna).
 
 ## Apka siłowa na zegarek (Connect IQ, `zegarek-silka/` w repo, w budowie)
 Własna watch-app na fēnix 7 Pro (id urządzenia `fenix7pro`, SDK 9.3.0) tylko do siłowni. Cel: plan siłki prosto

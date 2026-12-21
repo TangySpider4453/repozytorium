@@ -1,0 +1,12 @@
+[Unit]
+Description=Trener - co godzinę: wszystkie dane zdrowia z Garmina do bazy (i zaległa historia)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=tonyg
+WorkingDirectory=/home/tonyg/trener
+Environment=HOME=/home/tonyg PYTHONUNBUFFERED=1
+ExecStart=/home/tonyg/trener/.venv/bin/python -m trener zdrowie
+TimeoutStartSec=3500
+Nice=10

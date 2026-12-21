@@ -530,6 +530,20 @@ def api_przebieg(aid):
     return jsonify(w)
 
 
+@app.route("/api/doba/<d>")
+def api_doba(d):
+    """przebieg doby z archiwum zdrowia (tętno, stres, Body Battery, oddech, HRV, SpO2, kroki, fazy snu)"""
+    from . import zdrowie
+    try:
+        date.fromisoformat(d)
+        f = lambda k: float(request.args[k]) if request.args.get(k) not in (None, "") else None
+        od, do = f("od_h"), f("do_h")
+    except ValueError:
+        abort(400)
+    dl = (do if do is not None else 24) - (od if od is not None else 0)
+    return jsonify(zdrowie.siatka(db(), d, od, do, 120 if dl <= 6 else 180 if dl <= 12 else 300))
+
+
 @app.route("/api/plan/<int:pid>")
 def api_plan_jeden(pid):
     d = db()

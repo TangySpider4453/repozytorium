@@ -5,7 +5,7 @@ import logging
 import threading
 from datetime import datetime, timedelta
 
-from . import ai, baza, cel, config, kontekst, przebieg, zestawienia
+from . import ai, baza, cel, config, kontekst, przebieg, zdrowie, zestawienia
 
 log = logging.getLogger(__name__)
 
@@ -13,6 +13,8 @@ METRYKI = {"hrv": "HRV", "sen_h": "sen", "sen_wynik": "wynik snu", "tetno_spocz"
            "gotowosc": "gotowość", "stres": "stres", "obc_ostre": "obciążenie ostre", "acwr": "stosunek obciążeń",
            "kroki": "kroki", "vo2_rower": "VO2max rower", "sen_gleboki_h": "sen głęboki", "sen_tetno": "tętno w nocy",
            "kcal_akt": "kcal aktywne"}
+
+DOBA_KANALY = ["stres", "body_battery", "oddech", "hrv", "spo2", "kroki", "faza_snu"]      # + tetno (wspólne z treningiem)
 
 ZAPYTANIE = {"type": "object", "properties": {
         "parametr": {"type": "string", "description": "z listy PARAMETRY DO ZESTAWIEŃ albo surowy klucz Garmina"},
@@ -32,14 +34,27 @@ SCHEMAT = {"type": "object", "properties": {
                     " a nie ma go w kontekście — dostaniesz go w drugiej rundzie"},
     "zestawienia": {"type": "array", "description": "zestawienia parametrów do policzenia z bazy (dostaniesz liczby w drugiej rundzie)",
                     "items": ZAPYTANIE},
+    "dane_dni": {"type": "array", "description": "1–5 dni, z których chcesz KAŻDĄ daną i przebieg doby (tętno, stres, Body Battery,"
+                 " oddech, HRV, SpO2, kroki, fazy snu); dostaniesz je w drugiej rundzie", "items": {"type": "object", "properties": {
+        "dzien": {"type": "string"},
+        "od_h": {"type": "number", "description": "opcjonalnie przybliż: godzina od północy (np. 22; noc przed dniem = ujemne, -2 = 22:00 dnia poprzedniego)"},
+        "do_h": {"type": "number"}}, "required": ["dzien"]}},
+    "porownaj_okresy": {"type": "object", "description": "średnie WSZYSTKICH danych zdrowia w 2–4 okresach obok siebie (druga runda)", "properties": {
+        "okresy": {"type": "array", "items": {"type": "object", "properties": {"nazwa": {"type": "string"}, "od": {"type": "string"},
+                   "do": {"type": "string"}}, "required": ["od", "do"]}},
+        "klucze": {"type": "array", "items": {"type": "string"}, "description": "opcjonalnie fragmenty kluczy (np. hrv, sen., Spo2); brak = wszystko"}},
+        "required": ["okresy"]},
+    "stan_biezacy": {"type": "boolean", "description": "true = dostaniesz strefy tętna i mocy, FTP, rekordy, 1RM, próg (druga runda)"},
     "wykresy": {"type": "array", "description": "0–3 wykresy pod odpowiedzią", "items": {"type": "object", "properties": {
         "tytul": {"type": "string"},
-        "rodzaj": {"type": "string", "enum": ["trening", "dni", "zestawienie"]},
+        "rodzaj": {"type": "string", "enum": ["trening", "dni", "zestawienie", "doba"]},
         "zestawienie": ZAPYTANIE,
         "postac": {"type": "string", "enum": ["linia", "slupki"], "description": "zestawienie: linia (zmiana w czasie) albo słupki (sumy, liczby)"},
         "tabela": {"type": "boolean", "description": "zestawienie: tabela z wartościami pod wykresem"},
         "aktywnosc_id": {"type": "integer"},
-        "kanaly": {"type": "array", "items": {"type": "string", "enum": ["tetno", "moc", "predkosc", "kadencja", "wysokosc"]}},
+        "kanaly": {"type": "array", "items": {"type": "string", "enum": ["tetno", "moc", "predkosc", "kadencja", "wysokosc"] + DOBA_KANALY}},
+        "doby": {"type": "array", "items": {"type": "string"}, "description": "rodzaj doba: 1–3 dni RRRR-MM-DD nałożone na siebie"},
+        "od_h": {"type": "number"}, "do_h": {"type": "number"},
         "od_s": {"type": "number"}, "do_s": {"type": "number"},
         "metryki": {"type": "array", "items": {"type": "string", "enum": list(METRYKI)}},
         "od": {"type": "string"}, "do": {"type": "string"},
@@ -97,6 +112,9 @@ INSTRUKCJA = """Rozmawiasz z Antkiem w apce Trener. Odpowiadaj konkretnie (zwykl
     Możesz dać dwa wykresy: cały trening + przybliżenie. Znaczniki spoza zakresu nie będą widoczne. Antek może
     w apce przełączyć na cały przebieg.
   • rodzaj "dni": metryki (np. hrv, sen_h, tetno_spocz), od/do RRRR-MM-DD, znaczniki [{dzien, tekst}].
+  • rodzaj "doba": przebieg dnia/nocy: doby [1–3 daty] (kilka = nałożone na siebie, do porównania), kanaly (tetno, stres,
+    body_battery, oddech, hrv, spo2, kroki, faza_snu), opcjonalnie od_h/do_h (noc przed dniem: od_h -2, do_h 9),
+    znaczniki [{s, tekst}] gdzie s = sekundy od północy dnia.
   W tekście odwołuj się do wykresu („na wykresie widać…”). Nie wymyślaj aktywnosc_id — tylko id z kontekstu.
 - ZESTAWIENIA (masz pełne dane każdego treningu z całej historii): gdy Antek pyta, jak coś się zmieniało na
   treningach (np. średnie tętno na rowerze, moc NP, ciężar w wyciskaniu, czas w strefie 2), o średnie/sumy z miesięcy,
@@ -109,6 +127,14 @@ INSTRUKCJA = """Rozmawiasz z Antkiem w apce Trener. Odpowiadaj konkretnie (zwykl
   gdy Antek prosi o liczby/średnie z okresów (np. 12 średnich miesięcznych) albo punktów jest ≤ 24. „Średnia z każdego
   miesiąca” = grupuj miesiac, funkcja srednia, od = 12 miesięcy wstecz (pierwszy dzień miesiąca). Liczba treningów:
   parametr czas_min, funkcja liczba. Wartości w tekście podawaj z jednostką; w tekście nie przepisuj całej tabeli.
+- ZDROWIE (masz KAŻDĄ daną z Garmina z każdego dnia: przebieg tętna, stresu, Body Battery, oddechu, HRV, SpO2, kroków i faz
+  snu przez całą dobę, kalorie, gotowość z czynnikami, FTP, próg, W/kg, Endurance/Hill Score, predykcje, VO2max, waga…).
+  NIE mów, że czegoś nie masz, dopóki nie sprawdzisz. Pierwsza runda, odpowiedź „sprawdzam”:
+  • konkretny dzień/noc albo porównanie 2–5 dni → dane_dni (gdy chodzi o fragment, daj od_h/do_h, dokładność rośnie do 5 min);
+  • „teraz vs rok temu”, blok vs blok → porownaj_okresy (podaj klucze, gdy pytanie jest wąskie);
+  • zmiana jednej danej w czasie → zestawienia z parametrem z listy albo dowolnym kluczem z KLUCZY ZDROWIA;
+  • strefy, rekordy, 1RM → stan_biezacy=true.
+  Brak wartości w dniu = zegarek jej nie zmierzył (starsze zegarki nie miały HRV i gotowości); powiedz to wprost.
 - Gdy pytanie dotyczy przebiegu treningu (tętno/moc w danym momencie, interwały, strzały mocy), a nie masz jego
   PRZEBIEGU w kontekście — podaj przebieg_id (id aktywności), odpowiedz krótko „sprawdzam”; dostaniesz przebieg.
 - Gdy pyta o konkretny okres z historii, a nie masz szczegółów — podaj potrzebne_dane {od, do} (RRRR-MM-DD), a
@@ -257,6 +283,11 @@ def _wykresy(db, w):
             x["postac"] = x.get("postac") if x.get("postac") in ("linia", "slupki") else (
                 "slupki" if zw["funkcja"] in ("suma", "liczba") and zw["grupuj"] != "trening" else "linia")
             x["tabela"] = bool(x.get("tabela")) or len(zw["wiersze"]) <= 13 and zw["grupuj"] != "trening"
+        elif x.get("rodzaj") == "doba":
+            x["doby"] = [d for d in dict.fromkeys(x.get("doby") or []) if zdrowie.pelny_dzien(db, d)][:3]
+            x["kanaly"] = [k for k in x.get("kanaly") or ["tetno"] if k == "tetno" or k in DOBA_KANALY]
+            if not x["doby"] or not x["kanaly"]:
+                continue
         elif x.get("rodzaj") == "dni":
             x["metryki"] = [k for k in x.get("metryki") or [] if k in METRYKI]
             if not x["metryki"]:
@@ -285,6 +316,10 @@ def _odpowiedz(db, tresc, analiza_id, aktywnosc_id=None, omow=False):
         cz.append(zestawienia.katalog(db))
     except Exception:
         log.exception("katalog zestawień")
+    try:
+        cz.append(zdrowie.katalog(db))
+    except Exception:
+        log.exception("katalog zdrowia")
     cz += [INSTRUKCJA] + ([OMOW] if omow else []) + ["ROZMOWA:\n" + historia_czatu(db)]
     prompt = "\n\n".join(cz)
     w = ai.zapytaj(prompt, SCHEMAT, effort="medium", czat=True)
@@ -302,8 +337,18 @@ def _odpowiedz(db, tresc, analiza_id, aktywnosc_id=None, omow=False):
         except Exception as ex:
             log.exception("zestawienie %s", z)
             dod += f"\n\nZESTAWIENIE {z}: błąd ({type(ex).__name__})"
+    try:
+        if w.get("dane_dni"):
+            dod += "\n\n" + zdrowie.dni_tekst(db, w["dane_dni"])
+        if (w.get("porownaj_okresy") or {}).get("okresy"):
+            dod += "\n\n" + zdrowie.porownaj_tekst(db, w["porownaj_okresy"]["okresy"], w["porownaj_okresy"].get("klucze"))
+        if w.get("stan_biezacy"):
+            dod += "\n\nSTAN BIEŻĄCY:\n" + zdrowie.biezace_tekst(db)
+    except Exception as ex:
+        log.exception("dane zdrowia do czatu")
+        dod += f"\n\n(dane zdrowia: błąd {type(ex).__name__})"
     if dod:
-        w = ai.zapytaj(prompt + dod + "\n\nTeraz odpowiedz pełnie (bez potrzebne_dane, przebieg_id i zestawienia).", SCHEMAT, effort="medium", czat=True)
+        w = ai.zapytaj(prompt + dod + "\n\nTeraz odpowiedz pełnie (bez potrzebne_dane, przebieg_id, zestawienia, dane_dni, porownaj_okresy i stan_biezacy).", SCHEMAT, effort="medium", czat=True)
     wykresy = _wykresy(db, w)
     akcje = []
     if w.get("ustawienia"):

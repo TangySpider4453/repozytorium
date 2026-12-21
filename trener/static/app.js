@@ -350,6 +350,29 @@ async function wykresDni(w) {
       linie: (w.linie || []).filter(l => l.kanal === k).map(l => ({ y: l.wartosc, tekst: l.tekst })) })}</div>`;
   }).join("") + legZnacz(zs) || `<div class="szary">brak danych</div>`;
 }
+// przebieg doby z archiwum zdrowia; kilka dni = kilka linii na jednym wykresie (ta sama godzina pod sobą)
+const KANAL_DOBY = { tetno: ["Tętno", "bpm", "#e5484d"], stres: ["Stres", "", KOLOR.zolty], body_battery: ["Body Battery", "", KOLOR.morski],
+  oddech: ["Oddech", "/min", KOLOR.niebieski], hrv: ["HRV", "ms", KOLOR.fiolet], spo2: ["Saturacja", "%", KOLOR.niebieski], kroki: ["Kroki", "", KOLOR.morski],
+  faza_snu: ["Fazy snu", "", KOLOR.fiolet] };
+const FAZY_SNU = ["głęboki", "lekki", "REM", "czuwa"], KOLORY_DOB = [KOLOR.niebieski, KOLOR.zolty, KOLOR.fiolet];
+const godzDoby = s => { const m = ((Math.round(s / 60) % 1440) + 1440) % 1440; return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
+async function wykresDoby(w) {
+  const q = new URLSearchParams(); if (w.od_h != null) q.set("od_h", w.od_h); if (w.do_h != null) q.set("do_h", w.do_h);
+  const ps = await Promise.all(w.doby.map(d => api(`doba/${d}?${q}`)));
+  const kon = Math.max(...ps.map(p => p.t.length ? p.t[p.t.length - 1] : -Infinity)), pocz = Math.min(...ps.map(p => p.t.length ? p.t[0] : Infinity));
+  const wz = ps.find(p => p.t.length > 1); if (!wz) return `<div class="szary">brak danych</div>`;
+  const krok = wz.t[1] - wz.t[0], x = []; for (let t = pocz; t <= kon; t += krok) x.push(t);
+  const zs = (w.znaczniki || []).filter(z => z.s != null && z.s >= pocz && z.s <= kon).sort((a, b) => a.s - b.s);
+  const zn = zs.map((z, i) => ({ i: najblizszy(x, z.s), tekst: i + 1 }));
+  return (w.kanaly || []).filter(k => KANAL_DOBY[k] && ps.some(p => p[k])).map(k => {
+    const [nazwa, jedn, kolor] = KANAL_DOBY[k];
+    const serie = ps.map((p, i) => { const m = new Map(p.t.map((t, j) => [t, (p[k] || [])[j]])); return { d: w.doby[i], y: x.map(t => m.get(t) ?? null) }; })
+      .map((s, i) => ({ nazwa: ps.length > 1 ? `${dataKr(s.d)} ${s.d.slice(0, 4)}` : nazwa, y: s.y, kolor: ps.length > 1 ? KOLORY_DOB[i] : kolor }));
+    const faza = k === "faza_snu" ? { min: 0, max: 3, krokY: 1, fmt: v => FAZY_SNU[Math.round(v)] || "" } : {};
+    return `<div class="kanal"><div class="kanal-t">${nazwa}${jedn ? ` <span class="szary">${jedn}</span>` : ""}</div>${wyk({ typ: "linia", x, serie, jedn: k === "faza_snu" ? "" : jedn, dz: 0, h: 140,
+      etykietaKonca: false, etX: godzDoby, etDymek: godzDoby, znaczniki: zn, sync: syncKanaly, linie: (w.linie || []).filter(l => l.kanal === k).map(l => ({ y: l.wartosc, tekst: l.tekst })), ...faza })}</div>${legenda(serie)}`;
+  }).join("") + legZnacz(zs) || `<div class="szary">brak danych</div>`;
+}
 async function wykresCzatu(el, w, caly = false) {
   try {
     if (w.rodzaj === "trening") {
@@ -361,7 +384,8 @@ async function wykresCzatu(el, w, caly = false) {
         + `<a class="szary maly" href="#trening/${w.aktywnosc_id}">otwórz trening ›</a></div>`;
       const b = el.querySelector(".przel");
       if (b) b.onclick = () => { el.innerHTML = `<div class="szary">wykres…</div>`; wykresCzatu(el, w, !caly); };
-    } else if (w.rodzaj === "zestawienie") el.innerHTML = wykresZestawienia(w);
+    } else if (w.rodzaj === "doba") el.innerHTML = await wykresDoby(w);
+    else if (w.rodzaj === "zestawienie") el.innerHTML = wykresZestawienia(w);
     else el.innerHTML = await wykresDni(w);
     rysuj(el);
     if (dolTrzyma()) SKR.scrollTo(0, SKR.scrollHeight);
