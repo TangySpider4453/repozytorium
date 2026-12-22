@@ -135,6 +135,8 @@ INSTRUKCJA = """Rozmawiasz z Antkiem w apce Trener. Odpowiadaj konkretnie (zwykl
   • zmiana jednej danej w czasie → zestawienia z parametrem z listy albo dowolnym kluczem z KLUCZY ZDROWIA;
   • strefy, rekordy, 1RM → stan_biezacy=true.
   Brak wartości w dniu = zegarek jej nie zmierzył (starsze zegarki nie miały HRV i gotowości); powiedz to wprost.
+  Dni starsze niż ~pół roku mogą mieć same podsumowania bez PRZEBIEGU doby: Garmin oddaje stare przebiegi po trochu
+  (limit), dochodzą z czasem. Wtedy porównaj podsumowania i powiedz, że przebiegu tego dnia jeszcze nie ma.
 - Gdy pytanie dotyczy przebiegu treningu (tętno/moc w danym momencie, interwały, strzały mocy), a nie masz jego
   PRZEBIEGU w kontekście — podaj przebieg_id (id aktywności), odpowiedz krótko „sprawdzam”; dostaniesz przebieg.
 - Gdy pyta o konkretny okres z historii, a nie masz szczegółów — podaj potrzebne_dane {od, do} (RRRR-MM-DD), a

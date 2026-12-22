@@ -11,7 +11,9 @@ Co i gdzie:
 - NAS: Trener/zdrowie/RRRR/RRRR-MM-DD.json.gz (surowe odpowiedzi dnia).
 
 Garmin po ok. pół roku odkłada przebiegi doby do archiwum i oddaje puste listy. `request_reload` przywraca dzień po kilku
-sekundach (to samo robi ich apka przy otwarciu starego dnia), dlatego historia najpierw prosi o porcję dni, potem je pobiera."""
+sekundach (to samo robi ich apka przy otwarciu starego dnia), ale Garmin ma na to limit: po kilku dniach odpowiada DENIED.
+Dlatego historia ma dwie części: (1) wszystko, co jest dostępne od razu, (2) przebiegi po kilka dni, do odmowy, i kolejna
+próba po PRZERWA_ODMOWY godzinach."""
 import gzip
 import json
 import logging
@@ -54,8 +56,8 @@ BIEZACE = {
     "teraz_suma_zycia": "get_lifetime_totals", "teraz_vo2max": "get_max_metrics_latest", "teraz_cele": "get_effective_goals",
     "teraz_1rm": "get_one_rep_max",
 }
-STARE_DNI = 80                   # starsze dni: najpierw request_reload
-PROBY = 3
+PROBY = 3                        # tyle razy przywrócony dzień może wrócić niepełny, potem uznajemy, że Garmin nie ma więcej
+PRZERWA_ODMOWY = 6               # h
 SCHEMAT = """
 CREATE TABLE IF NOT EXISTS dni_pelne (dzien TEXT PRIMARY KEY, dane BLOB, policzono TEXT);
 CREATE TABLE IF NOT EXISTS zdrowie_stan (dzien TEXT PRIMARY KEY, pobrano TEXT, proby INTEGER DEFAULT 0, gotowe INTEGER DEFAULT 0,
@@ -378,7 +380,8 @@ def _na_nas(db, d):
 
 
 def _zalegle_nas(db, ile=300):
-    for (d,) in db.execute("SELECT dzien FROM zdrowie_stan WHERE gotowe=1 AND nas IS NULL ORDER BY dzien DESC LIMIT ?", (ile,)).fetchall():
+    for (d,) in db.execute("SELECT dzien FROM zdrowie_stan WHERE nas IS NULL AND dzien<=? ORDER BY dzien DESC LIMIT ?",
+                             ((date.today() - timedelta(days=2)).isoformat(), ile)).fetchall():
         try:
             if not _na_nas(db, d):
                 return
@@ -404,12 +407,11 @@ def _braki(db, d):
     return b
 
 
-def _zakoncz_dzien(db, d, bledy):
+def _zakoncz_dzien(db, d, bledy, przywrocony=False):
     braki = _braki(db, d)
     ostateczny = date.today() >= date.fromisoformat(d) + timedelta(days=2)
     r = db.execute("SELECT proby FROM zdrowie_stan WHERE dzien=?", (d,)).fetchone()
-    # próby liczymy tylko dla dni zamkniętych: bieżące i tak pobieramy co godzinę
-    proby = (r[0] if r else 0) + (1 if ostateczny else 0)
+    proby = (r[0] if r else 0) + int(przywrocony)             # liczą się tylko pobrania po przyjętej prośbie o przywrócenie
     gotowe = int(ostateczny and (not (braki or bledy) or proby >= PROBY))
     uw = "; ".join(([("brak przebiegu: " + ", ".join(braki))] if braki else []) + bledy) or None
     przelicz(db, d)
@@ -462,8 +464,8 @@ def odswiez(db, d):
         log.exception("odświeżenie %s", d)
 
 
-def historia(limit_s=None, porcja=8):
-    """cała historia od najnowszych, wznawialna; stare dni porcjami: prośba o przywrócenie → pobranie"""
+def historia(limit_s=None):
+    """cała historia od najnowszych, wznawialna: okresowe → dzienne dostępne od razu → przywracanie przebiegów"""
     from .sync import _zablokuj
     blok = _zablokuj("zdrowie-historia")
     if not blok:
@@ -473,12 +475,9 @@ def historia(limit_s=None, porcja=8):
     pierwszy = db.execute("SELECT MIN(dzien) FROM dni").fetchone()[0] or config.START_HISTORII
     wczoraj = date.today() - timedelta(days=1)
     wszystkie = [(wczoraj - timedelta(days=i)).isoformat() for i in range((wczoraj - date.fromisoformat(pierwszy)).days + 1)]
-    got = {r[0] for r in db.execute("SELECT dzien FROM zdrowie_stan WHERE gotowe=1")}
-    nieudane = {r[0] for r in db.execute("SELECT dzien FROM zdrowie_stan WHERE gotowe=0 AND proby>0")}
-    kol = [d for d in wszystkie if d not in got and d not in nieudane] + [d for d in wszystkie if d in nieudane]
+    got = {r[0] for r in db.execute("SELECT dzien FROM zdrowie_stan")}
+    kol = [d for d in wszystkie if d not in got]
     okna = baza.kv(db, "zdrowie_okna", [])
-    if not kol and baza.kv(db, "zdrowie_historia_koniec"):
-        return
     g = polacz()
     czas = lambda: limit_s and time.time() - start > limit_s
     for a, b in _okna(pierwszy, wczoraj.isoformat()):         # okresowe: ~70 okien
@@ -501,56 +500,73 @@ def historia(limit_s=None, porcja=8):
             db.commit()                                       # krótkie transakcje: czat i cykl piszą do tej samej bazy
         baza.ustaw_kv(db, "zdrowie_przeliczone", baza.teraz())
         log.info("zdrowie: przeliczone wszystkie dni")
-    granica = (date.today() - timedelta(days=STARE_DNI)).isoformat()
-
-    def przywroc(dni):
-        for d in dni:
-            if d < granica:
-                try:
-                    wywolaj(g.request_reload, d, pauza=0.1)
-                except Exception as ex:
-                    if _za_duzo(ex):
-                        raise
-                    log.info("przywrócenie %s: %s", d, str(ex)[:100])
-        return time.time()
-    zly, i, prosba = 0, 0, {}
+    zly, i = 0, 0
     while i < len(kol):
         if czas():
             log.info("zdrowie: przerwa, zostało %d dni", len(kol) - i)
             return
-        por = kol[i:i + porcja]
+        d = kol[i]
         try:
-            if i not in prosba:
-                prosba[i] = przywroc(por)
-            if i + porcja not in prosba:                      # następna porcja przywraca się w tle, gdy pobieramy tę
-                prosba[i + porcja] = przywroc(kol[i + porcja:i + 2 * porcja])
-            if por[-1] < granica:
-                time.sleep(max(0, 20 - (time.time() - prosba[i])))
-            for d in por:
-                _zakoncz_dzien(db, d, pobierz_dzien(g, db, d, pauza=0.05))
+            _zakoncz_dzien(db, d, pobierz_dzien(g, db, d, pauza=0.05))
             zly = 0
         except Exception as ex:
             zly += 1
-            log.warning("zdrowie: %s: %s; przerwa %d min", por[0], str(ex)[:120], 5 * zly)
+            log.warning("zdrowie: %s: %s; przerwa %d min", d, str(ex)[:120], 5 * zly)
             if zly >= 4:
                 raise
             time.sleep(300 * zly)
             continue
-        i += porcja
-        _zalegle_nas(db, 20)
-        baza.ustaw_kv(db, "zdrowie_postep", {"dzien": por[-1], "zostalo": max(0, len(kol) - i), "czas": baza.teraz()})
-        if i % (porcja * 5) == 0:
-            log.info("zdrowie: %s, zostało %d dni", por[-1], len(kol) - i)
-    if not db.execute("SELECT 1 FROM zdrowie_stan WHERE gotowe=0 AND dzien<?", ((date.today() - timedelta(days=3)).isoformat(),)).fetchone():
-        baza.ustaw_kv(db, "zdrowie_historia_koniec", baza.teraz())
-    log.info("zdrowie: historia przejrzana")
+        i += 1
+        if i % 10 == 0 or i == len(kol):
+            _zalegle_nas(db, 30)
+            baza.ustaw_kv(db, "zdrowie_postep", {"dzien": d, "zostalo": len(kol) - i, "czas": baza.teraz()})
+        if i % 50 == 0:
+            log.info("zdrowie: %s, zostało %d dni", d, len(kol) - i)
+    przywracaj(g, db, czas)
+
+
+def _popros(g, d):
+    """prośba o przywrócenie dnia; False = Garmin odmówił (limit)"""
+    w = wywolaj(g.request_reload, d, pauza=0.3) or {}
+    return w.get("status") != "DENIED"
+
+
+def przywracaj(g, db, czas=lambda: False):
+    """przebiegi starych dni, od najnowszych, dopóki Garmin się zgadza; po odmowie cisza na PRZERWA_ODMOWY h"""
+    od = baza.kv(db, "zdrowie_odmowa")
+    if od and datetime.now() < datetime.fromisoformat(od) + timedelta(hours=PRZERWA_ODMOWY):
+        return 0
+    n, odmowa = 0, False
+    while not czas() and not odmowa:
+        dni = [r[0] for r in db.execute("SELECT dzien FROM zdrowie_stan WHERE gotowe=0 AND dzien<=? ORDER BY proby, dzien DESC LIMIT 4",
+                                        ((date.today() - timedelta(days=8)).isoformat(),))]
+        if not dni:
+            baza.ustaw_kv(db, "zdrowie_historia_koniec", baza.teraz())
+            break
+        zgoda = []
+        for d in dni:
+            if not _popros(g, d):
+                odmowa = True
+                baza.ustaw_kv(db, "zdrowie_odmowa", baza.teraz())
+                break
+            zgoda.append(d)
+        if zgoda:
+            time.sleep(20)
+        for d in zgoda:
+            _zakoncz_dzien(db, d, pobierz_dzien(g, db, d), przywrocony=True)
+            n += 1
+    log.info("zdrowie: przywrócone %d dni%s", n, ", dalej limit Garmina" if odmowa else "")
+    baza.ustaw_kv(db, "zdrowie_przywrocone", {"n": n, "czas": baza.teraz()})
+    _zalegle_nas(db)
+    return n
 
 
 def stan(db):
     _db(db)
     r = db.execute("SELECT COUNT(*), SUM(gotowe), SUM(uwagi IS NOT NULL), SUM(nas IS NOT NULL), MIN(dzien) FROM zdrowie_stan").fetchone()
     return {"dni": r[0], "gotowe": r[1] or 0, "z_uwagami": r[2] or 0, "nas": r[3] or 0, "od": r[4],
-            "postep": baza.kv(db, "zdrowie_postep"), "godzina": baza.kv(db, "zdrowie_godzina"), "koniec": baza.kv(db, "zdrowie_historia_koniec")}
+            "postep": baza.kv(db, "zdrowie_postep"), "godzina": baza.kv(db, "zdrowie_godzina"), "koniec": baza.kv(db, "zdrowie_historia_koniec"),
+            "odmowa": baza.kv(db, "zdrowie_odmowa"), "przywrocone": baza.kv(db, "zdrowie_przywrocone")}
 
 
 # ------------------------------------------------------------------ dla czatu i apki
