@@ -12,7 +12,7 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 - **Po zmianie .py w `trener/` zawsze restart trener-web** (inaczej działa stary kod z pamięci; wpadka 26.11).
 
 ## Otwarte
-- [ ] **Przebiegi doby sprzed ~07.2026 (~1700 dni) idą po trochu: limit przywracania Garmina (DENIED).** Sprawdzić kv `zdrowie_przywrocone`/`zdrowie_odmowa`, ile dni dziennie przechodzi. Zaproponowany Antkowi oficjalny eksport konta Garmin; gdy go da, napisać import FIT. Podsumowania dni są komplet. 22.12 9:20: część dostępna od razu skończona (2008 dni, 2006 na NAS), po ~6,5 h przerwy Garmin nadal odmawia (0 przywróconych), brakuje przebiegów 1721 dni.
+- [ ] **Przebiegi doby sprzed ~07.2026 (~1700 dni) idą po trochu: limit przywracania Garmina (DENIED).** Sprawdzić kv `zdrowie_przywrocone`/`zdrowie_odmowa`, ile dni dziennie przechodzi. Zaproponowany Antkowi oficjalny eksport konta Garmin; gdy go da, napisać import FIT. Podsumowania dni są komplet. Tempo ~31 dni/dobę (23.12) → całość ok. połowy lutego. 22.12 9:20: część dostępna od razu skończona (2008 dni, 2006 na NAS), po ~6,5 h przerwy Garmin nadal odmawia (0 przywróconych), brakuje przebiegów 1721 dni.
 - [ ] Historia zdrowia: sprawdzić `zdrowie.stan(db)` (kv `zdrowie_historia_koniec` ustawione = gotowe, `z_uwagami` = dni bez przebiegu mimo podsumowania), rozmiar bazy i kopie na NAS. Przerwana wznawia się sama z timera co godzinę.
 - [ ] **Apka siłowa WSTRZYMANA (Antek 9.12: przestała działać, „na razie jej nie robimy”; siłkę zapisuje na zegarku bez apki).** Stan na 9.12: (1) wgrać na zegarek nowy `bin/silka.prg` (`zbuduj.ps1`,
   kopia przez MTP: `Internal Storage\GARMIN\Apps`) — zegarek był odłączony; (2) Antek zgłosił „wywala z symulacji” —

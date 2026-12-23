@@ -533,15 +533,29 @@ def _popros(g, d):
 
 def przywracaj(g, db, czas=lambda: False):
     """przebiegi starych dni, od najnowszych, dopóki Garmin się zgadza; po odmowie cisza na PRZERWA_ODMOWY h"""
+    # dni już przywrócone, ale pobrane za wcześnie (Garmin czasem potrzebuje minut): samo pobranie, bez zużywania limitu
+    swieze = (datetime.now() - timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%S")
+    prosby = {d: c for d, c in baza.kv(db, "zdrowie_prosby", {}).items() if c > swieze}
+
+    def dobierz():
+        for d in list(prosby):
+            if czas():
+                break
+            r = db.execute("SELECT gotowe FROM zdrowie_stan WHERE dzien=?", (d,)).fetchone()
+            if (r and r[0]) or _zakoncz_dzien(db, d, pobierz_dzien(g, db, d)):
+                prosby.pop(d)
+        baza.ustaw_kv(db, "zdrowie_prosby", prosby)
+    dobierz()
     od = baza.kv(db, "zdrowie_odmowa")
     if od and datetime.now() < datetime.fromisoformat(od) + timedelta(hours=PRZERWA_ODMOWY):
         return 0
     n, odmowa = 0, False
     while not czas() and not odmowa:
-        dni = [r[0] for r in db.execute("SELECT dzien FROM zdrowie_stan WHERE gotowe=0 AND dzien<=? ORDER BY proby, dzien DESC LIMIT 4",
-                                        ((date.today() - timedelta(days=8)).isoformat(),))]
+        dni = [r[0] for r in db.execute("SELECT dzien FROM zdrowie_stan WHERE gotowe=0 AND dzien<=? ORDER BY proby, dzien DESC",
+                                        ((date.today() - timedelta(days=8)).isoformat(),)) if r[0] not in prosby][:4]
         if not dni:
-            baza.ustaw_kv(db, "zdrowie_historia_koniec", baza.teraz())
+            if not prosby:
+                baza.ustaw_kv(db, "zdrowie_historia_koniec", baza.teraz())
             break
         zgoda = []
         for d in dni:
@@ -553,8 +567,13 @@ def przywracaj(g, db, czas=lambda: False):
         if zgoda:
             time.sleep(20)
         for d in zgoda:
-            _zakoncz_dzien(db, d, pobierz_dzien(g, db, d), przywrocony=True)
+            if not _zakoncz_dzien(db, d, pobierz_dzien(g, db, d), przywrocony=True):
+                prosby[d] = baza.teraz()
+                baza.ustaw_kv(db, "zdrowie_prosby", prosby)
             n += 1
+    if n and prosby:
+        time.sleep(60)
+        dobierz()
     log.info("zdrowie: przywrócone %d dni%s", n, ", dalej limit Garmina" if odmowa else "")
     baza.ustaw_kv(db, "zdrowie_przywrocone", {"n": n, "czas": baza.teraz()})
     _zalegle_nas(db)
