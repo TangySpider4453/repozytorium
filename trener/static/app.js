@@ -1025,6 +1025,9 @@ async function pokazCzat(analizaId) {
   if (sessionStorage.szkic) { t.value = sessionStorage.szkic; delete sessionStorage.szkic; }
   $("#wyslij").onclick = () => wyslij(analizaId);
   $("#wyslij").disabled = !!czatZadanie;
+  // Claude startuje przy otwarciu czatu, a dane czyta przy pierwszej literze: gdy skończysz pisać, już tylko odpowiada
+  siec("czat/rozgrzej", {}).catch(() => {});
+  t.addEventListener("input", () => { if (t.value && !t._dane) { t._dane = 1; siec("czat/rozgrzej", { dane: true }).catch(() => { t._dane = 0; }); } });
   t.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !/iPhone|iPad/.test(navigator.userAgent)) { e.preventDefault(); wyslij(analizaId); } });
   // wykresy: ostatnie 6 od razu, starsze dopiero gdy się je przewinie
   const wk = [...document.querySelectorAll(".wyk-czat")];
@@ -1074,12 +1077,38 @@ function strzalkaDol() {
 }
 SKR.addEventListener("scroll", () => requestAnimationFrame(strzalkaDol), { passive: true });
 window.addEventListener("hashchange", () => setTimeout(strzalkaDol, 50));
-const msg = m => `<div class="msg ${m.kto}"${m.id ? ` data-id="${m.id}"` : ""}>${esc(m.tresc)}${m.akcje && m.akcje.length ? `<div class="akcje">${m.akcje.map(esc).join(" · ")}</div>` : ""}</div>` +
+const tekstCzatu = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+// karta zmian planu: każdy ruszony dzień w całości, żeby było widać, co doszło, co zniknęło i co zostało
+const DNI_CZAT = ["Niedziela", "Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota"];
+const dzienCzat = (d, krotko) => { const x = new Date(d + "T12:00"), n = DNI_CZAT[x.getDay()]; return krotko ? `${n.slice(0, 3).toLowerCase()}. ${x.getDate()}.${String(x.getMonth() + 1).padStart(2, "0")}` : `${n} <span>${x.getDate()}.${String(x.getMonth() + 1).padStart(2, "0")}</span>`; };
+const ZMIANA = { dodane: ["+", "Dodane"], usuniete: ["−", "Usunięte"], zmienione: ["↻", "Zmienione"], weszlo: ["→", "Przeniesione"], wyszlo: ["→", "Przeniesione"], bez: ["", "Bez zmian"] };
+const hmin = m => m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")} h` : `${m} min`;
+function pozZmiany(p) {
+  if (p.typ === "wolne") return `<div class="zm-poz wolne"><i></i><div>${SPORT_IKONA.odpoczynek} Dzień wolny</div></div>`;
+  const [zn, nazwa] = ZMIANA[p.typ], b = p.bylo, inny = b && (b.tytul !== p.tytul || b.min !== p.min);
+  const pod = p.typ === "weszlo" ? `Przeniesione z: ${dzienCzat(p.skad, 1)}` : p.typ === "wyszlo" ? `Przeniesione na: ${dzienCzat(p.dokad, 1)}` : nazwa;
+  const bylo = b && inny ? ` · było: <s>${b.tytul !== p.tytul ? esc(b.tytul) + ", " : ""}${hmin(b.min)}</s>` : b && p.typ === "zmienione" ? " · nowa treść" : "";
+  return `<div class="zm-poz ${p.typ}"><i aria-hidden="true">${zn}</i><div><div class="zm-t"><span>${SPORT_IKONA[p.sport] || ""} ${esc(p.tytul)}</span>${p.sport === "odpoczynek" ? "" : `<em>${hmin(p.min)}</em>`}</div><div class="zm-p">${pod}${bylo}</div></div></div>`;
+}
+function kartaZmian(k, naZywo) {
+  if (!k) return "";
+  const w = k.wysylka || {}, stare = w.od && Date.now() - new Date(w.od) > 300000;
+  const st = (n, x) => !x ? "" : `<span class="${x}">${x === "ok" ? "✓" : x === "blad" ? "!" : "…"} ${n}${x === "blad" ? ": ponowię sam" : x === "trwa" && stare ? ": przy najbliższej synchronizacji" : ""}</span>`;
+  const h = x => String(x).replace(".", ",");
+  return `<div class="zm-karta${naZywo ? " pisze" : ""}">
+    ${(k.dni || []).map(d => `<div class="zm-dzien"><div class="zm-d">${dzienCzat(d.dzien)}</div>${d.poz.map(pozZmiany).join("")}</div>`).join("")}
+    ${(k.bledy || []).map(b => `<div class="zm-uw">⚠️ Nie wprowadzone: ${esc(b)}</div>`).join("")}
+    ${(k.uwagi || []).map(b => `<div class="zm-uw">⚠️ ${esc(b.replace(/20\d\d-\d\d-\d\d/g, d => dzienCzat(d, 1)))}</div>`).join("")}
+    ${naZywo ? `<div class="zm-stopka"><span class="trwa">… układam</span></div>` : (k.dni || []).length ? `<div class="zm-stopka">${(k.tyg || []).map(t => `<span>${t.reszta ? "Reszta tygodnia" : `Tydzień od ${dzienCzat(t.od, 1)}`}: ${t.przed === t.po ? `${h(t.po)} h` : `${h(t.przed)} → <b>${h(t.po)} h</b>`}</span>`).join("")}
+      <span class="ok">✓ W planie</span>${st("intervals.icu", w.intervals)}${st("Siłka na zegarku", w.garmin)}</div>` : ""}</div>`;
+}
+const msg = m => `<div class="msg ${m.kto}"${m.id ? ` data-id="${m.id}"` : ""}>${tekstCzatu(m.tresc)}${m.akcje && m.akcje.length ? `<div class="akcje">${m.akcje.map(esc).join(" · ")}</div>` : ""}</div>` +
+  (m.zmiany ? `<div class="zm-ramka" data-zm="${m.id || 0}">${kartaZmian(m.zmiany)}</div>` : "") +
   (m.wykresy || []).map(w => { WYK_CZAT.push(w); return `<div class="msg-wyk">${w.tytul ? `<div class="msg-wyk-t">${esc(w.tytul)}</div>` : ""}<div class="wyk-czat" data-n="${WYK_CZAT.length - 1}"><div class="szary">wykres…</div></div></div>`; }).join("");
 async function wyslij(analizaId, dod = {}) {
   const t = $("#tekst"), tresc = t.value.trim();
   if (!tresc || czatZadanie) return;
-  t.value = ""; $("#wyslij").disabled = true;
+  t.value = ""; t._dane = 0; $("#wyslij").disabled = true;
   $("#czat").insertAdjacentHTML("beforeend", msg({ kto: "ja lokalna", tresc }));
   czatZadanie = -1; pokazMysli($("#czat"));
   trzymajDol();
@@ -1088,27 +1117,48 @@ async function wyslij(analizaId, dod = {}) {
   catch (e) { czatZadanie = 0; alert("Błąd: " + e.message); t.value = tresc; $("#czat .lokalna")?.remove(); pokazMysli($("#czat")); $("#wyslij").disabled = false; return; }
   sledzCzat(zid);
 }
-// zadanie czatu w tle: odpowiedź trenera pokazuje się od razu, gdy jest w bazie (nie czeka na układanie planu);
-// dymek „układa plan” wisi do końca zadania. Działa też po przejściu na inną zakładkę i powrocie (i po przeładowaniu).
+// zadanie czatu w tle; wysyłka do intervals/Garmina leci osobno (stan na karcie zmian). Działa też po przejściu na inną zakładkę i powrocie (i po przeładowaniu).
 let czatZadanie = 0;
 async function sledzCzat(zid) {
   czatZadanie = zid; sessionStorage.czatZadanie = zid;
   const el = $("#czat"); if (el) { pokazMysli(el); $("#wyslij") && ($("#wyslij").disabled = true); }
-  try { await czekaj(zid, () => sprawdzDane()); }
+  try { await czekajCzat(zid); }
   catch (e) { if (!/^\d|404/.test(e.message)) alert("Błąd: " + e.message); }
-  czatZadanie = 0; delete sessionStorage.czatZadanie;
+  czatZadanie = 0; czatZywo = null; delete sessionStorage.czatZadanie;
   const b = $("#wyslij"); if (b) b.disabled = false;
   await sprawdzDane();
   await dociagnijCzat();
   const c = $("#czat"); if (c) pokazMysli(c);
 }
+// odpowiedź na żywo: co ~0,4 s to, co trener już napisał, a pod spodem karta zmian rosnąca trening po treningu
+let czatZywo = null;
+async function czekajCzat(zid) {
+  let bledy = 0;
+  for (const t0 = Date.now(); Date.now() - t0 < 600000;) {
+    await new Promise(r => setTimeout(r, document.hidden ? 2000 : 400));
+    let z;
+    try { z = await api("zadanie/" + zid); bledy = 0; }
+    catch (e) { if (/404/.test(e.message) || ++bledy > 15) throw e; continue; }      // chwilowy brak zasięgu nie przerywa rozmowy
+    if (z.stan === "blad") throw new Error(z.wynik);
+    if (z.stan !== "trwa") return z.wynik;
+    czatZywo = z.zywo; pokazMysli($("#czat"));
+  }
+  throw new Error("za długo");
+}
 function pokazMysli(el) {
   if (!el) return;
-  el.querySelector("#mysli")?.remove();
-  if (!czatZadanie) return;
-  const ost = [...el.querySelectorAll(".msg")].pop();
-  const planuje = ost && ost.classList.contains("trener") && /przeplanowanie|nowa periodyzacja/.test(ost.querySelector(".akcje")?.textContent || "");
-  el.insertAdjacentHTML("beforeend", `<div class="msg trener mysli" id="mysli">${planuje ? "Trener układa plan i wysyła na zegarek" : "Trener myśli"}</div>`);
+  const z = czatZywo, gotowe = z && z.gotowe && el.querySelector(`[data-id="${z.gotowe}"]`);
+  if (!czatZadanie || gotowe) { el.querySelector("#mysli")?.remove(); return; }
+  const html = z && z.tekst ? `<div class="msg trener${z.faza === "plan" ? "" : " mysli"}">${tekstCzatu(z.tekst)}</div>` +
+      (z.zmiany ? kartaZmian(z.zmiany, 1) : z.faza === "plan" ? `<div class="msg trener mysli">Zapisuję w planie</div>` : "")
+    : `<div class="msg trener mysli">${z && z.faza === "dane" ? "Sprawdzam Twoje dane" : "Trener myśli"}</div>`;
+  let m = el.querySelector("#mysli");
+  if (m && m._html === html && m === el.lastElementChild) return;
+  const blisko = SKR.scrollHeight - SKR.scrollTop - SKR.clientHeight < 250;
+  if (!m) { el.insertAdjacentHTML("beforeend", `<div id="mysli"></div>`); m = el.querySelector("#mysli"); }
+  else if (m !== el.lastElementChild) el.appendChild(m);
+  m.innerHTML = html; m._html = html;
+  if (blisko) SKR.scrollTo(0, SKR.scrollHeight);
 }
 // dopisz nowe wiadomości bez przerysowania ekranu (tekst w polu pisania zostaje)
 let czatDociaga = null;
@@ -1122,6 +1172,7 @@ function dociagnijCzat() {
     const msgs = JSON.parse(s), ids = new Set(msgs.map(m => m.id));
     const blisko = SKR.scrollHeight - SKR.scrollTop - SKR.clientHeight < 250;
     const byly = new Set(el.querySelectorAll(".wyk-czat"));
+    msgs.forEach(m => { if (!m.zmiany) return; const r = el.querySelector(`[data-zm="${m.id}"]`), h = kartaZmian(m.zmiany); if (r && r._html !== h) { r.innerHTML = h; r._html = h; } });   // „wysyłam…” → „✓”
     if ([...el.querySelectorAll(".msg[data-id]")].some(x => !ids.has(+x.dataset.id))) {   // coś usunięte (np. notka „czekam”)
       el.innerHTML = msgs.map(m => msg(m)).join("");
     } else {

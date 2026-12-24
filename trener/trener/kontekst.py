@@ -145,7 +145,8 @@ def plan_tekst(db, od, do):
                                 (od, do))]
 
 
-def pelny(db, dni=14, akt_dni=28, tygodnie=16, cel=None):
+def pelny(db, dni=14, akt_dni=28, tygodnie=16, miesiace=None, plan=True):
+    """miesiace: ile ostatnich (None = cała historia); plan=False: bez sekcji PLAN (czat ma własną, z id i krokami)"""
     dzis = date.today()
     u = config.ustawienia()
     from datetime import datetime
@@ -187,7 +188,9 @@ def pelny(db, dni=14, akt_dni=28, tygodnie=16, cel=None):
         json.dumps(a, ensure_ascii=False) for a in aktywnosci(db, (dzis - timedelta(days=akt_dni)).isoformat())))
     cz.append(f"\nTYGODNIE (ostatnie {tygodnie}):\n" + "\n".join(
         agregaty(db, "tydzien", (dzis - timedelta(weeks=tygodnie)).isoformat())))
-    cz.append("\nMIESIĄCE (cała historia):\n" + "\n".join(agregaty(db, "miesiac")))
+    od_m = (dzis - timedelta(days=30 * miesiace)).replace(day=1).isoformat() if miesiace else None
+    cz.append(f"\nMIESIĄCE ({f'ostatnie {miesiace}; starsze są w bazie' if miesiace else 'cała historia'}):\n"
+              + "\n".join(agregaty(db, "miesiac", od_m)))
     try:
         from . import rekordy
         sz = rekordy.tekst_dla_trenera(db)
@@ -200,6 +203,8 @@ def pelny(db, dni=14, akt_dni=28, tygodnie=16, cel=None):
     if prop and prop.get("do", "") >= dzis.isoformat():
         cz.append("CZEKA NA DECYZJĘ ANTKA (propozycja po ocenie snu, jeszcze NIE wprowadzona — nie wprowadzaj jej sam): "
                   + prop.get("komentarz", "") + " | " + "; ".join(prop.get("zmiany", [])))
+    if not plan:
+        return "\n".join(cz)
     pl = plan_tekst(db, (dzis - timedelta(days=7)).isoformat(), (dzis + timedelta(days=14)).isoformat())
     cz.append("\nPLAN (ostatni tydzień i następne 2 tygodnie) — JEDYNE źródło tego, co faktycznie jest zaplanowane; "
               "wzór tygodnia, fazy i zasady to szablony, nie plan:\n" + ("\n".join(pl) if pl else "(brak planu)"))

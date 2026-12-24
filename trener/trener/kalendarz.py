@@ -248,15 +248,20 @@ def pobierz_zmiany(db=None):
 
 
 # ---------------------------------------------------------------- oba kierunki
-def po_zmianie(db=None, g=None):
+def po_zmianie(db=None, g=None, po_intervals=None):
     """plan Trenera się zmienił → intervals.icu + siłka na Garmina. -> lista opisów"""
     db = db or baza.polacz()
     wyn = []
     try:
         wyn += wyslij_plan()
+        if po_intervals:
+            from .mywhoosh import skonfigurowany
+            po_intervals(skonfigurowany())
     except Exception as ex:
         log.exception("intervals: wysyłanie planu")
         wyn.append(f"intervals: błąd {ex}")
+        if po_intervals:
+            po_intervals(False)
     if config.ustawienia()["auto_zegarek"]:
         try:
             from . import zegarek

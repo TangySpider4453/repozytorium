@@ -6,6 +6,7 @@ After=network-online.target
 User=tonyg
 WorkingDirectory=/home/tonyg/trener
 EnvironmentFile=/etc/serwerek-bot/claude.env
+EnvironmentFile=-/etc/serwerek-bot/intervals.env
 Environment=HOME=/home/tonyg PYTHONUNBUFFERED=1
 ExecStart=/home/tonyg/trener/.venv/bin/python -m trener serwer
 Restart=on-failure

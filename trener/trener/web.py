@@ -313,6 +313,9 @@ def plik(p):
 
 
 # ---------------------------------------------------------------- zadania w tle
+NA_ZYWO = {}                                      # id zadania czatu → to, co trener właśnie pisze (tylko w pamięci)
+
+
 def zadanie(rodzaj, fn, *a, **kw):
     d = db()
     zid = d.execute("INSERT INTO zadania (rodzaj, stan, utworzono) VALUES (?, 'trwa', ?)", (rodzaj, baza.teraz())).lastrowid
@@ -339,6 +342,7 @@ def api_zadanie(zid):
     if not r:
         abort(404)
     return jsonify({"stan": r["stan"], "wynik": json.loads(r["wynik"]) if r["wynik"] else None,
+                    "zywo": NA_ZYWO.get(zid),
                     "postep": (baza.kv(db(), "postep") or {}).get("tekst", "")})
 
 
@@ -358,7 +362,7 @@ def api_wersja():
             h.update(str(d.execute(q, a).fetchone()[0]).encode())
         except Exception:                       # np. brak tabeli jedzenia na świeżej bazie
             pass
-    return jsonify({"czat": d.execute("SELECT ifnull(max(id),0) FROM czat").fetchone()[0],
+    return jsonify({"czat": d.execute("SELECT ifnull(max(id),0)||':'||ifnull(sum(length(zmiany)),0)||':'||ifnull(sum(zmiany LIKE '%\"trwa\"%'),0) FROM czat").fetchone()[0],
                     "dane": h.hexdigest()[:16],
                     "trwa": d.execute("SELECT count(*) FROM zadania WHERE stan='trwa' AND utworzono>=?",
                                       ((datetime.now() - timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%M:%S"),)).fetchone()[0]})
@@ -836,14 +840,29 @@ def api_czat():
     if request.method == "GET":
         rows = db().execute("SELECT * FROM czat ORDER BY id DESC LIMIT 100").fetchall()[::-1]
         return jsonify([dict(r, akcje=json.loads(r["akcje"]) if r["akcje"] else [],
-                             wykresy=json.loads(r["wykresy"]) if r["wykresy"] else []) for r in rows])
+                             wykresy=json.loads(r["wykresy"]) if r["wykresy"] else [],
+                             zmiany=json.loads(r["zmiany"]) if r["zmiany"] else None) for r in rows])
     b = request.get_json(silent=True) or {}
     t = (b.get("tresc") or "").strip()
     if not t or len(t) > 4000:
         abort(400)
     from .czat import odpowiedz
     aid = b.get("aktywnosc_id")
-    return jsonify(zadanie("czat", odpowiedz, t, b.get("analiza_id"), int(aid) if aid else None, bool(b.get("omow"))))
+    zywo = {"faza": "mysli", "tekst": "", "zmiany": None}
+    zid = zadanie("czat", odpowiedz, t, b.get("analiza_id"), int(aid) if aid else None, bool(b.get("omow")), zywo=zywo,
+                  w_tle=lambda fn, *a: zadanie("wysylka", fn, *a))
+    NA_ZYWO[zid] = zywo
+    for stary in sorted(NA_ZYWO)[:-10]:
+        NA_ZYWO.pop(stary, None)
+    return jsonify(zid)
+
+
+@app.route("/api/czat/rozgrzej", methods=["POST"])
+def api_czat_rozgrzej():
+    """otwarcie czatu: Claude startuje; {dane: true} (pierwsza litera w polu): czyta też dane, zanim Antek skończy pisać"""
+    from .czat import rozgrzej
+    threading.Thread(target=rozgrzej, args=(bool((request.get_json(silent=True) or {}).get("dane")),), daemon=True).start()
+    return jsonify(True)
 
 
 # ---------------------------------------------------------------- ustawienia, push

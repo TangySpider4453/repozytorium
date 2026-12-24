@@ -42,7 +42,7 @@ def polacz():
     db.execute("PRAGMA journal_mode=WAL")
     db.executescript(SCHEMAT)
     kol = {r[1] for r in db.execute("PRAGMA table_info(czat)")}
-    for k, typ in (("wykresy", "TEXT"), ("aktywnosc_id", "INTEGER")):
+    for k, typ in (("wykresy", "TEXT"), ("aktywnosc_id", "INTEGER"), ("zmiany", "TEXT")):
         if k not in kol:
             try:
                 db.execute(f"ALTER TABLE czat ADD COLUMN {k} {typ}")

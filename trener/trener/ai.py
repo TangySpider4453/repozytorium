@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import tempfile
+import threading
 import time
 
 from . import config
@@ -98,3 +99,156 @@ def zapytaj(prompt, schemat=None, model=None, effort="medium", limit_s=300, narz
                 raise BladAI("Claude nie zwrócił JSON")
         return so
     return w.get("result") or ""
+
+
+# ---------------------------------------------------------------- rozmowa na żywo (czat)
+class Rozmowa:
+    """Jeden proces `claude` z otwartym wejściem: startuje z wyprzedzeniem (start na Pi trwa ~3 s), odpowiedź płynie słowo
+    po słowie, a dodatkowa runda (dane z historii) idzie w tym samym procesie. Bez „myślenia” — liczy się czas."""
+    def __init__(self, stale, model):
+        self.klucz, self.model, self.od = _klucz(stale, model), model, time.monotonic()
+        self.wie = None                           # co rozmowa już ma w kontekście (ustawia czat); None = nic
+        self.tury = 0
+        self.blok = threading.RLock()             # wczytywanie danych i pytanie nigdy naraz
+        self.kat = tempfile.TemporaryDirectory(prefix="trener-ai-")
+        plik = os.path.join(self.kat.name, "system.txt")
+        with open(plik, "w", encoding="utf-8") as f:
+            f.write(SYSTEM + "\n\n" + stale)
+        self.p = subprocess.Popen(
+            [str(config.CLAUDE), "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+             "--include-partial-messages", "--model", model, "--tools", "", "--strict-mcp-config", "--no-session-persistence",
+             "--permission-mode", "dontAsk", "--setting-sources", "", "--system-prompt-file", plik, "--effort", "low"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", cwd=self.kat.name,
+            env={**{k: v for k, v in os.environ.items() if not k.startswith("INTERVALS_")},
+                 "HOME": os.environ.get("HOME", "/home/tonyg"), "MAX_THINKING_TOKENS": "0"})
+
+    def zyje(self):
+        return self.p.poll() is None
+
+    def zapytaj(self, tekst, na_zywo=None, limit_s=240):
+        """na_zywo(dotychczasowy_tekst) po każdym kawałku; -> cały tekst odpowiedzi"""
+        with self.blok:
+            self.od = time.monotonic()
+            self.tury += 1
+            try:
+                return self._zapytaj(tekst, na_zywo, limit_s)
+            finally:
+                self.od = time.monotonic()
+
+    def _zapytaj(self, tekst, na_zywo, limit_s):
+        t0, pierwszy, wyn, smieci = time.monotonic(), None, "", ""
+        straznik = threading.Timer(limit_s, self.zamknij)
+        straznik.daemon = True
+        straznik.start()
+        try:
+            self.p.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": tekst}}, ensure_ascii=False) + "\n")
+            self.p.stdin.flush()
+            for linia in self.p.stdout:
+                try:
+                    e = json.loads(linia)
+                except ValueError:
+                    smieci = (smieci + linia)[-400:]
+                    continue
+                if e.get("type") == "stream_event":
+                    d = e["event"].get("delta") or {}
+                    if d.get("type") == "text_delta":
+                        pierwszy = pierwszy or time.monotonic() - t0
+                        wyn += d["text"]
+                        if na_zywo:
+                            na_zywo(wyn)
+                elif e.get("type") == "result":
+                    uz = e.get("usage") or {}
+                    log.info("czat %s: pierwsze słowo %.1f s, całość %.1f s, prompt %d zn., wej. %s (+cache %s), wyj. %s tok.", self.model,
+                             pierwszy or 0, time.monotonic() - t0, len(tekst), (uz.get("input_tokens") or 0)
+                             + (uz.get("cache_creation_input_tokens") or 0), uz.get("cache_read_input_tokens"), uz.get("output_tokens"))
+                    if e.get("is_error"):
+                        raise _blad(f"Claude: {str(e.get('result'))[:300]}")
+                    return wyn or e.get("result") or ""
+        except OSError as ex:
+            raise BladAI(f"Claude się nie uruchomił ({ex})") from ex
+        finally:
+            straznik.cancel()
+        raise _blad(f"Claude przerwał odpowiedź {smieci}".strip())
+
+    def zamknij(self):
+        if self.zyje():
+            self.p.terminate()                    # tylko własny proces potomny
+            try:
+                self.p.wait(5)
+            except subprocess.TimeoutExpired:
+                self.p.kill()
+                self.p.wait()
+        for r in (self.p.stdin, self.p.stdout):
+            try:
+                r.close()
+            except (OSError, ValueError):
+                pass
+        self.kat.cleanup()
+
+
+GOTOWA_S = 600                                    # nieużyta rozgrzana rozmowa znika po 10 min (~200 MB RAM)
+_gotowa, _gotowa_blok = None, threading.Lock()
+
+
+def _klucz(stale, model):
+    return hash((stale, model))
+
+
+def model_czatu():
+    m = config.ustawienia().get("model_czat") or "claude-sonnet-5-5"
+    return "claude-sonnet-5-5" if "haiku" in m.lower() else m
+
+
+def rozgrzej(stale):
+    """uruchamia Claude'a z wyprzedzeniem (otwarcie czatu); jedna rozgrzana rozmowa naraz. -> rozmowa"""
+    global _gotowa
+    with _gotowa_blok:
+        if _gotowa and _gotowa.zyje() and _gotowa.klucz == _klucz(stale, model_czatu()):
+            _gotowa.od = time.monotonic()
+            return _gotowa
+        stara, _gotowa = _gotowa, Rozmowa(stale, model_czatu())
+        r = _gotowa
+    if stara:
+        stara.zamknij()
+    _sprzataj_potem()
+    return r
+
+
+def odloz(r):
+    """rozmowa po odpowiedzi zostaje na następne pytanie (dane są już wczytane)"""
+    global _gotowa
+    with _gotowa_blok:
+        stara, _gotowa = _gotowa, r
+    if stara and stara is not r:
+        stara.zamknij()
+    _sprzataj_potem()
+
+
+def _sprzataj_potem():
+    t = threading.Timer(GOTOWA_S + 5, _sprzataj)
+    t.daemon = True
+    t.start()
+
+
+def _sprzataj():
+    global _gotowa
+    with _gotowa_blok:
+        if not _gotowa:
+            return
+        if time.monotonic() - _gotowa.od < GOTOWA_S:
+            _sprzataj_potem()
+            return
+        stara, _gotowa = _gotowa, None
+    stara.zamknij()
+
+
+def rozmowa(stale):
+    """rozgrzana rozmowa, a gdy jej nie ma — nowa (wołający zamyka)"""
+    global _gotowa
+    with _gotowa_blok:
+        r, _gotowa = _gotowa, None
+    if r and r.zyje() and r.klucz == _klucz(stale, model_czatu()):
+        return r
+    if r:
+        r.zamknij()
+    return Rozmowa(stale, model_czatu())
