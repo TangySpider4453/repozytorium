@@ -30,8 +30,8 @@
 - **Beztlenowe / MTB**: 6–10×30–60 s @ 130–150% FTP, pełniejsze przerwy 2–4′; sprinty 6–8×10–15 s max, przerwa 3–5′.
 - **Siła na rowerze**: 4–6×3–5′ niska kadencja 50–60 rpm @ Z3 pod górę (uzupełnienie, nie zamiennik siłowni).
 - **Kadencja/technika**: w Z2 wstawki 5×1′ wysoka kadencja 110+.
-- **Rolka (gdy jest w SPRZĘCIE)**: narzędzie do kadencji i płynności, zwykle 1×/tydz. zamiast jazdy Z2 na trenażerze (ten sam czas),
-  nigdy zamiast długiej jazdy ani jakości na moc. Klocki: 6–8×1′ @ 110–125 rpm; 6–10×15–20″ maks. kadencji na siedząco
+- **Rolka (gdy jest w SPRZĘCIE)**: narzędzie do kadencji i płynności. Jazdy Z2 pod dachem: DOWOLNIE rolka albo trenażer, wybiera zawodnik w dniu jazdy
+  — nie narzucaj sprzętu w tytule, dopisz „rolka albo trenażer”, kroki muszą pasować do obu. Wstawki kadencji ok. 1×/tydz. Nigdy zamiast długiej jazdy ani jakości na moc. Klocki: 6–8×1′ @ 110–125 rpm; 6–10×15–20″ maks. kadencji na siedząco
   (130+), przerwa 1–2′; 3–5×2–3′ @ 105–110; piramida kadencji 90→100→110→120 po 1–2′. Moc Z1–Z2, liczy się kadencja, nie waty.
   Dobra też na rozgrzewkę i regenerację (20–40 min). Doświadczony może robić tempówki (Z3, 2–3×8–10′ @ 95–105 rpm) i
   przyspieszenia na pełnej kadencji. Na trenażerze/szosie zostają: VO2max, sweet spot na waty, sprinty na moc, rampa/FTP, siła na
