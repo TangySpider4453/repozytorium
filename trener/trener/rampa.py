@@ -5,6 +5,7 @@ są tylko w ustawieniach na Pi (`badania`), nie w repo. Po jeździe z „RAMPA�
 Wynik: kv `rampa`, ustawienie `ftp_reczne` (nadpisuje FTP z Garmina w planie i strefach mocy)."""
 import json
 import logging
+import re
 
 from . import baza, config
 from .garmin import api
@@ -87,6 +88,40 @@ def ocen(g, db, a):
     p.write_text(json.dumps(u, ensure_ascii=False, indent=2), encoding="utf-8")
     log.info("rampa: Wmax %d W, FTP %d W", wmax, ftp)
     return w
+
+
+def _skaluj(kroki, wsp):
+    for k in kroki:
+        if k.get("kroki"):
+            _skaluj(k["kroki"], wsp)
+        elif k.get("cel") == "moc":
+            for p in ("od", "do"):
+                if k.get(p):
+                    k[p] = round(k[p] * wsp)
+    return kroki
+
+
+def przelicz_plan(db, stary, nowy, od):
+    """nowe FTP z rampy → waty w ułożonych już jazdach po dniu `od` (kroki i liczby „… W” w opisie). Zmian Antka
+    z intervals i kolejnych ramp nie rusza. -> ile jazd"""
+    if not stary or not nowy or not 0.8 <= nowy / stary <= 1.3 or nowy == stary:
+        return 0
+    from . import budowa
+    wsp, n = nowy / stary, 0
+    waty = lambda t: re.sub(r"\b(\d{2,3})(?:–(\d{2,3}))?(?= W\b)", lambda m: "–".join(
+        str(round(int(x) * wsp)) for x in m.groups() if x), t or "")
+    for r in [dict(x) for x in db.execute("SELECT * FROM plan WHERE dzien>? AND sport='rower' AND stan NOT IN "
+                                          "('usuniety','do_usuniecia','zdjety')", (od,))]:
+        if "RAMPA" in r["tytul"].upper() or (r["zrodlo"] or "").startswith("intervals:"):
+            continue
+        t = {"dzien": r["dzien"], "sport": "rower", "tytul": r["tytul"], "opis": waty(r["opis"]),
+             "kroki": _skaluj(json.loads(r["kroki"] or "[]"), wsp)}
+        db.execute("UPDATE plan SET opis=?, kroki=?, hash=?, stan='nowy', zmieniono=? WHERE id=?",
+                   (t["opis"], json.dumps(t["kroki"], ensure_ascii=False), budowa.hash_treningu(t), baza.teraz(), r["id"]))
+        n += 1
+    db.commit()
+    log.info("rampa: waty w %d jazdach przeliczone %s → %s W", n, stary, nowy)
+    return n
 
 
 def tekst(db):

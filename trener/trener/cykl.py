@@ -126,8 +126,11 @@ def cykl():
     for a in w["nowe_aktywnosci"]:
         if rampa.jest_rampa(a, db):
             try:
+                stary = cel.ftp(db)
                 r = rampa.ocen(g, db, a)
                 if r:
+                    if rampa.przelicz_plan(db, stary, r["ftp"], r["dzien"]):
+                        kalendarz.po_zmianie(db, g)
                     powiadom.powiadom("📈 Test rampowy", f"Wmax {r['wmax']} W → FTP ≈ {r['ftp']} W. Strefy mocy w planie "
                                       "liczone od nowego FTP.", "/#plan", db)
             except Exception:
