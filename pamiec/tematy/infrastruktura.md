@@ -97,3 +97,4 @@ graph LR
 
 ## Dziennik
 - 2026-11-22: pamięć podzielona na tematy (`pamiec/tematy/`); start czyta tylko MAPA + zasady (~4 KB zamiast całego folderu ~50 KB). Stare pliki w `archiwum/`.
+- **27.12.2026: apka czarna/biała, brak ssh** = Pi wygasł klucz Tailscale (co 180 dni; `tailscale ping`: „node key has expired”). Naprawa w konsoli Tailscale → Machines → raspberrypi: Temporarily extend key, potem Disable key expiry. Wygasanie klucza Pi jest teraz wyłączone.

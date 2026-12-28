@@ -13,7 +13,7 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 
 ## Otwarte
 - [ ] Szybki czat: sprawdzić pierwsze prawdziwe rozmowy Antka (journalctl trener-web „czat …: pierwsze słowo”, karta, ✓ intervals i zegarek).
-- [ ] **Rampa nadal do zrobienia** (26.12 było MTB zamiast niej). Ustalona na pon 28.12 (id 284, zgoda Antka), sprawdzenie o 19:00. Po niej: czy `ocen` policzył FTP, `przelicz_plan` przeliczył waty, wynik vs badania. 27.12: Z2 1:30 + Góra B, jeśli będzie czas; zapas: opcjonalna Góra B w pon po rampie (usunąć, gdy zrobiona w ndz).
+- [ ] **Rampa wt 29.12** (id 284; sprawdzenie 19:00): czy `ocen` policzył FTP, `przelicz_plan` przeliczył waty, wynik vs badania. 28.12 tlen + Góra B, Nogi A śr 30.12 zamiast 30/30.
 - [ ] **Przebiegi doby sprzed ~07.2026 (~1700 dni) idą po trochu: limit przywracania Garmina (DENIED).** Sprawdzić kv `zdrowie_przywrocone`/`zdrowie_odmowa`, ile dni dziennie przechodzi. Zaproponowany Antkowi oficjalny eksport konta Garmin; gdy go da, napisać import FIT. Podsumowania dni są komplet. Tempo ~31 dni/dobę (23.12) → całość ok. połowy lutego. 22.12 9:20: część dostępna od razu skończona (2008 dni, 2006 na NAS), po ~6,5 h przerwy Garmin nadal odmawia (0 przywróconych), brakuje przebiegów 1721 dni.
 - [ ] Historia zdrowia: sprawdzić `zdrowie.stan(db)` (kv `zdrowie_historia_koniec` ustawione = gotowe, `z_uwagami` = dni bez przebiegu mimo podsumowania), rozmiar bazy i kopie na NAS. Przerwana wznawia się sama z timera co godzinę.
 - [ ] **Apka siłowa WSTRZYMANA (Antek 9.12: przestała działać, „na razie jej nie robimy”; siłkę zapisuje na zegarku bez apki).** Stan na 9.12: (1) wgrać na zegarek nowy `bin/silka.prg` (`zbuduj.ps1`,
