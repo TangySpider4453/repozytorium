@@ -33,6 +33,7 @@ DOMYSLNE = {
     "rower_tyg": [],                # [od, do] h roweru/tydz. w fazach budowy (Antek 17.12: 10–12)
     "gora_min_max": [],             # [min, max] min siłki góry (Antek 17.12: 45–55, krótko pod rower)
     "nogi_tyg_daty": [],            # [[od dnia, ile nóg/tydz.]], np. [["2027-03-01", 1]] — nadpisuje nogi_tyg
+    "plan_reczny_do": "",           # plan ułożony ręcznie do tego dnia: automaty go nie ruszają
     "ftp_reczne": {},               # {"w", "dzien", "zrodlo"} z testu rampowego; nowsze niż Garmin → używane
     "objetosc_tyg": [],             # [od, do] h/tydz. w fazach budowy (pusto = makrocykl sam dobiera)
     "gora_tyg": 3, "nogi_tyg": 2, "dni_tylko_nogi": [], "dni_jedna_sesja": [], "weekend_dwie_max": 2, "silka_min_min": 55, "tetno_ciezkie": None,                  # siłka góra: tyle razy w tygodniu ZAWSZE (decyzja Antka 17.11, sprawdza kontrola planu)

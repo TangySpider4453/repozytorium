@@ -13,7 +13,7 @@ czytaj je przed zmianą planowania, promptów albo CSS/JS apki.
 
 ## Otwarte
 - [ ] Szybki czat: sprawdzić pierwsze prawdziwe rozmowy Antka (journalctl trener-web „czat …: pierwsze słowo”, karta, ✓ intervals i zegarek).
-- [ ] **Rampa śr 30.12** (id 284; sprawdzenie 19:00): czy `ocen` policzył FTP, `przelicz_plan` przeliczył waty, wynik vs badania.
+- [ ] **Rampa do powtórki** (termin ustala Antek): test z 30.12 niezaliczony, trenażer szarpał w ERG. FTP znów z Garmina. `rampa.ocen` odrzuca teraz wynik < 85% obecnego FTP.
 - [ ] Plan ręczny do **10.01** (`plan_reczny_do`), mocny: 4–10.01 bez luzu (ok. 14,6 h z siłką). Lżejszy tydzień do wstawienia później. Kopia sprzed zmian: Pi `~/kopie/2026-12-28-plan`.
 - [ ] **Przebiegi doby sprzed ~07.2026 (~1700 dni) idą po trochu: limit przywracania Garmina (DENIED).** Sprawdzić kv `zdrowie_przywrocone`/`zdrowie_odmowa`, ile dni dziennie przechodzi. Zaproponowany Antkowi oficjalny eksport konta Garmin; gdy go da, napisać import FIT. Podsumowania dni są komplet. Tempo ~31 dni/dobę (23.12) → całość ok. połowy lutego. 22.12 9:20: część dostępna od razu skończona (2008 dni, 2006 na NAS), po ~6,5 h przerwy Garmin nadal odmawia (0 przywróconych), brakuje przebiegów 1721 dni.
 - [ ] Historia zdrowia: sprawdzić `zdrowie.stan(db)` (kv `zdrowie_historia_koniec` ustawione = gotowe, `z_uwagami` = dni bez przebiegu mimo podsumowania), rozmiar bazy i kopie na NAS. Przerwana wznawia się sama z timera co godzinę.

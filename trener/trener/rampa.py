@@ -13,6 +13,7 @@ from .garmin import api
 log = logging.getLogger(__name__)
 
 START, KROK, STOPIEN_S, WSP_FTP = 80, 30, 120, 0.75
+MIN_WZGL = 0.85                                    # wynik niższy niż 85% obecnego FTP = test nieudany
 
 
 def badania():
@@ -79,6 +80,14 @@ def ocen(g, db, a):
     cel_ost = START + round((ost["moc"] - START) / KROK) * KROK   # moc docelowa stopnia (ERG trzyma ją ±kilka W)
     wmax = round(cel_ost + ulamek * KROK)
     ftp = round(wmax * WSP_FTP)
+    from . import cel
+    stary = cel.ftp(db)
+    if stary and ftp < MIN_WZGL * stary:          # szarpiący trenażer, przerwany test: FTP nie spada tak z dnia na dzień
+        log.warning("rampa %s: FTP %d W wobec %d W — test NIE zaliczony", aid, ftp, stary)
+        from . import powiadom
+        powiadom.powiadom("📈 Test rampowy", f"Wyszło tylko {ftp} W przy obecnym FTP {stary} W, więc testu nie zaliczam. "
+                          "FTP i plan zostają bez zmian.", "/#plan", db)
+        return None
     w = {"aktywnosc": aid, "dzien": (a.get("startTimeLocal") or "")[:10], "wmax": wmax, "ftp": ftp,
          "stopnie": stopnie, "hr_max": max((s.get("hr_max") or 0) for s in stopnie) or None}
     baza.ustaw_kv(db, "rampa", w)
